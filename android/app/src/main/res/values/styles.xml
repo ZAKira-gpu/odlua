@@ -17,6 +17,7 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- Use brand green so no white flash appears between native splash and Flutter UI -->
+        <item name="android:windowBackground">@color/brand_green</item>
     </style>
 </resources>

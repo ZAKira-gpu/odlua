@@ -48,7 +48,10 @@ class _DishesScreenSearchBarState extends State<DishesScreenSearchBar> {
       child: TextField(
         controller: _controller,
         focusNode: _focusNode,
-        onChanged: widget.onChanged,
+        onChanged: (value) {
+          setState(() {});
+          widget.onChanged(value);
+        },
         onSubmitted: widget.onSubmitted,
         decoration: InputDecoration(
           hintText: 'search_dishes_hint'.tr(),

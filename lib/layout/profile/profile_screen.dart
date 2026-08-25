@@ -10,7 +10,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:odlua/layout/authentication/login/login.dart';
 import 'package:odlua/layout/client_orders/client_orders_screen.dart';
@@ -24,8 +23,9 @@ import 'package:odlua/layout/profile/support/privacy_policy/privacy_policy_scree
 import 'package:odlua/layout/profile/support/prohibited_use/prohibited_use_policy_screen.dart';
 import 'package:odlua/layout/profile/support/seller_agreement/seller_agreement_screen.dart';
 import 'package:odlua/layout/profile/support/terms_of_service/terms_of_service_screen.dart';
-import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -408,7 +408,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 28),
+                    _buildSocialMediaSection(),
+                    const SizedBox(height: 20),
                     Center(
                       child: Text(
                         'app_version'.tr(),
@@ -424,6 +426,115 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
     );
+  }
+
+  Widget _buildSocialMediaSection() {
+    return Column(
+      children: [
+        Text(
+          'follow_us'.tr(),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Colors.grey.shade500,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _buildSocialSvgIcon(
+              svgAsset: 'assets/logos/instagram.svg',
+              label: 'Instagram',
+              url: 'https://www.instagram.com/odlua.app?igsi=MXA2bmE2ZDRscGg3NA==',
+            ),
+            const SizedBox(width: 16),
+            _buildSocialSvgIcon(
+              svgAsset: 'assets/logos/tiktok.svg',
+              label: 'TikTok',
+              url: 'https://www.tiktok.com/@odlua.app?_r=1&_t=ZS-997t1ruOTRq',
+            ),
+            const SizedBox(width: 16),
+            _buildSocialIcon(
+              icon: Iconsax.global,
+              label: 'Website',
+              color: mainColor,
+              url: 'https://odlua.com',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSocialSvgIcon({
+    required String svgAsset,
+    required String label,
+    required String url,
+  }) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.08),
+      child: InkWell(
+        onTap: () => _launchExternalUrl(url),
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 44,
+          height: 44,
+          padding: const EdgeInsets.all(10),
+          alignment: Alignment.center,
+          child: SvgPicture.asset(
+            svgAsset,
+            fit: BoxFit.contain,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSocialIcon({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required String url,
+  }) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.08),
+      child: InkWell(
+        onTap: () => _launchExternalUrl(url),
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          child: Icon(icon, color: color, size: 22),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _launchExternalUrl(String urlString) async {
+    try {
+      final uri = Uri.parse(urlString);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) {
+        await launchUrl(
+          uri,
+          mode: LaunchMode.platformDefault,
+        );
+      }
+    } catch (e) {
+      debugPrint('Error launching URL ($urlString): $e');
+    }
   }
 
   Widget _buildBadge(

@@ -22,39 +22,6 @@ class CategoriesRow extends StatelessWidget {
         "label": 'category_donate'.tr(),
         "filter": 'donate'
       },
-      // SELL FEATURE DISABLED - Only donate and exchange available
-      // {
-      //   "image": 'assets/illustrations/category_row/Transaction Illustration.png',
-      //   "label": 'category_sell'.tr(),
-      //   "filter": 'sell'
-      // },
-      {
-        "image":
-            'assets/illustrations/category_row/Hand Shake Illustration.png',
-        "label": 'category_exchange'.tr(),
-        "filter": 'exchange'
-      },
-      {
-        "image": 'assets/illustrations/category_row/Cheeseburger 3D Icon.png',
-        "label": 'category_main_course'.tr(),
-        "filter": 'main_course'
-      },
-      {
-        "image": 'assets/illustrations/category_row/3D Ramen Noodles Icon.png',
-        "label": 'category_snack'.tr(),
-        "filter": 'snack'
-      },
-      {
-        "image": 'assets/illustrations/category_row/vegitables.webp',
-        "label": 'category_fresh_food'.tr(),
-        "filter": 'fresh_food'
-      },
-      {
-        "image":
-            'assets/illustrations/category_row/Strawberry Cake Illustration.png',
-        "label": 'category_desserts'.tr(),
-        "filter": 'desserts'
-      },
     ];
 
     return SizedBox(

@@ -6,7 +6,6 @@
 // Contains: Order detail card, status stepper, action buttons
 // ─────────────────────────────────────────
 
-// layout/chef_order_management/chef_order_details_screen.dart
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -402,9 +401,6 @@ class _ChefOrderDetailScreenState extends State<ChefOrderDetailScreen> {
                             widget.orderData['customerName'] ?? '',
                             widget.orderData['customerId'] as String?,
                           ),
-                          // Display consumer phone (with fallback for backward compatibility)
-                          _buildInfoRow('phone'.tr(),
-                              _getConsumerPhone(widget.orderData)),
                           _buildInfoRow('quantity'.tr(),
                               'x${(widget.orderData['quantity'] as num?)?.toInt() ?? 1}'),
                           // Price removed
@@ -515,37 +511,6 @@ class _ChefOrderDetailScreenState extends State<ChefOrderDetailScreen> {
               ),
             ),
     );
-  }
-
-  String _getConsumerPhone(Map<String, dynamic> orderData) {
-    // First try: new denormalized consumerPhone field
-    if (orderData.containsKey('consumerPhone')) {
-      final phone = orderData['consumerPhone']?.toString() ?? '';
-      if (phone.isNotEmpty) {
-        return phone;
-      }
-    }
-
-    // Second try: legacy - fetch from users collection (for old reservations)
-    // This is a fallback for backward compatibility
-    try {
-      final customerId = orderData['customerId']?.toString();
-      if (customerId != null && customerId.isNotEmpty) {
-        // We can't do async here, so return placeholder
-        // The UI will show "Not provided" and we could optionally fetch in initState
-        // but for simplicity we'll just show fallback message
-      }
-    } catch (e) {
-      DebugHelper.log('Error getting consumer phone: $e');
-    }
-
-    // Fallback: show email or "Not provided"
-    final email = orderData['customerEmail']?.toString() ?? '';
-    if (email.isNotEmpty) {
-      return '$email (no phone)';
-    }
-
-    return 'not_provided'.tr();
   }
 
   Widget _buildCustomerRow(String name, String? consumerId) {

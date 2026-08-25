@@ -74,13 +74,22 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> {
 
   Future<void> _loadChefDishes() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
+      // 1. Try querying by chefID (capital ID used by add_dishes)
+      var snapshot = await FirebaseFirestore.instance
           .collection('dishes')
-          .where('chefId', isEqualTo: widget.chefId)
-          .where('isAvailable', isEqualTo: true)
-          .orderBy('createdAt', descending: true)
+          .where('chefID', isEqualTo: widget.chefId)
           .get()
           .timeout(const Duration(seconds: 10));
+
+      // 2. Fallback try querying by chefId if capital query empty
+      if (snapshot.docs.isEmpty) {
+        snapshot = await FirebaseFirestore.instance
+            .collection('dishes')
+            .where('chefId', isEqualTo: widget.chefId)
+            .get()
+            .timeout(const Duration(seconds: 10));
+      }
+
       if (mounted) {
         setState(() {
           _dishes = snapshot.docs.map((d) => Dish.fromFirestore(d)).toList();
@@ -227,11 +236,15 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> {
   }
 
   Widget _buildContent() {
-    final name =
-        _chefData?['name'] as String? ?? 'seller_profile.unknown_chef'.tr();
-    final photoUrl = _chefData?['profileImageUrl'] as String?;
+    final name = (_chefData?['name'] ?? _chefData?['displayName']) as String? ??
+        'seller_profile.unknown_chef'.tr();
+    final photoUrl = (_chefData?['photoURL'] ??
+        _chefData?['profileImageUrl'] ??
+        _chefData?['photoUrl']) as String?;
     final bio = _chefData?['bio'] as String?;
-    final memberSince = (_chefData?['createdAt'] as Timestamp?)?.toDate();
+    final memberSince = (_chefData?['createdAt'] as Timestamp?)?.toDate() ??
+        (_chefData?['chefSince'] as Timestamp?)?.toDate() ??
+        (_chefData?['updatedAt'] as Timestamp?)?.toDate();
     final showBio = bio != null && bio.isNotEmpty && bio != 'No bio available';
 
     return CustomScrollView(
@@ -283,7 +296,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> {
           ],
         ),
         SliverToBoxAdapter(
-          child: _buildHeroHeader(name, photoUrl),
+          child: _buildHeroHeader(name, photoUrl, memberSince),
         ),
         SliverToBoxAdapter(
           child: Padding(
@@ -414,7 +427,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> {
 
   // ───────────────────── Hero header ─────────────────────
 
-  Widget _buildHeroHeader(String name, String? photoUrl) {
+  Widget _buildHeroHeader(String name, String? photoUrl, DateTime? memberSince) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 24),
       decoration: BoxDecoration(
@@ -496,30 +509,31 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> {
               letterSpacing: 0.3,
             ),
           ),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Iconsax.personalcard, size: 14, color: Colors.white),
-                const SizedBox(width: 6),
-                Text(
-                  'seller_profile'.tr(),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.white,
-                    fontWeight: FontWeight.w500,
+          const SizedBox(height: 8),
+          if (memberSince != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Iconsax.calendar_1, size: 14, color: Colors.white),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${'seller_profile.member_since'.tr()}: ${DateFormat.yMMMM().format(memberSince)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

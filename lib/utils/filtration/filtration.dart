@@ -127,17 +127,48 @@ class FiltrationService {
     return true;
   }
 
-  /// Full-text search across name, description, chef, city, postal code, and tags.
+  /// Full-text search across name, description, chef, city, postal code, ingredients, category, and tags.
   bool _matchesSearch(Dish dish, String query) {
-    final lowercaseQuery = query.toLowerCase();
-    return dish.name.toLowerCase().contains(lowercaseQuery) ||
-        dish.description.toLowerCase().contains(lowercaseQuery) ||
-        dish.chefName.toLowerCase().contains(lowercaseQuery) ||
-        (dish.city != null &&
-            dish.city!.toLowerCase().contains(lowercaseQuery)) ||
-        (dish.postalCode != null &&
-            dish.postalCode!.toLowerCase().contains(lowercaseQuery)) ||
-        dish.tags.any((tag) => tag.toLowerCase().contains(lowercaseQuery));
+    final cleanQuery = query.toLowerCase().trim();
+    if (cleanQuery.isEmpty) return true;
+
+    final tokens =
+        cleanQuery.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+    if (tokens.isEmpty) return true;
+
+    return tokens.every((token) {
+      final nameMatch = dish.name.toLowerCase().contains(token);
+      final descMatch = dish.description.toLowerCase().contains(token);
+      final chefMatch = dish.chefName.toLowerCase().contains(token);
+      final catMatch = dish.category.toLowerCase().contains(token);
+      final availMatch = dish.availabilityType.toLowerCase().contains(token);
+      final cityMatch =
+          dish.city != null && dish.city!.toLowerCase().contains(token);
+      final postalMatch = dish.postalCode != null &&
+          dish.postalCode!.toLowerCase().contains(token);
+      final locMatch = dish.locationString.toLowerCase().contains(token);
+      final streetMatch = dish.streetName != null &&
+          dish.streetName!.toLowerCase().contains(token);
+      final approxMatch = dish.approximateAddress != null &&
+          dish.approximateAddress!.toLowerCase().contains(token);
+      final tagMatch =
+          dish.tags.any((tag) => tag.toLowerCase().contains(token));
+      final ingMatch = dish.ingredients
+          .any((ingredient) => ingredient.toLowerCase().contains(token));
+
+      return nameMatch ||
+          descMatch ||
+          chefMatch ||
+          catMatch ||
+          availMatch ||
+          cityMatch ||
+          postalMatch ||
+          locMatch ||
+          streetMatch ||
+          approxMatch ||
+          tagMatch ||
+          ingMatch;
+    });
   }
 
   bool _matchesTags(Dish dish, List<String> selectedTags) {
@@ -152,10 +183,14 @@ class FiltrationService {
     // #Ref1: Strict Availability Filtering
     // Availability type filters (donate, exchange) - check availabilityType ONLY
     // SELL FEATURE DISABLED - Only donate and exchange available
-    const availabilityTypes = ['donate', 'exchange']; // Removed 'sell'
+    const availabilityTypes = ['donate', 'exchange'];
     if (availabilityTypes.contains(lowerCategory)) {
-      // Must match exactly. "Exchange" should not show "Free" items unless they are ALSO "Exchange".
-      // Previous logic was lenient, but Refined UX Spec demands strictness.
+      if (lowerCategory == 'donate') {
+        return dish.availabilityType.isEmpty ||
+            dish.availabilityType.toLowerCase() == 'donate' ||
+            dish.availabilityType.toLowerCase() == 'free' ||
+            dish.price == 0;
+      }
       return dish.availabilityType.toLowerCase() == lowerCategory;
     }
 

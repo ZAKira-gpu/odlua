@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────
 
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,8 +45,9 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
       TextEditingController();
 
   String _selectedCategory = 'main_course';
-  String _selectedAvailabilityType =
-      'donate'; // Changed from 'sell' - sell feature disabled
+
+  // Advanced options collapsible state
+  bool _isAdvancedExpanded = false;
 
   // Daily refresh mode
   bool _isDaily = false;
@@ -80,29 +82,9 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
   StructuredAddress? _structuredAddress; // NEW: Phase 2B structured address
   StructuredAddress? _userPrimaryAddress; // User's saved primary address
 
-  bool _hideAddressTitle = false; // Privacy: hide street address from buyers
+  bool _showAddressTitle = false; // Privacy: hide street address by default until user turns ON
 
   bool _isUploading = false;
-
-  final List<Map<String, String>> _categories = [
-    {'value': 'main_course', 'display': 'main_course'},
-    {'value': 'appetizer', 'display': 'appetizer'},
-    {'value': 'dessert', 'display': 'dessert'},
-    {'value': 'soup', 'display': 'soup'},
-    {'value': 'salad', 'display': 'salad'},
-    {'value': 'beverage', 'display': 'beverage'},
-    {'value': 'snack', 'display': 'snack'},
-    {'value': 'fresh_food', 'display': 'fresh_food'},
-    {'value': 'other', 'display': 'other'},
-  ];
-
-  final List<Map<String, String>> _availabilityTypes = [
-    // SELL FEATURE DISABLED - Only donate and exchange available
-    // {'value': 'sell', 'display': 'sell'},
-    {'value': 'donate', 'display': 'donate'},
-    {'value': 'exchange', 'display': 'exchange'},
-    // {'value': 'preorder', 'display': 'preorder'}, // Also disabled with sell
-  ];
 
   @override
   void initState() {
@@ -111,15 +93,18 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
     _quantityController.text = '1';
   }
 
-  Future<void> _toggleHideAddressTitle(bool value) async {
+  Future<void> _toggleShowAddressTitle(bool value) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
-    setState(() => _hideAddressTitle = value);
+    setState(() => _showAddressTitle = value);
     try {
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
-          .update({'hideAddressTitle': value});
+          .update({
+        'showAddressTitle': value,
+        'hideAddressTitle': !value,
+      });
       // Also update all existing dishes by this chef
       final dishesQuery = await FirebaseFirestore.instance
           .collection('dishes')
@@ -128,12 +113,15 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
       if (dishesQuery.docs.isNotEmpty) {
         final batch = FirebaseFirestore.instance.batch();
         for (final doc in dishesQuery.docs) {
-          batch.update(doc.reference, {'hideAddressTitle': value});
+          batch.update(doc.reference, {
+            'showAddressTitle': value,
+            'hideAddressTitle': !value,
+          });
         }
         await batch.commit();
       }
     } catch (e) {
-      DebugHelper.log('Error updating hideAddressTitle: $e');
+      DebugHelper.log('Error updating showAddressTitle: $e');
     }
   }
 
@@ -156,7 +144,7 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
           .get();
       if (userDoc.exists) {
         setState(() {
-          _hideAddressTitle = userDoc.data()?['hideAddressTitle'] == true;
+          _showAddressTitle = userDoc.data()?['showAddressTitle'] == true;
         });
       }
 
@@ -218,28 +206,121 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
   }
 
   Future<void> _pickImages() async {
-    try {
-      final List<XFile> images = await _picker.pickMultiImage(
-        maxWidth: 1000,
-        maxHeight: 1000,
-        imageQuality: 85,
-      );
-
-      if (images.isEmpty) return;
-
-      if (images.length + _selectedImages.length > 5) {
-        _showErrorSnackBar('max_images_error'.tr());
-        return;
-      }
-
-      setState(() {
-        _selectedImages.addAll(images);
-      });
-    } on PlatformException catch (e) {
-      _showErrorSnackBar('${'failed_pick_images'.tr()}${e.message}');
-    } catch (e) {
-      _showErrorSnackBar('failed_pick_images_generic'.tr());
-    }
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'add_photos'.tr(),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.mainColor.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.camera_alt_rounded,
+                      color: AppColors.mainColor),
+                ),
+                title: Text('camera'.tr()),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final XFile? photo = await _picker.pickImage(
+                      source: ImageSource.camera,
+                      maxWidth: 1000,
+                      maxHeight: 1000,
+                      imageQuality: 85,
+                    );
+                    if (photo != null) {
+                      if (_selectedImages.length >= 5) {
+                        _showErrorSnackBar('max_images_error'.tr());
+                        return;
+                      }
+                      setState(() {
+                        _selectedImages.add(photo);
+                      });
+                    }
+                  } catch (e) {
+                    _showErrorSnackBar('failed_pick_images_generic'.tr());
+                  }
+                },
+              ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.purple.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.photo_library_rounded,
+                      color: Colors.purple),
+                ),
+                title: Text('gallery'.tr()),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    final List<XFile> images = await _picker.pickMultiImage(
+                      maxWidth: 1000,
+                      maxHeight: 1000,
+                      imageQuality: 85,
+                    );
+                    if (images.isEmpty) return;
+                    if (images.length + _selectedImages.length > 5) {
+                      _showErrorSnackBar('max_images_error'.tr());
+                      return;
+                    }
+                    setState(() {
+                      _selectedImages.addAll(images);
+                    });
+                  } catch (e) {
+                    // Fallback to single pick if multi-picker is unsupported
+                    try {
+                      final XFile? single = await _picker.pickImage(
+                        source: ImageSource.gallery,
+                        maxWidth: 1000,
+                        maxHeight: 1000,
+                        imageQuality: 85,
+                      );
+                      if (single != null && _selectedImages.length < 5) {
+                        setState(() {
+                          _selectedImages.add(single);
+                        });
+                      }
+                    } catch (_) {
+                      _showErrorSnackBar('failed_pick_images_generic'.tr());
+                    }
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _removeImage(int index) {
@@ -283,20 +364,29 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
 
     for (var image in images) {
       try {
-        final file = File(image.path);
-        if (await file.exists()) {
-          final ref = FirebaseStorage.instance
-              .ref()
-              .child('dishes')
-              .child('${DateTime.now().millisecondsSinceEpoch}_${image.name}');
+        final bytes = await image.readAsBytes();
+        final fileName =
+            '${DateTime.now().millisecondsSinceEpoch}_${image.name.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_')}';
+        final ref = FirebaseStorage.instance
+            .ref()
+            .child('dishes')
+            .child(fileName);
 
-          await ref.putFile(file);
-          final url = await ref.getDownloadURL();
-          imageUrls.add(url);
+        String contentType = 'image/jpeg';
+        if (image.name.toLowerCase().endsWith('.png')) {
+          contentType = 'image/png';
+        } else if (image.name.toLowerCase().endsWith('.webp')) {
+          contentType = 'image/webp';
         }
+
+        await ref.putData(
+          bytes,
+          SettableMetadata(contentType: contentType),
+        );
+        final url = await ref.getDownloadURL();
+        imageUrls.add(url);
       } catch (e) {
         DebugHelper.log('Error uploading image ${image.name}: $e');
-        // Continue with other images even if one fails
       }
     }
 
@@ -347,13 +437,6 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
       return;
     }
 
-    // Validate at least 2 ingredients
-    if (_ingredients.length < 2) {
-      _showErrorSnackBar(
-          'min_2_ingredients_required'.tr() + ' (${_ingredients.length}/2)');
-      return;
-    }
-
     // Validate location - Phase 2B: Check structured address only
     if (_structuredAddress == null) {
       _showErrorSnackBar('location_required_for_dish'.tr());
@@ -378,14 +461,16 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
       final chefInfo = await _getChefInfo(user.uid);
       final chefName = chefInfo['name'] as String;
       // Use local state (already synced to Firestore) rather than re-fetching
-      final hideAddressTitle = _hideAddressTitle;
+      final showAddressTitle = _showAddressTitle;
 
       // Parse numeric values safely
       double price = 0.0; // All dishes are donation-based, price is 0
 
       int quantity;
       try {
-        quantity = int.parse(_quantityController.text);
+        quantity = int.parse(_quantityController.text.trim());
+        if (quantity < 1) quantity = 1;
+        if (quantity > 5) quantity = 5;
       } catch (e) {
         quantity = 1;
       }
@@ -399,17 +484,20 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
         prepTime = 0;
       }
 
-      // Parse expiration date safely
-      Timestamp? expirationDate;
+      // Parse expiration date safely - default to 3 days from now if not chosen
+      Timestamp expirationDate;
       if (_expirationController.text.isNotEmpty) {
         try {
           final date =
               DateFormat('yyyy-MM-dd').parse(_expirationController.text);
           expirationDate = Timestamp.fromDate(date);
         } catch (e) {
-          DebugHelper.log('Error parsing expiration date: $e');
-          // expirationDate remains null
+          expirationDate = Timestamp.fromDate(
+              DateTime.now().add(const Duration(days: 3)));
         }
+      } else {
+        expirationDate = Timestamp.fromDate(
+            DateTime.now().add(const Duration(days: 3)));
       }
 
       // Create dish data with nested location
@@ -417,14 +505,15 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
       final dishData = {
         "chefID": user.uid,
         "chefName": chefName,
-        "hideAddressTitle": hideAddressTitle,
+        "showAddressTitle": showAddressTitle,
+        "hideAddressTitle": !showAddressTitle,
         "currency": "EUR", // Default currency for all dishes
         "name": _nameController.text.trim(),
         "description": _descController.text.trim(),
         "ingredients": _ingredients,
         "imageURLs": imageUrls,
         "price": price,
-        "availabilityType": _selectedAvailabilityType,
+        "availabilityType": "donate", // Automatically sharing/donation
         "category": _selectedCategory,
         "tags": _tags,
 
@@ -455,7 +544,7 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
         "ratingsAverage": 0.0,
         "ratingsCount": 0,
         "createdAt": FieldValue.serverTimestamp(),
-        if (expirationDate != null) "expirationDate": expirationDate,
+        "expirationDate": expirationDate,
         "dietaryOptions": {
           "halal": _isHalal,
           "vegan": _isVegan,
@@ -599,14 +688,13 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
       appBar: AppBar(
-        title: Text('add_product'.tr(),
+        title: Text('add_dish'.tr(),
             style: const TextStyle(fontWeight: FontWeight.w700)),
         centerTitle: true,
         backgroundColor: AppColors.backgroundColor,
         elevation: 0.5,
         foregroundColor: Colors.black87,
-        automaticallyImplyLeading:
-            false, // Removed permanent back button - use system back gesture
+        automaticallyImplyLeading: false,
       ),
       body: Form(
         key: _formKey,
@@ -615,10 +703,13 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // ── 1. PHOTOS (Required) ──
               _buildSectionTitle('product_images'.tr()),
               const SizedBox(height: 12),
               _buildImagePicker(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
+
+              // ── 2. BASIC INFORMATION (Required) ──
               _buildSectionTitle('basic_information'.tr()),
               const SizedBox(height: 12),
               _buildWhiteCard([
@@ -627,400 +718,31 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
                   label: 'dish_name'.tr(),
                   icon: Iconsax.coffee,
                   validator: (value) =>
-                      value!.isEmpty ? 'please_enter_dish_name'.tr() : null,
+                      value == null || value.trim().isEmpty ? 'please_enter_dish_name'.tr() : null,
                 ),
                 const SizedBox(height: 16),
                 _buildFormField(
-                  controller: _descController,
-                  label: 'description'.tr(),
-                  icon: Iconsax.document_text,
-                  maxLines: 3,
-                  validator: (value) =>
-                      value!.isEmpty ? 'please_enter_description'.tr() : null,
+                  controller: _quantityController,
+                  label: 'quantity'.tr(),
+                  icon: Iconsax.note_1,
+                  keyboardType: TextInputType.number,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'please_enter_valid_quantity'.tr();
+                    }
+                    final q = int.tryParse(value.trim());
+                    if (q == null || q < 1 || q > 5) {
+                      return 'quantity_between_1_and_5'.tr();
+                    }
+                    return null;
+                  },
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: _buildDropdown(
-                        value: _selectedCategory,
-                        items: _categories,
-                        label: 'category'.tr(),
-                        onChanged: (value) =>
-                            setState(() => _selectedCategory = value!),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      flex: 2,
-                      child: _buildDropdown(
-                        value: _selectedAvailabilityType,
-                        items: _availabilityTypes,
-                        label: 'availability_type'.tr(),
-                        onChanged: (value) {
-                          setState(() {
-                            _selectedAvailabilityType = value!;
-                            // Price is always 0 for all dishes now
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                // Price field removed - all dishes are donation-based
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildFormField(
-                        controller: _quantityController,
-                        label: 'quantity'.tr(),
-                        icon: Iconsax.note_1,
-                        keyboardType: TextInputType.number,
-                        validator: (value) => value == null ||
-                                value.isEmpty ||
-                                int.tryParse(value) == null
-                            ? 'please_enter_valid_quantity'.tr()
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: _buildFormField(
-                        controller: _prepTimeController,
-                        label: 'prep_time_mins'.tr(),
-                        icon: Iconsax.timer,
-                        keyboardType: TextInputType.number,
-                        validator: (value) => value == null ||
-                                value.isEmpty ||
-                                int.tryParse(value) == null
-                            ? 'please_enter_valid_prep_time'.tr()
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
+              ]),
+              const SizedBox(height: 24),
 
-                // Daily refresh toggle
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade50,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Iconsax.refresh, color: AppColors.mainColor),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'daily_refresh'.tr(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                Text(
-                                  'daily_refresh_hint'.tr(),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Switch.adaptive(
-                            value: _isDaily,
-                            activeColor: AppColors.mainColor,
-                            onChanged: (value) {
-                              setState(() {
-                                _isDaily = value;
-                                if (value) {
-                                  _dailyQuantityController.text =
-                                      _quantityController.text;
-                                }
-                              });
-                            },
-                          ),
-                        ],
-                      ),
-                      if (_isDaily) ...[
-                        const SizedBox(height: 12),
-                        _buildFormField(
-                          controller: _dailyQuantityController,
-                          label: 'daily_quantity'.tr(),
-                          icon: Iconsax.note_1,
-                          keyboardType: TextInputType.number,
-                          validator: (value) {
-                            if (!_isDaily) return null;
-                            if (value == null ||
-                                value.isEmpty ||
-                                int.tryParse(value) == null) {
-                              return 'please_enter_valid_quantity'.tr();
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _expirationController,
-                        readOnly: true,
-                        onTap: _selectExpirationDate,
-                        decoration: InputDecoration(
-                          labelText: 'expiration_date'.tr(),
-                          prefixIcon: Icon(Iconsax.calendar_1,
-                              color: AppColors.mainColor),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: Colors.grey.shade300),
-                          ),
-                          suffixIcon: IconButton(
-                            icon: const Icon(Iconsax.calendar),
-                            onPressed: _selectExpirationDate,
-                          ),
-                          filled: true,
-                          fillColor: AppColors.backgroundColor,
-                        ),
-                        validator: (value) => value!.isEmpty
-                            ? 'please_select_expiration'.tr()
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                // Delivery and Pickup Options - Updated to selector style
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'delivery_options'.tr(),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildDeliveryOptionCard(
-                            'delivery_available'.tr(),
-                            _deliveryAvailable,
-                            (value) =>
-                                setState(() => _deliveryAvailable = value!),
-                            Iconsax.truck,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: _buildDeliveryOptionCard(
-                            'pickup_available'.tr(),
-                            _pickupAvailable,
-                            (value) =>
-                                setState(() => _pickupAvailable = value!),
-                            Iconsax.shop,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ]),
-              const SizedBox(height: 32),
-              _buildSectionTitle('dietary_options'.tr()),
-              const SizedBox(height: 16),
-              _buildWhiteCard([
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: 2.2,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 16,
-                  children: [
-                    _buildDietaryOptionCard('halal'.tr(), _isHalal,
-                        (value) => setState(() => _isHalal = value!)),
-                    _buildDietaryOptionCard('vegan'.tr(), _isVegan,
-                        (value) => setState(() => _isVegan = value!)),
-                    _buildDietaryOptionCard('vegetarian'.tr(), _isVegetarian,
-                        (value) => setState(() => _isVegetarian = value!)),
-                  ],
-                ),
-              ]),
-              const SizedBox(height: 32),
-              _buildSectionTitle('allergies'.tr()),
-              const SizedBox(height: 16),
-              _buildWhiteCard([
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  childAspectRatio: 2.2,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 16,
-                  children: [
-                    _buildAllergyOptionCard('peanuts'.tr(), _hasPeanuts,
-                        (value) => setState(() => _hasPeanuts = value!)),
-                    _buildAllergyOptionCard('tree_nuts'.tr(), _hasTreeNuts,
-                        (value) => setState(() => _hasTreeNuts = value!)),
-                    _buildAllergyOptionCard('dairy'.tr(), _hasDairy,
-                        (value) => setState(() => _hasDairy = value!)),
-                    _buildAllergyOptionCard('gluten'.tr(), _hasGluten,
-                        (value) => setState(() => _hasGluten = value!)),
-                    _buildAllergyOptionCard('shellfish'.tr(), _hasShellfish,
-                        (value) => setState(() => _hasShellfish = value!)),
-                    _buildAllergyOptionCard('eggs'.tr(), _hasEggs,
-                        (value) => setState(() => _hasEggs = value!)),
-                    _buildAllergyOptionCard('soy'.tr(), _hasSoy,
-                        (value) => setState(() => _hasSoy = value!)),
-                    _buildAllergyOptionCard('fish'.tr(), _hasFish,
-                        (value) => setState(() => _hasFish = value!)),
-                    _buildAllergyOptionCard('sesame'.tr(), _hasSesame,
-                        (value) => setState(() => _hasSesame = value!)),
-                    _buildAllergyOptionCard('mustard'.tr(), _hasMustard,
-                        (value) => setState(() => _hasMustard = value!)),
-                    _buildAllergyOptionCard('sulfites'.tr(), _hasSulfites,
-                        (value) => setState(() => _hasSulfites = value!)),
-                    _buildAllergyOptionCard('celery'.tr(), _hasCelery,
-                        (value) => setState(() => _hasCelery = value!)),
-                    _buildAllergyOptionCard('lupin'.tr(), _hasLupin,
-                        (value) => setState(() => _hasLupin = value!)),
-                    _buildAllergyOptionCard('molluscs'.tr(), _hasMolluscs,
-                        (value) => setState(() => _hasMolluscs = value!)),
-                  ],
-                ),
-              ]),
-              const SizedBox(height: 32),
-              _buildSectionTitle('ingredients'.tr()),
-              const SizedBox(height: 16),
-              _buildWhiteCard([
-                TextField(
-                  controller: _ingredientsController,
-                  decoration: InputDecoration(
-                    hintText: 'add_ingredients_hint'.tr(),
-                    suffixIcon: IconButton(
-                      icon: Icon(Icons.add, color: AppColors.mainColor),
-                      onPressed: _addIngredient,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    filled: true,
-                    fillColor: AppColors.backgroundColor,
-                  ),
-                  onSubmitted: (_) => _addIngredient(),
-                ),
-                const SizedBox(height: 16),
-                if (_ingredients.isNotEmpty) ...[
-                  Text('ingredients_list'.tr(),
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: _ingredients.asMap().entries.map((entry) {
-                      return Chip(
-                        label: Text(entry.value),
-                        deleteIcon: const Icon(Icons.close, size: 16),
-                        onDeleted: () => _removeIngredient(entry.key),
-                        backgroundColor:
-                            AppColors.mainColor.withValues(alpha: 0.1),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                if (_ingredients.length < 2) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'min_2_ingredients_required'.tr(),
-                    style: const TextStyle(
-                      color: Colors.red,
-                      fontSize: 14,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ],
-              ]),
-              const SizedBox(height: 32),
-              _buildSectionTitle('tags'.tr()),
-              const SizedBox(height: 16),
-              _buildWhiteCard([
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'tags_explanation'.tr(),
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 14,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _tagsController,
-                      decoration: InputDecoration(
-                        hintText: 'add_tags_hint'.tr(),
-                        suffixIcon: IconButton(
-                          icon: Icon(Icons.add, color: AppColors.mainColor),
-                          onPressed: _addTag,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        filled: true,
-                        fillColor: AppColors.backgroundColor,
-                      ),
-                      onSubmitted: (_) => _addTag(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (_tags.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: _tags.asMap().entries.map((entry) {
-                      return Chip(
-                        label: Text(entry.value),
-                        deleteIcon: const Icon(Icons.close, size: 16),
-                        onDeleted: () => _removeTag(entry.key),
-                        backgroundColor:
-                            AppColors.mainColor.withValues(alpha: 0.1),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16)),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ]),
-              const SizedBox(height: 32),
+              // ── 3. LOCATION (Required) ──
               _buildSectionTitle('location'.tr()),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               _buildWhiteCard([
                 LocationSelectorWidget(
                   initialAddress: _structuredAddress,
@@ -1030,56 +752,419 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
                     });
                   },
                 ),
-                const SizedBox(height: 20),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.orange.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.visibility_off_rounded,
-                          color: Colors.orange, size: 20),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'hide_address_title'.tr(),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.black87,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'hide_address_title_desc'.tr(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade500,
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: _hideAddressTitle,
-                      onChanged: _toggleHideAddressTitle,
-                      activeThumbColor: Colors.white,
-                      activeTrackColor: Colors.orange,
+              ]),
+              const SizedBox(height: 24),
+
+              // ── 4. ADVANCED DETAILS (Optional & Collapsible) ──
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
-              ]),
-              const SizedBox(height: 40),
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    initiallyExpanded: _isAdvancedExpanded,
+                    onExpansionChanged: (expanded) {
+                      setState(() => _isAdvancedExpanded = expanded);
+                    },
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.mainColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.tune_rounded, color: AppColors.mainColor),
+                    ),
+                    title: Text(
+                      'advanced_options'.tr(),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'optional_details_hint'.tr(),
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Divider(height: 24),
+
+                            // Privacy: Hide Street Address Toggle
+                            Row(
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: _showAddressTitle
+                                        ? AppColors.mainColor.withValues(alpha: 0.1)
+                                        : Colors.grey.withValues(alpha: 0.1),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    _showAddressTitle
+                                        ? Icons.visibility_rounded
+                                        : Icons.visibility_off_rounded,
+                                    color: _showAddressTitle
+                                        ? AppColors.mainColor
+                                        : Colors.grey.shade600,
+                                    size: 20,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'show_address_title'.tr(),
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.black87,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'show_address_title_desc'.tr(),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey.shade500,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Switch(
+                                  value: _showAddressTitle,
+                                  onChanged: _toggleShowAddressTitle,
+                                  activeThumbColor: Colors.white,
+                                  activeTrackColor: AppColors.mainColor,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Description
+                            _buildFormField(
+                              controller: _descController,
+                              label: 'description'.tr(),
+                              icon: Iconsax.document_text,
+                              maxLines: 3,
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Delivery and Pickup Options
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'delivery_options'.tr(),
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _buildDeliveryOptionCard(
+                                        'delivery_available'.tr(),
+                                        _deliveryAvailable,
+                                        (value) =>
+                                            setState(() => _deliveryAvailable = value!),
+                                        Iconsax.truck,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: _buildDeliveryOptionCard(
+                                        'pickup_available'.tr(),
+                                        _pickupAvailable,
+                                        (value) =>
+                                            setState(() => _pickupAvailable = value!),
+                                        Iconsax.shop,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Preparation Time & Expiration Date
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildFormField(
+                                    controller: _prepTimeController,
+                                    label: 'prep_time_mins'.tr(),
+                                    icon: Iconsax.timer,
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: TextFormField(
+                                    controller: _expirationController,
+                                    readOnly: true,
+                                    onTap: _selectExpirationDate,
+                                    decoration: InputDecoration(
+                                      labelText: 'expiration_date'.tr(),
+                                      prefixIcon: Icon(Iconsax.calendar_1,
+                                          color: AppColors.mainColor),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide: BorderSide(color: Colors.grey.shade300),
+                                      ),
+                                      suffixIcon: IconButton(
+                                        icon: const Icon(Iconsax.calendar),
+                                        onPressed: _selectExpirationDate,
+                                      ),
+                                      filled: true,
+                                      fillColor: AppColors.backgroundColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Daily refresh toggle
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: Colors.grey.shade200),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(Iconsax.refresh,
+                                          color: AppColors.mainColor),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'daily_refresh'.tr(),
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                            Text(
+                                              'daily_refresh_hint'.tr(),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Switch.adaptive(
+                                        value: _isDaily,
+                                        activeColor: AppColors.mainColor,
+                                        onChanged: (value) {
+                                          setState(() {
+                                            _isDaily = value;
+                                            if (value) {
+                                              _dailyQuantityController.text =
+                                                  _quantityController.text;
+                                            }
+                                          });
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                  if (_isDaily) ...[
+                                    const SizedBox(height: 12),
+                                    _buildFormField(
+                                      controller: _dailyQuantityController,
+                                      label: 'daily_quantity'.tr(),
+                                      icon: Iconsax.note_1,
+                                      keyboardType: TextInputType.number,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Dietary Options
+                            _buildSectionTitle('dietary_options'.tr()),
+                            const SizedBox(height: 12),
+                            GridView.count(
+                              crossAxisCount: 2,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              childAspectRatio: 2.2,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                              children: [
+                                _buildDietaryOptionCard('halal'.tr(), _isHalal,
+                                    (value) => setState(() => _isHalal = value!)),
+                                _buildDietaryOptionCard('vegan'.tr(), _isVegan,
+                                    (value) => setState(() => _isVegan = value!)),
+                                _buildDietaryOptionCard('vegetarian'.tr(),
+                                    _isVegetarian,
+                                    (value) => setState(() => _isVegetarian = value!)),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Allergies
+                            _buildSectionTitle('allergies'.tr()),
+                            const SizedBox(height: 12),
+                            GridView.count(
+                              crossAxisCount: 2,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              childAspectRatio: 2.2,
+                              mainAxisSpacing: 12,
+                              crossAxisSpacing: 12,
+                              children: [
+                                _buildAllergyOptionCard('peanuts'.tr(), _hasPeanuts,
+                                    (value) => setState(() => _hasPeanuts = value!)),
+                                _buildAllergyOptionCard('tree_nuts'.tr(), _hasTreeNuts,
+                                    (value) => setState(() => _hasTreeNuts = value!)),
+                                _buildAllergyOptionCard('dairy'.tr(), _hasDairy,
+                                    (value) => setState(() => _hasDairy = value!)),
+                                _buildAllergyOptionCard('gluten'.tr(), _hasGluten,
+                                    (value) => setState(() => _hasGluten = value!)),
+                                _buildAllergyOptionCard('shellfish'.tr(), _hasShellfish,
+                                    (value) => setState(() => _hasShellfish = value!)),
+                                _buildAllergyOptionCard('eggs'.tr(), _hasEggs,
+                                    (value) => setState(() => _hasEggs = value!)),
+                                _buildAllergyOptionCard('soy'.tr(), _hasSoy,
+                                    (value) => setState(() => _hasSoy = value!)),
+                                _buildAllergyOptionCard('fish'.tr(), _hasFish,
+                                    (value) => setState(() => _hasFish = value!)),
+                                _buildAllergyOptionCard('sesame'.tr(), _hasSesame,
+                                    (value) => setState(() => _hasSesame = value!)),
+                                _buildAllergyOptionCard('mustard'.tr(), _hasMustard,
+                                    (value) => setState(() => _hasMustard = value!)),
+                                _buildAllergyOptionCard('sulfites'.tr(), _hasSulfites,
+                                    (value) => setState(() => _hasSulfites = value!)),
+                                _buildAllergyOptionCard('celery'.tr(), _hasCelery,
+                                    (value) => setState(() => _hasCelery = value!)),
+                                _buildAllergyOptionCard('lupin'.tr(), _hasLupin,
+                                    (value) => setState(() => _hasLupin = value!)),
+                                _buildAllergyOptionCard('molluscs'.tr(), _hasMolluscs,
+                                    (value) => setState(() => _hasMolluscs = value!)),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Ingredients (Optional)
+                            _buildSectionTitle('ingredients'.tr()),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _ingredientsController,
+                              decoration: InputDecoration(
+                                hintText: 'add_ingredients_hint'.tr(),
+                                suffixIcon: IconButton(
+                                  icon: Icon(Icons.add, color: AppColors.mainColor),
+                                  onPressed: _addIngredient,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                filled: true,
+                                fillColor: AppColors.backgroundColor,
+                              ),
+                              onSubmitted: (_) => _addIngredient(),
+                            ),
+                            if (_ingredients.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: _ingredients.asMap().entries.map((entry) {
+                                  return Chip(
+                                    label: Text(entry.value),
+                                    deleteIcon: const Icon(Icons.close, size: 16),
+                                    onDeleted: () => _removeIngredient(entry.key),
+                                    backgroundColor: AppColors.mainColor
+                                        .withValues(alpha: 0.1),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16)),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                            const SizedBox(height: 20),
+
+                            // Tags (Optional)
+                            _buildSectionTitle('tags'.tr()),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _tagsController,
+                              decoration: InputDecoration(
+                                hintText: 'add_tags_hint'.tr(),
+                                suffixIcon: IconButton(
+                                  icon: Icon(Icons.add, color: AppColors.mainColor),
+                                  onPressed: _addTag,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                filled: true,
+                                fillColor: AppColors.backgroundColor,
+                              ),
+                              onSubmitted: (_) => _addTag(),
+                            ),
+                            if (_tags.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: _tags.asMap().entries.map((entry) {
+                                  return Chip(
+                                    label: Text(entry.value),
+                                    deleteIcon: const Icon(Icons.close, size: 16),
+                                    onDeleted: () => _removeTag(entry.key),
+                                    backgroundColor: AppColors.mainColor
+                                        .withValues(alpha: 0.1),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16)),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 32),
+
+              // ── 5. SUBMIT BUTTON ──
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -1087,7 +1172,7 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.mainColor,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    padding: const EdgeInsets.symmetric(vertical: 18),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -1120,19 +1205,19 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
   Widget _buildSectionTitle(String title) => Text(
         title,
         style: const TextStyle(
-            fontSize: 20, fontWeight: FontWeight.w700, color: Colors.black87),
+            fontSize: 18, fontWeight: FontWeight.w700, color: Colors.black87),
       );
 
   Widget _buildWhiteCard(List<Widget> children) => Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 20,
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 16,
               offset: const Offset(0, 4),
             ),
           ],
@@ -1207,11 +1292,25 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
                                 height: 140,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(20),
-                                  image: DecorationImage(
-                                    image: FileImage(
-                                        File(_selectedImages[index].path)),
-                                    fit: BoxFit.cover,
-                                  ),
+                                  color: Colors.grey.shade200,
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: kIsWeb
+                                      ? Image.network(
+                                          _selectedImages[index].path,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(Icons.fastfood,
+                                                  size: 40, color: Colors.grey),
+                                        )
+                                      : Image.file(
+                                          File(_selectedImages[index].path),
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              const Icon(Icons.fastfood,
+                                                  size: 40, color: Colors.grey),
+                                        ),
                                 ),
                               ),
                               Positioned(
@@ -1274,43 +1373,6 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
         fillColor: AppColors.backgroundColor,
       ),
       validator: validator,
-    );
-  }
-
-  Widget _buildDropdown({
-    required String value,
-    required List<Map<String, String>> items,
-    required String label,
-    required void Function(String?) onChanged,
-  }) {
-    return DropdownButtonFormField<String>(
-      value: value,
-      decoration: InputDecoration(
-        labelText: label,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: AppColors.mainColor, width: 2),
-        ),
-        filled: true,
-        fillColor: AppColors.backgroundColor,
-      ),
-      items: items.map((Map<String, String> item) {
-        return DropdownMenuItem<String>(
-          value: item['value'],
-          child:
-              Text(item['display']!.tr(), style: const TextStyle(fontSize: 16)),
-        );
-      }).toList(),
-      onChanged: onChanged,
-      borderRadius: BorderRadius.circular(16),
     );
   }
 

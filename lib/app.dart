@@ -44,8 +44,6 @@ class _AppState extends State<App> {
   _VersionCheckResult? _versionResult;
   bool _hasSeenOnboarding = false;
 
-  /// Called once when the splash animation finishes.
-  /// Kicks off all async checks sequentially and writes state exactly once.
   void _onSplashComplete() {
     setState(() => _showSplash = false);
     _runPostSplashInit();
@@ -178,22 +176,34 @@ class _AppState extends State<App> {
 
   String _getStoreUrl(Map<String, dynamic> data) {
     final storeUrls = data['storeUrls'] as Map<String, dynamic>?;
-    if (storeUrls == null) {
-      return '';
+    String url = '';
+    if (storeUrls != null) {
+      if (Platform.isAndroid) {
+        url = storeUrls['android'] as String? ?? '';
+      } else if (Platform.isIOS) {
+        url = storeUrls['ios'] as String? ?? '';
+      }
     }
+    if (url.isEmpty) {
+      if (Platform.isAndroid) {
+        url = 'https://play.google.com/store/apps/details?id=com.app.odlua';
+      } else if (Platform.isIOS) {
+        url = 'https://apps.apple.com/app/odlua/id6740000000';
+      }
+    }
+    return url;
+  }
 
-    if (Platform.isAndroid) {
-      return storeUrls['android'] as String? ?? '';
-    } else if (Platform.isIOS) {
-      return storeUrls['ios'] as String? ?? '';
-    }
-    return '';
+  @override
+  void initState() {
+    super.initState();
   }
 
   @override
   Widget build(BuildContext context) {
     DebugHelper.logInfo(
         'BUILD: _showSplash=$_showSplash, _initComplete=$_initComplete');
+
     if (_showSplash) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -203,15 +213,17 @@ class _AppState extends State<App> {
       );
     }
 
-    // Still loading version / onboarding checks
+    // Still loading version / onboarding checks — show branded green screen
     if (!_initComplete) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
           backgroundColor: const Color(0xFF197533),
           body: Center(
-            child: CircularProgressIndicator(
-              color: Colors.white.withValues(alpha: 0.9),
+            child: Image.asset(
+              'assets/logos/odlua_logo.png',
+              width: 120,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
         ),
@@ -279,13 +291,17 @@ class _MainAppWithDeepLinkHandlerState
 
   @override
   Widget build(BuildContext context) {
+    final currentLocale = context.locale;
     return MaterialApp(
+      // KEY: Force full rebuild when locale changes so all pushed screens
+      // also re-render with the new language immediately — no restart needed.
+      key: ValueKey(currentLocale.languageCode),
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'Odlua',
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
-      locale: context.locale,
+      locale: currentLocale,
       themeMode: ThemeMode.light,
       theme: AppTheme.lightTheme,
       onGenerateRoute: (settings) {

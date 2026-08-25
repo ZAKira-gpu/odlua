@@ -1,21 +1,20 @@
 // ─────────────────────────────────────────
 // Widget: SignupForm
-// Description: Registration form — name, email, phone,
+// Description: Registration form — name, email, phone (country code + number),
 //              password, human verification, accept conditions.
+//              Uses email verification (no Firebase SMS billing required).
 // ─────────────────────────────────────────
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
-import 'package:odlua/utils/helpers/phone_helper.dart';
-import '../../otp_verification_screen.dart';
+import '../../email_verification_screen.dart';
 import '../../widgets/auth_widgets.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
-import 'package:odlua/utils/cubit/cubit.dart';
 
 class SignupForm extends StatefulWidget {
   const SignupForm({super.key});
@@ -26,8 +25,10 @@ class SignupForm extends StatefulWidget {
 
 class _SignupFormState extends State<SignupForm> {
   final _formKey = GlobalKey<FormState>();
-  final _scrollController = ScrollController();
-  final _phoneController = TextEditingController();
+  // Stores the full E.164 phone from IntlPhoneField (e.g. +491701234567)
+  String _completePhoneNumber = '';
+  bool _phoneValid = false;
+
   final _nameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _emailController = TextEditingController();
@@ -36,7 +37,6 @@ class _SignupFormState extends State<SignupForm> {
   final _nameFocus = FocusNode();
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
-  final _phoneFocus = FocusNode();
 
   // GlobalKeys for scrolling to sections
   final _basicInfoKey = GlobalKey();
@@ -46,10 +46,6 @@ class _SignupFormState extends State<SignupForm> {
   bool _obscurePassword = true;
   bool _agreeToTerms = false;
   bool _isLoading = false;
-
-  // Retry mechanisms
-  int _phoneVerificationRetryCount = 0;
-  static const int _maxPhoneRetries = 2;
 
   // Human verification puzzle
   List<int> _puzzleNumbers = [];
@@ -67,15 +63,12 @@ class _SignupFormState extends State<SignupForm> {
 
   @override
   void dispose() {
-    _scrollController.dispose();
-    _phoneController.dispose();
     _nameController.dispose();
     _passwordController.dispose();
     _emailController.dispose();
     _nameFocus.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
-    _phoneFocus.dispose();
     super.dispose();
   }
 
@@ -116,7 +109,6 @@ class _SignupFormState extends State<SignupForm> {
   }
 
   bool _validateForm() {
-    // Check basic fields first and scroll to first empty one
     if (_nameController.text.trim().isEmpty) {
       _formKey.currentState!.validate();
       _scrollToAndFocus(_basicInfoKey, _nameFocus);
@@ -135,415 +127,106 @@ class _SignupFormState extends State<SignupForm> {
       _scrollToAndFocus(_basicInfoKey, _passwordFocus);
       return false;
     }
-
-    // Phone validation (required)
-    final phone = _phoneController.text.trim();
-    if (phone.isEmpty) {
-      _formKey.currentState!.validate();
-      _scrollToAndFocus(_basicInfoKey, _phoneFocus);
+    if (!_phoneValid || _completePhoneNumber.isEmpty) {
+      _scrollToAndFocus(_basicInfoKey);
+      _showErrorSnackbar('please_enter_valid_phone'.tr());
       return false;
     }
-    if (!phone.startsWith('+')) {
-      _formKey.currentState!.validate();
-      _scrollToAndFocus(_basicInfoKey, _phoneFocus);
-      return false;
-    }
-    if (phone.length < 9 || phone.length > 16) {
-      _formKey.currentState!.validate();
-      _scrollToAndFocus(_basicInfoKey, _phoneFocus);
-      return false;
-    }
-
-    if (!_formKey.currentState!.validate()) {
-      return false;
-    }
-
+    if (!_formKey.currentState!.validate()) return false;
     if (!_puzzleSolved) {
       _showErrorSnackbar('please_verify_you_are_human'.tr());
       _scrollToAndFocus(_puzzleKey);
       return false;
     }
-
     if (!_agreeToTerms) {
       _showErrorSnackbar('please_agree_to_terms'.tr());
       _scrollToAndFocus(_termsKey);
       return false;
     }
-
     return true;
-  }
-
-  Future<bool> _checkEmailExists(String email) async {
-    try {
-      DebugHelper.log('Checking if email exists: $email');
-      final methods = await _auth
-          .fetchSignInMethodsForEmail(email)
-          .timeout(const Duration(seconds: 10));
-      DebugHelper.log('Email check complete. Methods found: ${methods.length}');
-      if (methods.isNotEmpty) {
-        DebugHelper.log('Email already in use: $email');
-        throw FirebaseAuthException(
-          code: 'email-already-in-use',
-          message: 'email_already_registered'.tr(),
-        );
-      }
-      return true; // Email is available
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'email-already-in-use') {
-        rethrow;
-      }
-      DebugHelper.log(
-          'Network error during email check - skipping pre-validation: ${e.code}');
-      return false;
-    } catch (e) {
-      DebugHelper.log('Error checking email existence (will skip): $e');
-      return false;
-    }
   }
 
   Future<void> _registerUser() async {
     if (!_validateForm()) return;
-
-    if (_phoneVerificationRetryCount >= _maxPhoneRetries) {
-      _showErrorSnackbar('too_many_attempts_try_later'.tr());
-      return;
-    }
-
     setState(() => _isLoading = true);
-
     try {
       final email = _emailController.text.trim();
       final password = _passwordController.text.trim();
-      final rawPhone = _phoneController.text.trim();
-      final phone =
-          rawPhone.isNotEmpty ? PhoneHelper.formatPhoneNumber(rawPhone) : '';
+      DebugHelper.log('Registering: email=$email, phone=$_completePhoneNumber');
 
-      DebugHelper.log('Starting registration for email: $email, phone: $phone');
-
-      // Validate email format
-      if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(email)) {
-        DebugHelper.log('Invalid email format: $email');
-        throw FirebaseAuthException(
-          code: 'invalid-email',
-          message: 'invalid_email_format'.tr(),
-        );
-      }
-
-      DebugHelper.log('Email format validated');
-
-      // Check if email already exists (skip if network unavailable)
-      DebugHelper.log('Checking if email already exists...');
-      final emailAvailable = await _checkEmailExists(email);
-      if (emailAvailable) {
-        DebugHelper.log('Email check passed - email is available');
-      } else {
-        DebugHelper.log(
-            'Email check skipped due to network issues - will verify during phone auth');
-      }
-
-      // Prepare signup data
-      DebugHelper.log('Collecting signup data...');
-      final signupData = await _collectSignupData(null);
-
-      signupData['email'] = email;
-      signupData['password'] = password;
-
-      DebugHelper.log('Signup data collected.');
-
-      // If phone number is provided, verify it. Otherwise, register directly with email
-      if (phone.isNotEmpty) {
-        DebugHelper.log('Starting phone verification...');
-        await _verifyPhoneNumber(phone, signupData);
-      } else {
-        DebugHelper.log('No phone provided. Registering with email only...');
-        await _registerWithEmailOnly(email, password, signupData);
-      }
-    } on FirebaseAuthException catch (e) {
-      setState(() => _isLoading = false);
-      _phoneVerificationRetryCount++;
-      _handleFirebaseError(e);
-      DebugHelper.log('FirebaseAuthException during registration: '
-          'code: \\${e.code}, message: \\${e.message}, details: \\${e.toString()}');
-    } catch (e, stack) {
-      setState(() => _isLoading = false);
-      _phoneVerificationRetryCount++;
-      _showErrorSnackbar('registration_failed'.tr());
-      DebugHelper.log('Registration error: $e');
-      DebugHelper.log('Stack trace: $stack');
-    }
-  }
-
-  Future<Map<String, dynamic>> _collectSignupData(String? photoUrl) async {
-    final timestamp = FieldValue.serverTimestamp();
-
-    DebugHelper.log('Collecting signup data...');
-    DebugHelper.log('   Name: ${_nameController.text.trim()}');
-    DebugHelper.log('   Email: ${_emailController.text.trim()}');
-    DebugHelper.log('   Phone: ${_phoneController.text.trim()}');
-
-    final data = {
-      "name": _nameController.text.trim(),
-      "email": _emailController.text.trim(),
-      "password": _passwordController.text.trim(),
-      "phone": _phoneController.text.trim(),
-      "photoURL": photoUrl,
-      "userType": "customer",
-      "isChef": false,
-      "isHumanVerified": true,
-      "createdAt": timestamp,
-      "updatedAt": timestamp,
-      "lastLogin": timestamp,
-      "accountStatus": "active",
-      "emailVerified": false,
-      "phoneVerified": false,
-      "profileCompleted": true,
-    };
-
-    return data;
-  }
-
-  void _navigateToOtpVerification(String phone, String verificationId,
-      Map<String, dynamic> signupData, int? resendToken) {
-    final completeSignupData = Map<String, dynamic>.from(signupData);
-
-    if (completeSignupData['email'] == null ||
-        completeSignupData['email'].toString().isEmpty) {
-      completeSignupData['email'] = _emailController.text.trim();
-    }
-
-    if (completeSignupData['password'] == null ||
-        completeSignupData['password'].toString().isEmpty) {
-      completeSignupData['password'] = _passwordController.text.trim();
-    }
-
-    DebugHelper.log('Navigating to OTP Screen');
-    DebugHelper.log(
-        '   Email present: ${completeSignupData['email']?.toString().isNotEmpty}');
-    DebugHelper.log(
-        '   Password present: ${completeSignupData['password']?.toString().isNotEmpty}');
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => OtpVerificationScreen(
-          phone: phone,
-          verificationId: verificationId,
-          signupData: completeSignupData,
-          resendToken: resendToken,
-          isLogin: false,
-        ),
-      ),
-    );
-  }
-
-  void _showDebugBypassDialog(String errorMsg, Map<String, dynamic> signupData) {
-    if (!mounted) return;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
-            children: [
-              Icon(Icons.bug_report, color: Colors.orange),
-              SizedBox(width: 8),
-              Text('Debug Options'),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: ListBody(
-              children: <Widget>[
-                Text(
-                  'Phone verification failed:\n$errorMsg',
-                  style: const TextStyle(color: Colors.red, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Since you are running in debug mode, you can bypass the SMS / phone verification step and register using email-only to test the rest of the application.',
-                  style: TextStyle(fontSize: 14),
-                ),
-              ],
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: const Text('Cancel'),
-              onPressed: () {
-                Navigator.of(context).pop();
-                _showErrorSnackbar(errorMsg);
-              },
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: mainColor,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              child: const Text('Register Email-Only'),
-              onPressed: () async {
-                Navigator.of(context).pop();
-                setState(() => _isLoading = true);
-                try {
-                  final email = signupData['email']?.toString() ?? '';
-                  final password = signupData['password']?.toString() ?? '';
-                  await _registerWithEmailOnly(email, password, signupData);
-                } catch (e) {
-                  _showErrorSnackbar(e.toString());
-                }
-              },
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Future<void> _verifyPhoneNumber(
-      String phoneNumber, Map<String, dynamic> signupData) async {
-    DebugHelper.log('Verifying phone number: $phoneNumber');
-    await _auth.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      verificationCompleted: (PhoneAuthCredential credential) async {
-        DebugHelper.log(
-            'Auto-verification completed, navigating to OTP screen for proper account creation');
-        setState(() => _isLoading = false);
-        _navigateToOtpVerification(
-          phoneNumber,
-          'auto-verified',
-          signupData,
-          null,
-        );
-      },
-      verificationFailed: (FirebaseAuthException e) {
-        DebugHelper.log('Phone verification failed: ${e.code} - ${e.message}');
-        setState(() => _isLoading = false);
-        _phoneVerificationRetryCount++;
-        if (DebugHelper.isDebugMode) {
-          _showDebugBypassDialog(e.message ?? e.code, signupData);
-        } else {
-          _handleFirebaseError(e);
-        }
-      },
-      codeSent: (String verificationId, int? resendToken) {
-        DebugHelper.log('OTP code sent successfully');
-        setState(() => _isLoading = false);
-        _navigateToOtpVerification(
-            phoneNumber, verificationId, signupData, resendToken);
-      },
-      codeAutoRetrievalTimeout: (String verificationId) {
-        DebugHelper.log('Auto-retrieval timeout, user can enter OTP manually');
-      },
-      timeout: const Duration(seconds: 120),
-    );
-  }
-
-  Future<void> _registerWithEmailOnly(
-      String email, String password, Map<String, dynamic> signupData) async {
-    try {
-      DebugHelper.log('Creating user with email and password...');
-
-      final UserCredential userCredential =
-          await _auth.createUserWithEmailAndPassword(
+      final UserCredential cred = await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
+      final user = cred.user!;
+      DebugHelper.log('Auth user created: uid=${user.uid}');
 
-      DebugHelper.log(
-          'User created successfully with UID: ${userCredential.user!.uid}');
-
-      await _completeUserRegistration(userCredential.user!, signupData);
-
-      setState(() => _isLoading = false);
-    } catch (e, stack) {
-      setState(() => _isLoading = false);
-      DebugHelper.log('Error in email-only registration: $e');
-      DebugHelper.log('Stack trace: $stack');
-      rethrow;
-    }
-  }
-
-  Future<void> _completeUserRegistration(
-      User user, Map<String, dynamic> userData) async {
-    try {
-      // Save user data to Firestore
-      await _saveUserData(user.uid, userData);
-
-      // Update user profile in Auth
       await user.updateDisplayName(_nameController.text.trim());
 
-      // Send email verification
-      await user.sendEmailVerification();
+      final timestamp = FieldValue.serverTimestamp();
+      await _firestore.collection('users').doc(user.uid).set({
+        'name': _nameController.text.trim(),
+        'email': email,
+        'phone': _completePhoneNumber,
+        'photoURL': null,
+        'userType': 'customer',
+        'isChef': false,
+        'isHumanVerified': true,
+        'createdAt': timestamp,
+        'updatedAt': timestamp,
+        'lastLogin': timestamp,
+        'accountStatus': 'active',
+        'emailVerified': false,
+        'phoneVerified': false,
+        'profileCompleted': true,
+      }, SetOptions(merge: true));
+      DebugHelper.logSuccess('Firestore user doc created');
 
-      _navigateToSuccessScreen();
+      try {
+        await user.sendEmailVerification();
+        DebugHelper.logSuccess('Verification email sent to $email');
+      } catch (e) {
+        DebugHelper.log('Initial email verification send failed: $e');
+      }
+
+      setState(() => _isLoading = false);
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(email: email, user: user),
+        ),
+      );
+    } on FirebaseAuthException catch (e) {
+      setState(() => _isLoading = false);
+      _handleFirebaseError(e);
+      DebugHelper.log('FirebaseAuthException: code=${e.code}, msg=${e.message}');
     } catch (e, stack) {
-      DebugHelper.log('Error completing user registration: $e');
-      DebugHelper.log('Stack trace: $stack');
-      await user.delete();
-      rethrow;
+      setState(() => _isLoading = false);
+      _showErrorSnackbar('registration_failed'.tr());
+      DebugHelper.log('Registration error: $e\n$stack');
     }
-  }
-
-  Future<void> _saveUserData(
-      String userId, Map<String, dynamic> userData) async {
-    try {
-      DebugHelper.log('Saving user data to Firestore...');
-      DebugHelper.log('   User ID: $userId');
-      DebugHelper.log('   Data keys: ${userData.keys.join(", ")}');
-
-      await _firestore
-          .collection('users')
-          .doc(userId)
-          .set(userData, SetOptions(merge: true));
-
-      DebugHelper.logSuccess('User data saved successfully to Firestore');
-
-      DebugHelper.log('User data saved for $userId');
-    } catch (e, stack) {
-      DebugHelper.logError('Error saving user data: $e');
-      DebugHelper.log('Stack trace: $stack');
-      DebugHelper.log('Error saving user data: $e');
-      rethrow;
-    }
-  }
-
-  void _navigateToSuccessScreen() {
-    if (mounted) {
-      OdluaCubit.get(context).getUserData();
-    }
-    Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
   }
 
   void _handleFirebaseError(FirebaseAuthException e) {
-    String errorMessage;
-
+    String msg;
     switch (e.code) {
-      case 'invalid-phone-number':
-        errorMessage = 'invalid_phone_number'.tr();
-        break;
-      case 'too-many-requests':
-        errorMessage = 'too_many_attempts'.tr();
-        break;
       case 'email-already-in-use':
-        errorMessage = 'email_already_registered'.tr();
-        break;
-      case 'network-request-failed':
-        errorMessage = 'network_error'.tr();
-        break;
-      case 'quota-exceeded':
-        errorMessage = 'quota_exceeded'.tr();
+        msg = 'email_already_registered'.tr();
         break;
       case 'invalid-email':
-        errorMessage = 'invalid_email_format'.tr();
+        msg = 'invalid_email_format'.tr();
         break;
       case 'weak-password':
-        errorMessage = 'password_too_short'.tr();
+        msg = 'password_too_short'.tr();
+        break;
+      case 'network-request-failed':
+        msg = 'network_error'.tr();
         break;
       default:
-        errorMessage = e.message ?? 'authentication_failed'.tr();
+        msg = e.message ?? 'authentication_failed'.tr();
     }
-
-    _showErrorSnackbar(errorMessage);
+    _showErrorSnackbar(msg);
   }
 
   void _showErrorSnackbar(String message) {
@@ -1009,16 +692,14 @@ class _SignupFormState extends State<SignupForm> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      controller: _scrollController,
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Basic Information Section
-            Container(
-              key: _basicInfoKey,
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Basic Information Section
+          Container(
+            key: _basicInfoKey,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -1098,64 +779,123 @@ class _SignupFormState extends State<SignupForm> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Phone Number
-                  TextFormField(
-                    controller: _phoneController,
-                    focusNode: _phoneFocus,
-                    style: const TextStyle(
-                      color: Colors.black87,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
+                  // Email verification notice
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.blue.shade200),
                     ),
-                    decoration: InputDecoration(
-                      labelText: 'phone'.tr(),
-                      hintText: '+1234567890',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: Colors.grey.shade300),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: mainColor, width: 2.5),
-                      ),
-                      filled: true,
-                      fillColor: Colors.grey.shade50,
-                      prefixIcon:
-                          const Icon(Icons.phone_rounded, color: Colors.grey),
-                      contentPadding: const EdgeInsets.symmetric(
-                          vertical: 16, horizontal: 16),
+                    child: Row(
+                      children: [
+                        Icon(Icons.mark_email_read_outlined,
+                            color: Colors.blue.shade700, size: 18),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'email_verification_will_be_sent'.tr(),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.blue.shade700,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    keyboardType: TextInputType.phone,
-                    maxLength: 16,
-                    buildCounter: (context,
-                            {required currentLength,
-                            required isFocused,
-                            maxLength}) =>
-                        null,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[+\d]')),
-                      _PhonePlusFormatter(),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Phone Number (Country Code selector + Local Number)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'phone'.tr(),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      IntlPhoneField(
+                        initialCountryCode: 'DE',
+                        keyboardType: TextInputType.phone,
+                        style: const TextStyle(
+                          color: Colors.black87,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: '170 1234567',
+                          hintStyle: TextStyle(color: Colors.grey.shade400),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide:
+                                BorderSide(color: Colors.grey.shade300),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide(color: mainColor, width: 2),
+                          ),
+                          errorBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide:
+                                const BorderSide(color: Colors.red, width: 1.5),
+                          ),
+                          filled: true,
+                          fillColor: Colors.grey.shade50,
+                          contentPadding: const EdgeInsets.symmetric(
+                              vertical: 16, horizontal: 16),
+                          counterText: '',
+                        ),
+                        onChanged: (phone) {
+                          setState(() {
+                            _completePhoneNumber = phone.completeNumber;
+                            _phoneValid = phone.isValidNumber();
+                          });
+                        },
+                        onCountryChanged: (country) {
+                          setState(() {
+                            _completePhoneNumber = '';
+                            _phoneValid = false;
+                          });
+                        },
+                        invalidNumberMessage: 'invalid_phone_number'.tr(),
+                        dropdownIconPosition: IconPosition.trailing,
+                        dropdownIcon: Icon(Icons.arrow_drop_down,
+                            color: Colors.grey.shade600),
+                        showDropdownIcon: true,
+                        flagsButtonPadding: const EdgeInsets.only(left: 12),
+                        dropdownDecoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      if (_completePhoneNumber.isNotEmpty && _phoneValid)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, left: 4),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.check_circle,
+                                  color: Colors.green, size: 14),
+                              const SizedBox(width: 4),
+                              Text(
+                                _completePhoneNumber,
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.green,
+                                    fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'please_enter_phone_number'.tr();
-                      }
-                      if (!value.startsWith('+')) {
-                        return 'phone_must_start_with_plus'.tr();
-                      }
-                      final digits =
-                          value.replaceAll(RegExp(r'[^\d]'), '');
-                      if (digits.length < 7) {
-                        return 'invalid_phone_number'.tr();
-                      }
-                      if (digits.length > 15) {
-                        return 'phone_number_too_long'.tr();
-                      }
-                      return null;
-                    },
                   ),
                   const SizedBox(height: 20),
 
@@ -1357,26 +1097,6 @@ class _SignupFormState extends State<SignupForm> {
             const SizedBox(height: 20),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ─── Phone formatter: ensures '+' is always the first character ───
-class _PhonePlusFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
-    final text = newValue.text;
-    if (text.isEmpty) return newValue;
-
-    // Strip all '+' first, then re-add one at start
-    final digits = text.replaceAll('+', '');
-    final formatted = '+$digits';
-
-    return newValue.copyWith(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-    );
+      );
   }
 }

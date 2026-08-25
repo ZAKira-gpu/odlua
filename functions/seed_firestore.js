@@ -113,18 +113,18 @@ const banners = [
 // VERSION CONTROL
 // ─────────────────────────────────────────────────────────────────────
 const versionControl = {
-  forceUpdate: false,
-  minimumAndroidVersion: "2.1.0",
-  minimumIOSVersion: "2.1.0",
+  forceUpdate: true,
+  minimumAndroidVersion: "2.1.4",
+  minimumIOSVersion: "2.1.4",
   updateMessage: {
-    en: "A new version of Odlua is available. Please update to continue.",
-    ar: "إصدار جديد من أودلوا متاح. يرجى التحديث للمتابعة.",
-    de: "Eine neue Version von Odlua ist verfügbar. Bitte aktualisieren Sie, um fortzufahren.",
-    fr: "Une nouvelle version d'Odlua est disponible. Veuillez mettre à jour pour continuer.",
+    en: "A new version of Odlua is available. Please update to continue using the app.",
+    ar: "إصدار جديد من أودلوا متاح. يرجى التحديث لمتابعة استخدام التطبيق.",
+    de: "Eine neue Version von Odlua ist verfügbar. Bitte aktualisiere die App, um fortzufahren.",
+    fr: "Une nouvelle version d'Odlua est disponible. Veuillez mettre à jour l'application pour continuer.",
   },
   storeUrls: {
-    android: "https://play.google.com/store/apps/details?id=com.app.odlua",
-    ios: "https://apps.apple.com/app/id", // <- add your App Store ID here
+    android: "https://play.google.com/store/apps/details?id=com.odlua.app",
+    ios: "https://apps.apple.com/app/odlua/id6740000000",
   },
 };
 

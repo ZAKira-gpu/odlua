@@ -39,19 +39,20 @@ class _StaticSplashScreenState extends State<StaticSplashScreen>
       duration: const Duration(milliseconds: 1500),
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: const Interval(0.0, 0.5, curve: Curves.easeIn),
-      ),
-    );
+    _fadeAnimation = AlwaysStoppedAnimation<double>(1.0);
 
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: const Interval(0.0, 0.6, curve: Curves.easeOutBack),
+    _scaleAnimation = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.85, end: 1.04)
+            .chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 60,
       ),
-    );
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.04, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 40,
+      ),
+    ]).animate(_animationController);
 
     _animationController.forward();
 

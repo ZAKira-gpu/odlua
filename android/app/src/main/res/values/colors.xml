@@ -3,4 +3,6 @@
     <color name="ic_launcher_background">#197533</color>
     <!-- Notification accent color (brand green) -->
     <color name="notification_color">#197533</color>
+    <!-- Brand green — used as windowBackground in NormalTheme to prevent white flash -->
+    <color name="brand_green">#197533</color>
 </resources>

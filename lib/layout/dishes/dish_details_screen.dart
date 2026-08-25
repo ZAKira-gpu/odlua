@@ -34,7 +34,6 @@ class DishDetailsScreen extends StatefulWidget {
 class _DishDetailsScreenState extends State<DishDetailsScreen> {
   int _currentImageIndex = 0;
   int _quantity = 1;
-  bool _isFavorite = false;
   bool _isOwner = false;
   Map<String, dynamic>? _chefData;
   bool _chefLoading = true;
@@ -43,61 +42,12 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
   void initState() {
     super.initState();
     _checkOwnership();
-    _checkFavoriteStatus();
     _loadChefData();
   }
 
   void _checkOwnership() {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     _isOwner = uid != null && uid == widget.dish.chefId;
-  }
-
-  Future<void> _checkFavoriteStatus() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    try {
-      final doc =
-          await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      final favs = List<String>.from(doc.data()?['favoriteDishIds'] ?? []);
-      if (mounted) setState(() => _isFavorite = favs.contains(widget.dish.id));
-    } catch (e) {
-      DebugHelper.log('Error checking favorite: $e');
-    }
-  }
-
-  Future<void> _toggleFavorite() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return;
-    try {
-      final ref = FirebaseFirestore.instance.collection('users').doc(uid);
-      if (_isFavorite) {
-        await ref.update({
-          'favoriteDishIds': FieldValue.arrayRemove([widget.dish.id]),
-        });
-      } else {
-        await ref.update({
-          'favoriteDishIds': FieldValue.arrayUnion([widget.dish.id]),
-        });
-      }
-      if (!mounted) return;
-      setState(() => _isFavorite = !_isFavorite);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isFavorite
-                ? 'dish_details.added_to_favorites'.tr()
-                : 'dish_details.removed_from_favorites'.tr(),
-          ),
-          duration: const Duration(seconds: 1),
-        ),
-      );
-    } catch (e) {
-      DebugHelper.log('Error toggling favorite: $e');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('dish_details.error_toggling_favorite'.tr())),
-      );
-    }
   }
 
   Future<void> _loadChefData() async {
@@ -253,15 +203,6 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
                   ),
                   Row(
                     children: [
-                      _circleButton(
-                        icon: _isFavorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: _isFavorite ? Colors.red : Colors.white,
-                        iconColor: _isFavorite ? Colors.white : Colors.black87,
-                        onTap: _toggleFavorite,
-                      ),
-                      const SizedBox(width: 8),
                       _circleButton(
                         icon: Iconsax.share,
                         onTap: _shareDish,
@@ -794,6 +735,10 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
   // ───────────────────── Location ─────────────────────
 
   Widget _buildLocationSection(Dish dish) {
+    // Hide location card completely unless chef turned ON "Show my address"
+    if (!dish.showAddressTitle) {
+      return const SizedBox.shrink();
+    }
     final locationLabel = dish.city ?? 'dish_details.unknown_location'.tr();
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),

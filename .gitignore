@@ -1,6 +1,12 @@
 # ── Secrets & Signing (never commit) ──
+key.properties
 android/key.properties
+*.jks
 android/app/*.jks
+*.pem
+*.hprof
+*.jpg
+*.pdf
 functions/service-account.json
 .env
 .env.*

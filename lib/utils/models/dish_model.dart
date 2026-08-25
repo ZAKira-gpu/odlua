@@ -44,7 +44,8 @@ class Dish {
   final Timestamp? expirationDate;
   final Timestamp createdAt;
   final Timestamp updatedAt;
-  final bool hideAddressTitle; // Chef privacy: hide name on cards
+  final bool showAddressTitle; // Chef privacy: show location/map details to buyers
+  final bool hideAddressTitle; // Legacy privacy flag
   final bool isDaily; // Daily refresh mode
   final int dailyQuantity; // Servings per day when isDaily is true
   final String? lastRefreshDate; // Date of last daily stock reset (yyyy-MM-dd)
@@ -325,6 +326,7 @@ class Dish {
     this.expirationDate,
     required this.createdAt,
     required this.updatedAt,
+    this.showAddressTitle = false,
     this.hideAddressTitle = false,
     this.isDaily = false,
     this.dailyQuantity = 0,
@@ -418,8 +420,8 @@ class Dish {
         currency: (data['currency'] ?? 'EUR').toString(),
         stock: safeInt(data['stock']),
         availableStock: safeInt(data['availableStock'] ?? data['stock']),
-        chefId: (data['chefID'] ?? '').toString(),
-        chefName: (data['chefName'] ?? 'Chef').toString(),
+        chefId: (data['chefID'] ?? data['chefId'] ?? data['userId'] ?? data['chef_id'] ?? '').toString(),
+        chefName: (data['chefName'] ?? data['chef_name'] ?? data['sellerName'] ?? data['kitchenName'] ?? data['userName'] ?? data['name'] ?? data['displayName'] ?? 'Chef').toString(),
         imageUrls: safeStringList(data['imageURLs']),
         rating: safeDouble(data['ratingsAverage']),
         ratingsCount: safeInt(data['ratingsCount']),
@@ -457,6 +459,7 @@ class Dish {
         updatedAt: data['updatedAt'] is Timestamp
             ? data['updatedAt']
             : Timestamp.now(),
+        showAddressTitle: data['showAddressTitle'] == true,
         hideAddressTitle: data['hideAddressTitle'] == true,
         isDaily: data['isDaily'] == true,
         dailyQuantity: safeInt(data['dailyQuantity']),

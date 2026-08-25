@@ -94,6 +94,14 @@ class PhoneHelper {
       return '+49${digits.substring(1)}';
     }
 
+    // Algeria: 05, 06, 07 (10 digits local)
+    if (digits.length == 10 &&
+        (digits.startsWith('05') ||
+            digits.startsWith('06') ||
+            digits.startsWith('07'))) {
+      return '+213${digits.substring(1)}';
+    }
+
     // France: 06, 07 (10 digits local)
     if (digits.length == 10 &&
         (digits.startsWith('06') || digits.startsWith('07'))) {
@@ -144,6 +152,7 @@ class PhoneHelper {
 
     // Common country codes (sorted by length, longest first)
     const countryCodes = [
+      '213', // Algeria (3 digits)
       '962', '971', '966', '961', // Middle East (3 digits)
       '44', '49', '33', '20', // Europe/Egypt (2 digits)
       '1', // US/Canada (1 digit)

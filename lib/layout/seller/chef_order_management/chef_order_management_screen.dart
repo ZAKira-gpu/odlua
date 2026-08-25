@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'package:odlua/layout/seller/chef_order_management/chef_order_details_screen.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/chat_service.dart';
@@ -30,19 +31,17 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
   final FirebaseAuth _auth = FirebaseAuth.instance;
   late TabController _tabController;
 
-  final List<String> _tabs = ['pending', 'preparing', 'ready', 'completed'];
+  final List<String> _tabs = ['pending', 'active', 'history'];
   final Map<String, IconData> _tabIcons = {
     'pending': Icons.access_time_rounded,
-    'preparing': Icons.restaurant_menu_rounded,
-    'ready': Icons.local_shipping_rounded,
-    'completed': Icons.check_circle_rounded,
+    'active': Icons.restaurant_menu_rounded,
+    'history': Icons.history_rounded,
   };
 
   final Map<String, Color> _tabColors = {
     'pending': Colors.orange,
-    'preparing': Colors.blue,
-    'ready': Colors.green,
-    'completed': Colors.purple,
+    'active': Colors.blue,
+    'history': const Color(0xFF4A5568),
   };
 
   @override
@@ -57,35 +56,19 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
     super.dispose();
   }
 
-  Stream<QuerySnapshot> _getOrdersStream(String status) {
+  Stream<QuerySnapshot> _getAllChefOrdersStream() {
     final user = _auth.currentUser;
     if (user == null) return const Stream.empty();
 
     return _firestore
         .collection('orders')
         .where('chefId', isEqualTo: user.uid)
-        .where('status', isEqualTo: status)
         .orderBy('createdAt', descending: true)
-        .limit(50)
+        .limit(100)
         .snapshots()
         .handleError((error) {
       DebugHelper.logError('Orders stream error: $error');
     });
-  }
-
-  // Helper to count active orders for header summary
-  Stream<QuerySnapshot> _getActiveOrdersCountStream() {
-    final user = _auth.currentUser;
-    if (user == null) return const Stream.empty();
-
-    // We can't do a complex OR query easily without composite indexes for every combination,
-    // so we'll just fetch active ones or rely on client side filtering if volume is low.
-    // For a dashboard summary, let's just show "Pending" count for now as it's most critical.
-    return _firestore
-        .collection('orders')
-        .where('chefId', isEqualTo: user.uid)
-        .where('status', isEqualTo: 'pending')
-        .snapshots();
   }
 
   @override
@@ -95,110 +78,142 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
       appBar: widget.showAppBar
           ? AppBar(
               title: Text('chef_dashboard'.tr(),
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
               centerTitle: true,
               backgroundColor: Colors.white,
               elevation: 0,
               surfaceTintColor: Colors.transparent,
             )
           : null,
-      body: Column(
-        children: [
-          // Dashboard Header Summary
-          _buildDashboardHeader(),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: _getAllChefOrdersStream(),
+        builder: (context, snapshot) {
+          final allDocs = snapshot.data?.docs ?? [];
 
-          // Custom Tab Bar
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Container(
-              height: 56,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                indicator: BoxDecoration(
-                  color: mainColor,
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: [
-                    BoxShadow(
-                      color: mainColor.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+          int pendingCount = 0;
+          int activeCount = 0;
+
+          for (final doc in allDocs) {
+            final data = doc.data() as Map<String, dynamic>;
+            final status =
+                (data['status'] ?? 'pending').toString().toLowerCase();
+            if (status == 'pending' || status == 'reserved') {
+              pendingCount++;
+            } else if (status == 'accepted' ||
+                status == 'confirmed' ||
+                status == 'preparing' ||
+                status == 'ready' ||
+                status == 'paid') {
+              activeCount++;
+            }
+          }
+
+          return Column(
+            children: [
+              // Dashboard Header Summary
+              _buildDashboardHeader(pendingCount, activeCount),
+
+              // Custom Tab Bar
+              Container(
+                color: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Container(
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(27),
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    indicator: BoxDecoration(
+                      color: mainColor,
+                      borderRadius: BorderRadius.circular(27),
+                      boxShadow: [
+                        BoxShadow(
+                          color: mainColor.withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                  ],
+                    labelColor: Colors.white,
+                    unselectedLabelColor: Colors.grey.shade600,
+                    labelStyle: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 14),
+                    unselectedLabelStyle: const TextStyle(
+                        fontWeight: FontWeight.w500, fontSize: 13),
+                    dividerColor: Colors.transparent,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    indicatorPadding: const EdgeInsets.all(4),
+                    tabs: _tabs.map((tab) => Tab(text: tab.tr())).toList(),
+                  ),
                 ),
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.grey.shade600,
-                labelStyle:
-                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                unselectedLabelStyle:
-                    const TextStyle(fontWeight: FontWeight.w500, fontSize: 13),
-                dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicatorPadding: const EdgeInsets.all(4),
-                tabs: _tabs.map((tab) => Tab(text: tab.tr())).toList(),
               ),
-            ),
-          ),
 
-          // Content
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children:
-                  _tabs.map((status) => _buildOrdersList(status)).toList(),
-            ),
-          ),
-        ],
+              // Content
+              Expanded(
+                child: snapshot.connectionState == ConnectionState.waiting
+                    ? const Center(child: CircularProgressIndicator())
+                    : TabBarView(
+                        controller: _tabController,
+                        children: _tabs
+                            .map((tab) => _buildFilteredOrdersList(
+                                  allDocs,
+                                  tab,
+                                  snapshot.hasError
+                                      ? snapshot.error.toString()
+                                      : null,
+                                ))
+                            .toList(),
+                      ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildDashboardHeader() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: _getActiveOrdersCountStream(),
-      builder: (context, snapshot) {
-        int pendingCount = 0;
-        if (snapshot.hasData) {
-          pendingCount = snapshot.data!.docs.length;
-        }
-
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+  Widget _buildDashboardHeader(int pendingCount, int activeCount) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'overview'.tr(),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey.shade500,
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 8),
+          Row(
             children: [
-              Text(
-                'overview'.tr(),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey.shade500,
-                ),
+              _buildSummaryCard(
+                title: 'pending_orders'.tr(),
+                count: pendingCount.toString(),
+                icon: Icons.access_time_rounded,
+                color: Colors.orange,
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  _buildSummaryCard(
-                    title: 'pending_orders'.tr(),
-                    count: pendingCount.toString(),
-                    icon: Icons.access_time_rounded,
-                    color: Colors.orange,
-                  ),
-                ],
+              const SizedBox(width: 12),
+              _buildSummaryCard(
+                title: 'active'.tr(),
+                count: activeCount.toString(),
+                icon: Icons.restaurant_menu_rounded,
+                color: Colors.blue,
               ),
             ],
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 
@@ -207,44 +222,49 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
     required String count,
     required IconData icon,
     required Color color,
-    bool isFeature = false,
   }) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
+          color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
+          border: Border.all(color: color.withValues(alpha: 0.15)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Icon(icon, color: color, size: 24),
-                if (isFeature)
-                  Icon(Icons.lock_outline,
-                      size: 14, color: color.withValues(alpha: 0.6)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              count,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: color,
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(12),
               ),
+              child: Icon(icon, color: color, size: 22),
             ),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color.withValues(alpha: 0.8),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    count,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: color.withValues(alpha: 0.8),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
           ],
@@ -253,198 +273,274 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
     );
   }
 
-  Widget _buildOrdersList(String status) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: _getOrdersStream(status),
-      builder: (context, snapshot) {
-        if (snapshot.hasError)
-          return _buildErrorState(snapshot.error.toString());
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+  Widget _buildFilteredOrdersList(
+    List<QueryDocumentSnapshot> allDocs,
+    String tab,
+    String? error,
+  ) {
+    if (error != null) return _buildErrorState(error);
 
-        final orders = snapshot.data?.docs ?? [];
-        if (orders.isEmpty) return _buildEmptyState(status);
+    final filteredDocs = allDocs.where((doc) {
+      final data = doc.data() as Map<String, dynamic>;
+      final status = (data['status'] ?? 'pending').toString().toLowerCase();
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: orders.length,
-          itemBuilder: (context, index) {
-            final orderData = orders[index].data() as Map<String, dynamic>;
-            return _buildOrderCard(orders[index].id, orderData, status);
-          },
-        );
+      if (tab == 'pending') {
+        return status == 'pending' || status == 'reserved';
+      } else if (tab == 'active') {
+        return status == 'accepted' ||
+            status == 'confirmed' ||
+            status == 'preparing' ||
+            status == 'ready' ||
+            status == 'paid';
+      } else {
+        // history tab
+        return status == 'completed' ||
+            status == 'cancelled' ||
+            status == 'declined';
+      }
+    }).toList();
+
+    if (filteredDocs.isEmpty) return _buildEmptyState(tab);
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: filteredDocs.length,
+      itemBuilder: (context, index) {
+        final orderData = filteredDocs[index].data() as Map<String, dynamic>;
+        return _buildOrderCard(filteredDocs[index].id, orderData, tab);
       },
     );
   }
 
   Widget _buildOrderCard(
-      String orderId, Map<String, dynamic> orderData, String status) {
-    final statusColor = _tabColors[status]!;
+      String orderId, Map<String, dynamic> orderData, String tab) {
+    final statusColor = _tabColors[tab] ?? Colors.grey;
     final dishName = orderData['dishName'] ?? 'Unknown Dish';
     final customerName = orderData['customerName'] ?? 'Customer';
     final quantity = orderData['quantity'] ?? 1;
     final createdAt = (orderData['createdAt'] as Timestamp?)?.toDate();
+    final rawStatus =
+        (orderData['status'] ?? 'pending').toString().toLowerCase();
+    final cancellationReason = orderData['cancellationReason'] as String?;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChefOrderDetailScreen(
+              orderId: orderId,
+              orderData: orderData,
+            ),
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: IntrinsicHeight(
-          child: Row(
-            children: [
-              // Left Color Strip
-              Container(
-                width: 6,
-                color: statusColor,
-              ),
-              // Content
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Header: Order ID & Time
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: IntrinsicHeight(
+            child: Row(
+              children: [
+                // Left Color Strip
+                Container(
+                  width: 5,
+                  color: rawStatus == 'completed'
+                      ? Colors.green
+                      : (rawStatus == 'cancelled' || rawStatus == 'declined')
+                          ? Colors.red
+                          : statusColor,
+                ),
+                // Content
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Header: Order ID & Time
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '#${orderId.length > 6 ? orderId.substring(0, 6) : orderId}'
+                                    .toUpperCase(),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.grey.shade700,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+                            if (createdAt != null)
+                              Row(
+                                children: [
+                                  Icon(Icons.access_time_rounded,
+                                      size: 13, color: Colors.grey.shade400),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _formatTimeAgo(createdAt),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey.shade500,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Dish Info
+                        Text(
+                          '${quantity}x $dishName',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.black87,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Icon(Icons.person_outline_rounded,
+                                size: 15, color: Colors.grey.shade500),
+                            const SizedBox(width: 4),
+                            Text(
+                              customerName,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: Colors.grey.shade600,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Cancellation reason banner if cancelled
+                        if (cancellationReason != null &&
+                            cancellationReason.isNotEmpty) ...[
+                          const SizedBox(height: 10),
                           Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: Colors.grey.shade50,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.grey.shade200),
+                              color: Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.red.shade100),
                             ),
                             child: Text(
-                              '#${orderId.substring(0, 6)}'.toUpperCase(),
+                              '${'order.cancel_order'.tr()}: $cancellationReason',
                               style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.grey.shade700,
-                                letterSpacing: 0.5,
+                                fontSize: 12,
+                                color: Colors.red.shade700,
                               ),
                             ),
                           ),
-                          if (createdAt != null)
-                            Row(
-                              children: [
-                                Icon(Icons.access_time_rounded,
-                                    size: 14, color: Colors.grey.shade400),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _formatTimeAgo(createdAt),
+                        ],
+
+                        const SizedBox(height: 16),
+
+                        // Action Buttons
+                        Row(
+                          children: [
+                            if (tab == 'pending') ...[
+                              Expanded(
+                                child: _buildActionButton(
+                                  'accept_order'.tr(),
+                                  Icons.check_circle_outline_rounded,
+                                  Colors.green,
+                                  () =>
+                                      _updateOrderStatus(orderId, 'accepted'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _buildIconActionButton(
+                                Icons.close_rounded,
+                                Colors.red.shade50,
+                                Colors.red,
+                                () => _showCancellationBottomSheet(
+                                    orderId, orderData),
+                              ),
+                            ] else if (tab == 'active') ...[
+                              Expanded(
+                                child: _buildActionButton(
+                                  'mark_completed'.tr(),
+                                  Icons.done_all_rounded,
+                                  Colors.green,
+                                  () =>
+                                      _updateOrderStatus(orderId, 'completed'),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _buildIconActionButton(
+                                Icons.close_rounded,
+                                Colors.red.shade50,
+                                Colors.red,
+                                () => _showCancellationBottomSheet(
+                                    orderId, orderData),
+                              ),
+                            ] else ...[
+                              // History tab status badge
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: rawStatus == 'completed'
+                                      ? Colors.green.withValues(alpha: 0.1)
+                                      : Colors.red.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  rawStatus == 'completed'
+                                      ? 'completed'.tr()
+                                      : 'cancelled'.tr(),
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: Colors.grey.shade500,
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.w700,
+                                    color: rawStatus == 'completed'
+                                        ? Colors.green
+                                        : Colors.red,
                                   ),
                                 ),
-                              ],
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Dish Info
-                      Text(
-                        '${quantity}x $dishName',
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.black87,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          // Price removed
-                          Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 8),
-                            width: 4,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade300,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          Icon(Icons.person_outline_rounded,
-                              size: 16, color: Colors.grey.shade500),
-                          const SizedBox(width: 4),
-                          Text(
-                            customerName,
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: Colors.grey.shade600,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Action Buttons
-                      Row(
-                        children: [
-                          if (status == 'pending') ...[
-                            Expanded(
-                              child: _buildActionButton(
-                                'confirm_order'.tr(),
-                                Icons.check_circle_outline,
-                                Colors.green,
-                                () => _updateOrderStatus(orderId, 'preparing'),
                               ),
-                            ),
-                            const SizedBox(width: 8),
+                            ],
+                            const Spacer(),
                             _buildIconActionButton(
-                              Icons.cancel_outlined,
-                              Colors.red.shade50,
-                              Colors.red,
-                              () => _showCancellationBottomSheet(orderId, orderData),
+                              Icons.chat_bubble_outline_rounded,
+                              Colors.grey.shade100,
+                              Colors.black87,
+                              () => _messageCustomer(orderData),
                             ),
-                          ] else if (status == 'preparing')
-                            Expanded(
-                                child: _buildActionButton(
-                                    'mark_ready'.tr(),
-                                    Icons.check_circle_outline,
-                                    Colors.blue,
-                                    () => _updateOrderStatus(orderId, 'ready')))
-                          else if (status == 'ready')
-                            Expanded(
-                                child: _buildActionButton(
-                                    'mark_delivered'.tr(),
-                                    Icons.done_all,
-                                    Colors.green,
-                                    () => _updateOrderStatus(
-                                        orderId, 'completed'))),
-                          if (status != 'completed') ...[
-                            const SizedBox(width: 12),
-                            _buildIconActionButton(
-                                Icons.chat_bubble_outline_rounded,
-                                Colors.grey.shade100,
-                                Colors.black87,
-                                () => _messageCustomer(orderData)),
                           ],
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -494,6 +590,9 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
   }
 
   Widget _buildEmptyState(String status) {
+    final color = _tabColors[status] ?? Colors.grey;
+    final icon = _tabIcons[status] ?? Icons.inbox_rounded;
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -501,10 +600,10 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: _tabColors[status]!.withValues(alpha: 0.1),
+              color: color.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: Icon(_tabIcons[status], size: 48, color: _tabColors[status]),
+            child: Icon(icon, size: 48, color: color),
           ),
           const SizedBox(height: 16),
           Text(

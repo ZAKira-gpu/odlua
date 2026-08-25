@@ -18,6 +18,7 @@ import 'package:odlua/utils/services/chat_controller.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/layout/chat/widgets/full_screen_image_viewer.dart';
+import 'package:odlua/layout/seller/seller_profile_screen.dart';
 
 class ChatConversationScreen extends StatefulWidget {
   final String chatId;
@@ -164,12 +165,30 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
               ),
               const SizedBox(width: 8),
 
-              // Avatar
-              _buildHeaderAvatar(),
-              const SizedBox(width: 12),
-
-              // Name and status
-              Expanded(child: _buildHeaderInfo()),
+              // Avatar & Name (Clickable to open user profile)
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    if (widget.recipientId.isNotEmpty) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ChefProfileScreen(chefId: widget.recipientId),
+                        ),
+                      );
+                    }
+                  },
+                  behavior: HitTestBehavior.opaque,
+                  child: Row(
+                    children: [
+                      _buildHeaderAvatar(),
+                      const SizedBox(width: 12),
+                      Expanded(child: _buildHeaderInfo()),
+                    ],
+                  ),
+                ),
+              ),
 
               // Menu
               _buildMenuButton(),

@@ -41,30 +41,19 @@ class _DishesScreenState extends State<DishesScreen> {
   double _maxDistance = double.infinity; // Show all results, no distance limit
   List<String> _userAllergies = [];
   String _searchQuery = '';
-  String _selectedFilter = 'all';
+  String _selectedFilter = 'donate';
   String _selectedCity = '';
   bool _streamTimedOut = false;
 
   final List<String> _filters = [
-    'all',
     'donate',
-    // 'sell', // SELL FEATURE DISABLED
-    'exchange',
-    'main_course',
-    'appetizer',
-    'dessert',
-    'soup',
-    'fresh_food',
-    'salad',
-    'beverage',
-    'snack',
   ];
 
   @override
   void initState() {
     super.initState();
     DebugHelper.log('🍽️ DishesScreen: Initializing...');
-    _selectedFilter = widget.initialFilter.toLowerCase();
+    _selectedFilter = 'donate';
     DebugHelper.log('🍽️ DishesScreen: Initial filter = $_selectedFilter');
     _filtrationService = FiltrationService();
     _loadUserAllergies();
@@ -400,43 +389,48 @@ class _DishesScreenState extends State<DishesScreen> {
 
   Widget _buildLoadingState() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8))
-              ],
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8))
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    valueColor: AlwaysStoppedAnimation<Color>(mainColor)),
+              ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  valueColor: AlwaysStoppedAnimation<Color>(mainColor)),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text('loading_dishes'.tr(),
-              style: TextStyle(
-                  fontSize: 16,
-                  color: Colors.grey.shade600,
-                  fontWeight: FontWeight.w600)),
-        ],
+            const SizedBox(height: 20),
+            Text('loading_dishes'.tr(),
+                style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w600)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildErrorState(String message) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -486,7 +480,8 @@ class _DishesScreenState extends State<DishesScreen> {
 
   Widget _buildEmptyState() {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -523,7 +518,8 @@ class _DishesScreenState extends State<DishesScreen> {
   Widget _buildDishesList(List<Dish> dishes) {
     if (dishes.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
