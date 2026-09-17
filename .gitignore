@@ -11,12 +11,6 @@ functions/service-account.json
 .env
 .env.*
 
-# ── Firebase platform configs (regenerate per-project) ──
-android/app/google-services.json
-ios/Runner/GoogleService-Info.plist
-macos/Runner/GoogleService-Info.plist
-lib/firebase_options.dart
-
 # ── OS & Editor ──
 Icon?
 *.class
