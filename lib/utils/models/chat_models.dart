@@ -92,6 +92,11 @@ class ChatMessage {
   // Idempotency key for safe retries
   final String? idempotencyKey;
 
+  // Optional localization metadata so order/system messages render in each recipient's language
+  final String? messageKey;
+  final List<String>? messageArgs;
+  final String? note;
+
   // Local-only flag (not persisted)
   final bool isLocal;
 
@@ -111,6 +116,9 @@ class ChatMessage {
     this.deliveredAt,
     this.readAt,
     this.idempotencyKey,
+    this.messageKey,
+    this.messageArgs,
+    this.note,
     this.isLocal = false,
   });
 
@@ -169,7 +177,7 @@ class ChatMessage {
       id: map['id'] ?? '',
       chatId: map['chatId'] ?? '',
       senderId: map['senderId'] ?? '',
-      text: map['text'],
+      text: map['text'] ?? map['displayText'] ?? map['content'],
       type: MessageType.fromString(map['type']),
       mediaUrls:
           map['mediaUrls'] != null ? List<String>.from(map['mediaUrls']) : null,
@@ -182,6 +190,11 @@ class ChatMessage {
       deliveredAt: _parseTimestamp(map['deliveredAt']),
       readAt: _parseTimestamp(map['readAt']),
       idempotencyKey: map['idempotencyKey'],
+      messageKey: map['messageKey']?.toString(),
+      messageArgs: map['messageArgs'] is List
+          ? (map['messageArgs'] as List).map((e) => e.toString()).toList()
+          : null,
+      note: map['note']?.toString(),
       isLocal: false,
     );
   }
@@ -204,6 +217,9 @@ class ChatMessage {
       if (deliveredAt != null) 'deliveredAt': Timestamp.fromDate(deliveredAt!),
       if (readAt != null) 'readAt': Timestamp.fromDate(readAt!),
       if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
+      if (messageKey != null) 'messageKey': messageKey,
+      if (messageArgs != null) 'messageArgs': messageArgs,
+      if (note != null) 'note': note,
     };
   }
 
@@ -224,6 +240,9 @@ class ChatMessage {
     DateTime? deliveredAt,
     DateTime? readAt,
     String? idempotencyKey,
+    String? messageKey,
+    List<String>? messageArgs,
+    String? note,
     bool? isLocal,
   }) {
     return ChatMessage(
@@ -242,6 +261,9 @@ class ChatMessage {
       deliveredAt: deliveredAt ?? this.deliveredAt,
       readAt: readAt ?? this.readAt,
       idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      messageKey: messageKey ?? this.messageKey,
+      messageArgs: messageArgs ?? this.messageArgs,
+      note: note ?? this.note,
       isLocal: isLocal ?? this.isLocal,
     );
   }
@@ -288,6 +310,7 @@ class ChatRoom {
   final Map<String, bool> blockedUsers;
   final Map<String, bool> mutedBy;
   final bool isArchived;
+  final Map<String, dynamic>? activeOrder;
 
   const ChatRoom({
     required this.id,
@@ -305,6 +328,7 @@ class ChatRoom {
     this.blockedUsers = const {},
     this.mutedBy = const {},
     this.isArchived = false,
+    this.activeOrder,
   });
 
   /// Create from Firestore document
@@ -373,6 +397,9 @@ class ChatRoom {
       mutedBy:
           map['mutedBy'] != null ? Map<String, bool>.from(map['mutedBy']) : {},
       isArchived: map['isArchived'] ?? false,
+      activeOrder: map['activeOrder'] is Map
+          ? Map<String, dynamic>.from(map['activeOrder'] as Map)
+          : null,
     );
   }
 
@@ -415,6 +442,7 @@ class ChatRoom {
     Map<String, bool>? blockedUsers,
     Map<String, bool>? mutedBy,
     bool? isArchived,
+    Map<String, dynamic>? activeOrder,
   }) {
     return ChatRoom(
       id: id ?? this.id,
@@ -432,6 +460,7 @@ class ChatRoom {
       blockedUsers: blockedUsers ?? this.blockedUsers,
       mutedBy: mutedBy ?? this.mutedBy,
       isArchived: isArchived ?? this.isArchived,
+      activeOrder: activeOrder ?? this.activeOrder,
     );
   }
 }
@@ -439,6 +468,13 @@ class ChatRoom {
 // ============================================================================
 // PARTICIPANT DATA
 // ============================================================================
+
+/// Presence helper: user is online only if `isOnline` is true and `lastSeen`
+/// heartbeat was updated within the last 4 minutes.
+bool isUserPresenceActive(dynamic isOnlineFlag, DateTime? lastSeen) {
+  if (isOnlineFlag != true || lastSeen == null) return false;
+  return DateTime.now().difference(lastSeen) <= const Duration(minutes: 4);
+}
 
 /// Data about a chat participant
 @immutable
@@ -456,11 +492,12 @@ class ParticipantData {
   });
 
   factory ParticipantData.fromMap(Map<String, dynamic> map) {
+    final lastSeen = ChatMessage._parseTimestamp(map['lastSeen']);
     return ParticipantData(
       name: map['name'] ?? 'Unknown',
       photoUrl: map['photoUrl'],
-      isOnline: map['isOnline'] ?? false,
-      lastSeen: ChatMessage._parseTimestamp(map['lastSeen']),
+      isOnline: isUserPresenceActive(map['isOnline'], lastSeen),
+      lastSeen: lastSeen,
     );
   }
 
@@ -505,6 +542,7 @@ class ChatUser {
   }
 
   factory ChatUser.fromMap(String id, Map<String, dynamic> map) {
+    final lastSeen = ChatMessage._parseTimestamp(map['lastSeen']);
     return ChatUser(
       uid: map['uid'] ?? id,
       name: map['name'] ??
@@ -518,8 +556,8 @@ class ChatUser {
           map['profilePicture'] ??
           map['avatar'] ??
           map['imageUrl'],
-      isOnline: map['isOnline'] ?? false,
-      lastSeen: ChatMessage._parseTimestamp(map['lastSeen']),
+      isOnline: isUserPresenceActive(map['isOnline'], lastSeen),
+      lastSeen: lastSeen,
       fcmToken: map['fcmToken'],
     );
   }

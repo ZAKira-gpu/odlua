@@ -5,7 +5,9 @@
 // ─────────────────────────────────────────
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:odlua/utils/constants/image_strings.dart';
 
 class LoginHeader extends StatelessWidget {
   const LoginHeader({super.key});
@@ -14,6 +16,11 @@ class LoginHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
+        SvgPicture.asset(
+          NImages.logoWordmark,
+          height: 64,
+        ),
+        const SizedBox(height: 20),
         Text(
           'login_title'.tr(),
           style: Theme.of(context).textTheme.headlineLarge,

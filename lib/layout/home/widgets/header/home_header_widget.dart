@@ -12,10 +12,14 @@ import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:odlua/layout/home/widgets/header/location_selection_modal.dart';
+import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
-import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/layout/chat/chat_list_screen.dart';
+import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:odlua/utils/constants/image_strings.dart';
 
 class HomeHeaderWidget extends StatefulWidget {
   const HomeHeaderWidget({super.key});
@@ -27,6 +31,7 @@ class HomeHeaderWidget extends StatefulWidget {
 class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  final LocationService _locationService = LocationService();
 
   StreamSubscription<QuerySnapshot>? _chatsSubscription;
   int _totalUnreadCount = 0;
@@ -35,13 +40,21 @@ class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
   @override
   void initState() {
     super.initState();
+    _locationService.addListener(_onLocationChanged);
     _initializeUnreadCount();
   }
 
   @override
   void dispose() {
+    _locationService.removeListener(_onLocationChanged);
     _chatsSubscription?.cancel();
     super.dispose();
+  }
+
+  void _onLocationChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _initializeUnreadCount() async {
@@ -118,61 +131,143 @@ class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
     );
   }
 
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    String greetingKey;
+    if (hour >= 5 && hour < 12) {
+      greetingKey = 'greeting_morning';
+    } else if (hour >= 12 && hour < 17) {
+      greetingKey = 'greeting_afternoon';
+    } else {
+      greetingKey = 'greeting_evening';
+    }
+    final greeting = greetingKey.tr();
+
+    final user = _auth.currentUser;
+    final displayName = user?.displayName?.trim();
+    if (displayName != null && displayName.isNotEmpty) {
+      final firstName = displayName.split(' ').first;
+      return '$greeting, $firstName';
+    }
+    return greeting;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isCompact = screenWidth < 360;
+    final horizontalPad = isCompact ? 12.0 : AppSpacing.screenMarginLarge;
+
     return Padding(
-      padding:
-          const EdgeInsets.symmetric(horizontal: AppSpacing.screenMarginLarge),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
+      padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Logo removed per user request
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'header_app_title'.tr(),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.black,
-                    letterSpacing: -1,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  'header_app_subtitle'.tr(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade500,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          // ── 1. Top Bar: Brand Wordmark (Left) + Actions (Right) ──
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _buildModernIconButton(
-                  context, Icons.language, () => _showLanguageDialog(context)),
-              const SizedBox(width: AppSpacing.s8),
-              _buildModernIconButton(
-                context,
-                Iconsax.message,
-                () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ChatListScreen()),
-                  ).then((_) {
-                    // Refresh unread count when returning from chat screen
-                    // The stream will automatically update the count
-                  });
-                },
-                badgeCount: _totalUnreadCount,
+              // Official brand logo
+              SvgPicture.asset(
+                NImages.logoWordmark,
+                height: isCompact ? 22 : 28,
+              ),
+              SizedBox(width: isCompact ? 6 : 8),
+
+              // Actions: Location pill, Language, Messages
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    // Location Pill (shows Postal Code + City, taps open GPS/Manual sheet)
+                    Flexible(
+                      child: GestureDetector(
+                        onTap: () => LocationSelectionModal.show(context),
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isCompact ? 7 : 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: shareTint,
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                                color: const Color(0xFFF6D99E).withValues(alpha: 0.9)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: mainColor.withValues(alpha: 0.04),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.location_on,
+                                  size: 13, color: mainColor),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  _locationService.displayLocation,
+                                  style: TextStyle(
+                                    fontSize: isCompact ? 11.0 : 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(Icons.keyboard_arrow_down,
+                                  size: 14, color: textSecondary),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: isCompact ? 4 : 6),
+                    _buildModernIconButton(
+                      context,
+                      Icons.language,
+                      () => _showLanguageDialog(context),
+                      isCompact: isCompact,
+                    ),
+                    SizedBox(width: isCompact ? 4 : 6),
+                    _buildModernIconButton(
+                      context,
+                      Iconsax.message,
+                      () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const ChatListScreen()),
+                        );
+                      },
+                      badgeCount: _totalUnreadCount,
+                      isCompact: isCompact,
+                    ),
+                  ],
+                ),
               ),
             ],
+          ),
+
+          const SizedBox(height: 8),
+
+          // ── 2. Greeting Section (Page 2 #2) ──
+          Text(
+            _getGreeting(),
+            style: TextStyle(
+              fontSize: isCompact ? 19 : 22,
+              fontWeight: FontWeight.w800,
+              color: textPrimary,
+              letterSpacing: -0.4,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -181,23 +276,30 @@ class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
 
   Widget _buildModernIconButton(
       BuildContext context, IconData icon, VoidCallback onTap,
-      {int badgeCount = 0}) {
+      {int badgeCount = 0, bool isCompact = false}) {
     return GestureDetector(
       onTap: onTap,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Container(
-            padding: const EdgeInsets.all(AppSpacing.s8),
+            padding: EdgeInsets.all(isCompact ? 6.5 : AppSpacing.s8),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: surfaceColor,
               borderRadius: BorderRadius.circular(AppSpacing.radiusM),
-              boxShadow: AppSpacing.softShadow,
+              border: Border.all(color: mainColor.withValues(alpha: 0.12)),
+              boxShadow: [
+                BoxShadow(
+                  color: mainColor.withValues(alpha: 0.04),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Icon(
               icon,
-              size: 22,
-              color: Colors.black87,
+              size: isCompact ? 18 : 20,
+              color: mainColor,
             ),
           ),
           if (badgeCount > 0)
@@ -205,11 +307,11 @@ class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
               right: -4,
               top: -4,
               child: Container(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(3.5),
                 decoration: BoxDecoration(
-                  color: mainColor,
+                  color: accentColor,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: Colors.white, width: 1.8),
                 ),
                 constraints: const BoxConstraints(
                   minWidth: 18,
@@ -217,10 +319,10 @@ class _HomeHeaderWidgetState extends State<HomeHeaderWidget> {
                 ),
                 child: Text(
                   badgeCount > 9 ? '9+' : badgeCount.toString(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 8,
-                    fontWeight: FontWeight.bold,
+                  style: TextStyle(
+                    color: mainColor,
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w900,
                   ),
                   textAlign: TextAlign.center,
                 ),

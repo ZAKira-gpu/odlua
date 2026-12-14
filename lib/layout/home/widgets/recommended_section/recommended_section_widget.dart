@@ -172,16 +172,14 @@ class _RecommendedItemsWidgetState extends State<RecommendedItemsWidget> {
     if (!_locationService.hasLocation) return dishes;
 
     return dishes.map((dish) {
-      if (dish.hasCoordinates && _locationService.currentPosition != null) {
-        final pos = _locationService.currentPosition;
-        final lat = (pos?['latitude'] as num? ?? 0.0).toDouble();
-        final lng = (pos?['longitude'] as num? ?? 0.0).toDouble();
-        final distance = _locationService.calculateDistance(
-          lat,
-          lng,
-          dish.latitude!,
-          dish.longitude!,
-        );
+      final distance = _locationService.getDistanceToTarget(
+        lat: dish.latitude,
+        lng: dish.longitude,
+        postalCode: dish.postalCode,
+        city: dish.city,
+        countryCode: dish.effectiveCountryCode,
+      );
+      if (distance >= 0) {
         return dish.copyWith(distance: distance);
       }
       return dish;
@@ -282,7 +280,7 @@ class _RecommendedItemsWidgetState extends State<RecommendedItemsWidget> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 0.62, // Adjusted to prevent overflow
+        childAspectRatio: 0.58, // Generous height to fit DishCard without any overflow
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
       ),

@@ -5,7 +5,9 @@
 // ─────────────────────────────────────────
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:odlua/utils/constants/image_strings.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 
 /// This provides a cleaner separation between buyer and chef roles as per Issue #13.
@@ -34,7 +36,15 @@ class AccountTypeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              Center(
+                child: SvgPicture.asset(
+                  NImages.logoSymbol,
+                  height: 48,
+                  width: 48,
+                ),
+              ),
+              const SizedBox(height: 16),
               Text(
                 'account_type.choose_your_path'.tr(),
                 style: const TextStyle(

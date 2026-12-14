@@ -11,10 +11,12 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:odlua/layout/dishes/dishes_screen/widgets/dish_card.dart';
+import 'package:odlua/utils/components/odlua_empty_state.dart';
 import 'package:odlua/utils/models/dish_model.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/chat_service.dart';
+import 'package:odlua/utils/services/thanks_service.dart';
 import '../../utils/theme/custom_themes/main_colors.dart';
 import 'package:iconsax/iconsax.dart';
 
@@ -191,6 +193,7 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: DishCard(
         dish: dish,
+        height: 290,
         showOrderInfo: true,
         orderInfo: OrderInfo(
           orderId: orderId,
@@ -287,6 +290,105 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                   ),
               ],
               const SizedBox(height: 20),
+              // Say thanks Heart CTA for completed orders (Feedback Item 4)
+              if (safeOrderData['status'] == 'completed' &&
+                  ((safeOrderData['chefId'] ??
+                              safeOrderData['chefID'] ??
+                              safeOrderData['cookId'] ??
+                              '')
+                          .toString())
+                      .isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: StatefulBuilder(
+                    builder: (sheetCtx, setSheetState) {
+                      final cookId = (safeOrderData['chefId'] ??
+                              safeOrderData['chefID'] ??
+                              safeOrderData['cookId'] ??
+                              '')
+                          .toString();
+                      final cookName = (safeOrderData['chefName'] ??
+                              safeOrderData['cookName'] ??
+                              'Neighbor')
+                          .toString();
+                      final alreadySent = safeOrderData['hasSentHeart'] == true;
+                      return SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: alreadySent
+                              ? null
+                              : () async {
+                                  final uid = _auth.currentUser?.uid ?? '';
+                                  if (uid.isEmpty) return;
+                                  final chatId = (safeOrderData['chatId']
+                                              ?.toString()
+                                              .isNotEmpty ==
+                                          true)
+                                      ? safeOrderData['chatId'].toString()
+                                      : (uid.compareTo(cookId) < 0
+                                          ? '${uid}_$cookId'
+                                          : '${cookId}_$uid');
+                                  final sent =
+                                      await ThanksService.sendOrderHeartThanks(
+                                    chatId: chatId,
+                                    orderId: orderDoc.id,
+                                    cookId: cookId,
+                                    currentUserId: uid,
+                                  );
+                                  if (sent) {
+                                    setSheetState(() {
+                                      safeOrderData['hasSentHeart'] = true;
+                                    });
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(this.context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text('thanks_sent_to'.tr(
+                                              args: [
+                                                cookName.split(' ').first
+                                              ])),
+                                          backgroundColor: mainColor,
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                          icon: Icon(
+                            Icons.favorite_rounded,
+                            size: 18,
+                            color: alreadySent
+                                ? const Color(0xFF3B6D11)
+                                : const Color(0xFFEF4444),
+                          ),
+                          label: Text(
+                            alreadySent ? 'sent_thanks'.tr() : 'say_thanks'.tr(),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: alreadySent
+                                ? const Color(0xFFDCFCE7)
+                                : const Color(0xFFFBEFD6),
+                            foregroundColor: alreadySent
+                                ? const Color(0xFF3B6D11)
+                                : mainColor,
+                            disabledBackgroundColor: const Color(0xFFDCFCE7),
+                            disabledForegroundColor: const Color(0xFF3B6D11),
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(
+                                color: alreadySent
+                                    ? const Color(0xFF6E9A5A)
+                                    : const Color(0xFFF4B14C),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               // Show cancel button for pending, confirmed, or reserved orders
               if (safeOrderData['status'] == 'pending' ||
                   safeOrderData['status'] == 'confirmed' ||
@@ -454,45 +556,7 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
   }
 
   Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.s32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.s32),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Iconsax.document_copy,
-                  size: 64, color: Colors.grey.shade300),
-            ),
-            const SizedBox(height: AppSpacing.s24),
-            Text(
-              'no_orders_found'.tr(),
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.s12),
-            Text(
-              'orders_will_appear_here'.tr(),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.grey.shade500,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                height: 1.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return OdluaEmptyState.noOrdersYet();
   }
 
   @override

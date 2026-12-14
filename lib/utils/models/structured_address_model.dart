@@ -164,19 +164,62 @@ class StructuredAddress {
     };
   }
 
+  static GeoPoint _parseGeoPointFromMap(Map<dynamic, dynamic> map) {
+    final lat = (map['latitude'] as num?)?.toDouble() ??
+        (map['lat'] as num?)?.toDouble() ??
+        (map['_latitude'] as num?)?.toDouble() ??
+        double.tryParse((map['latitude'] ?? map['lat'])?.toString() ?? '');
+    final lng = (map['longitude'] as num?)?.toDouble() ??
+        (map['lng'] as num?)?.toDouble() ??
+        (map['_longitude'] as num?)?.toDouble() ??
+        double.tryParse((map['longitude'] ?? map['lng'])?.toString() ?? '');
+
+    if (lat != null &&
+        lng != null &&
+        lat.isFinite &&
+        lng.isFinite &&
+        lat >= -90.0 &&
+        lat <= 90.0 &&
+        lng >= -180.0 &&
+        lng <= 180.0 &&
+        (lat != 0.0 || lng != 0.0)) {
+      return GeoPoint(lat, lng);
+    }
+    return const GeoPoint(0, 0);
+  }
+
+  static bool _isValidGeoPoint(GeoPoint gp) {
+    return gp.latitude.isFinite &&
+        gp.longitude.isFinite &&
+        gp.latitude >= -90.0 &&
+        gp.latitude <= 90.0 &&
+        gp.longitude >= -180.0 &&
+        gp.longitude <= 180.0 &&
+        (gp.latitude != 0.0 || gp.longitude != 0.0);
+  }
+
   /// Create from Firestore document
   factory StructuredAddress.fromFirestore(Map<String, dynamic> data) {
-    // Handle coordinates safely
-    GeoPoint coords;
+    // Handle coordinates safely across all schemas (GeoPoint, coordinates map, or top-level lat/lng)
+    GeoPoint coords = const GeoPoint(0, 0);
     if (data['coordinates'] is GeoPoint) {
-      coords = data['coordinates'] as GeoPoint;
+      final gp = data['coordinates'] as GeoPoint;
+      if (_isValidGeoPoint(gp)) coords = gp;
     } else if (data['coordinates'] is Map) {
-      final coordMap = data['coordinates'] as Map;
-      final lat = (coordMap['latitude'] ?? coordMap['lat'] ?? 0.0) as double;
-      final lng = (coordMap['longitude'] ?? coordMap['lng'] ?? 0.0) as double;
-      coords = GeoPoint(lat, lng);
-    } else {
-      coords = const GeoPoint(0, 0);
+      coords = _parseGeoPointFromMap(data['coordinates'] as Map);
+    }
+
+    if (!_isValidGeoPoint(coords)) {
+      final flat = _parseGeoPointFromMap(data);
+      if (_isValidGeoPoint(flat)) {
+        coords = flat;
+      } else if (data['location'] is GeoPoint) {
+        final gp = data['location'] as GeoPoint;
+        if (_isValidGeoPoint(gp)) coords = gp;
+      } else if (data['location'] is Map) {
+        final locGp = _parseGeoPointFromMap(data['location'] as Map);
+        if (_isValidGeoPoint(locGp)) coords = locGp;
+      }
     }
 
     // Handle timestamp
@@ -184,28 +227,28 @@ class StructuredAddress {
     if (data['createdAt'] is Timestamp) {
       createdAt = (data['createdAt'] as Timestamp).toDate();
     } else if (data['createdAt'] is String) {
-      createdAt = DateTime.parse(data['createdAt']);
+      createdAt = DateTime.tryParse(data['createdAt']) ?? DateTime.now();
     } else {
       createdAt = DateTime.now();
     }
 
     return StructuredAddress(
-      city: data['city'] ?? '',
-      cityCode: data['cityCode'],
-      country: data['country'] ?? '',
-      countryCode: data['countryCode'],
-      streetName: data['streetName'] ?? '',
-      streetType: data['streetType'],
-      buildingNumber: data['buildingNumber'],
-      buildingName: data['buildingName'],
-      floor: data['floor'],
-      apartmentNumber: data['apartmentNumber'],
-      entrance: data['entrance'],
-      postalCode: data['postalCode'],
-      landmark: data['landmark'],
-      additionalInfo: data['additionalInfo'],
+      city: data['city']?.toString() ?? '',
+      cityCode: data['cityCode']?.toString(),
+      country: data['country']?.toString() ?? '',
+      countryCode: data['countryCode']?.toString(),
+      streetName: (data['streetName'] ?? data['street'])?.toString() ?? '',
+      streetType: data['streetType']?.toString(),
+      buildingNumber: data['buildingNumber']?.toString(),
+      buildingName: data['buildingName']?.toString(),
+      floor: data['floor']?.toString(),
+      apartmentNumber: data['apartmentNumber']?.toString(),
+      entrance: data['entrance']?.toString(),
+      postalCode: data['postalCode']?.toString(),
+      landmark: data['landmark']?.toString(),
+      additionalInfo: data['additionalInfo']?.toString(),
       coordinates: coords,
-      formattedAddress: data['formattedAddress'] ?? '',
+      formattedAddress: data['formattedAddress']?.toString() ?? '',
       createdAt: createdAt,
     );
   }

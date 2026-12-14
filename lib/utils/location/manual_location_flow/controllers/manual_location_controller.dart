@@ -51,6 +51,8 @@ class ManualLocationController extends ChangeNotifier {
   // Step 4: Street
   String _selectedStreet = '';
   String get selectedStreet => _selectedStreet;
+  String _selectedPostalCode = '';
+  String get selectedPostalCode => _selectedPostalCode;
   double _streetLatitude = 0.0;
   double _streetLongitude = 0.0;
   double get streetLatitude => _streetLatitude;
@@ -127,6 +129,7 @@ class ManualLocationController extends ChangeNotifier {
     _cityLongitude = 0.0;
     _isCityValid = false;
     _selectedStreet = '';
+    _selectedPostalCode = '';
     _streetLatitude = 0.0;
     _streetLongitude = 0.0;
     _isStreetValid = false;
@@ -170,6 +173,7 @@ class ManualLocationController extends ChangeNotifier {
     _cityLongitude = 0.0;
     _isCityValid = false;
     _selectedStreet = '';
+    _selectedPostalCode = '';
     _streetLatitude = 0.0;
     _streetLongitude = 0.0;
     _isStreetValid = false;
@@ -217,6 +221,7 @@ class ManualLocationController extends ChangeNotifier {
     _citySuggestions = [];
     // Reset street
     _selectedStreet = '';
+    _selectedPostalCode = '';
     _streetLatitude = 0.0;
     _streetLongitude = 0.0;
     _isStreetValid = false;
@@ -297,6 +302,7 @@ class ManualLocationController extends ChangeNotifier {
 
   void selectStreet(StreetSuggestion street) {
     _selectedStreet = street.name;
+    _selectedPostalCode = street.postalCode;
     _streetLatitude = street.latitude;
     _streetLongitude = street.longitude;
     _formattedAddress = street.fullAddress;
@@ -323,6 +329,7 @@ class ManualLocationController extends ChangeNotifier {
 
       if (result.isValid) {
         _selectedStreet = result.streetName;
+        _selectedPostalCode = result.postalCode;
         _streetLatitude = result.latitude;
         _streetLongitude = result.longitude;
         _formattedAddress = result.formattedAddress;
@@ -342,6 +349,7 @@ class ManualLocationController extends ChangeNotifier {
 
   void setStreetManually(String streetName) {
     _selectedStreet = streetName;
+    _selectedPostalCode = '';
     _isStreetValid = false; // Must be validated
     notifyListeners();
   }
@@ -365,6 +373,7 @@ class ManualLocationController extends ChangeNotifier {
       countryCode: _selectedCountry!.code,
       city: _selectedCity,
       street: _selectedStreet,
+      postalCode: _selectedPostalCode,
       latitude: _streetLatitude,
       longitude: _streetLongitude,
       formattedAddress: _formattedAddress.isNotEmpty
@@ -389,6 +398,7 @@ class ManualLocationController extends ChangeNotifier {
     _isCityValid = false;
     _citySuggestions = [];
     _selectedStreet = '';
+    _selectedPostalCode = '';
     _streetLatitude = 0.0;
     _streetLongitude = 0.0;
     _isStreetValid = false;

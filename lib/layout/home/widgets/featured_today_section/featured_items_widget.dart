@@ -107,7 +107,7 @@ class _FeaturedItemsWidgetState extends State<FeaturedItemsWidget> {
               }
 
               return SizedBox(
-                height: 218,
+                height: 236,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding:
@@ -139,16 +139,14 @@ class _FeaturedItemsWidgetState extends State<FeaturedItemsWidget> {
     if (!_locationService.hasLocation) return dishes;
 
     return dishes.map((dish) {
-      if (dish.hasCoordinates && _locationService.currentPosition != null) {
-        final pos = _locationService.currentPosition;
-        final lat = (pos?['latitude'] as num? ?? 0.0).toDouble();
-        final lng = (pos?['longitude'] as num? ?? 0.0).toDouble();
-        final distance = _locationService.calculateDistance(
-          lat,
-          lng,
-          dish.latitude!,
-          dish.longitude!,
-        );
+      final distance = _locationService.getDistanceToTarget(
+        lat: dish.latitude,
+        lng: dish.longitude,
+        postalCode: dish.postalCode,
+        city: dish.city,
+        countryCode: dish.effectiveCountryCode,
+      );
+      if (distance >= 0) {
         return dish.copyWith(distance: distance);
       }
       return dish;
@@ -157,12 +155,10 @@ class _FeaturedItemsWidgetState extends State<FeaturedItemsWidget> {
 
   List<Dish> _getFeaturedDishes(List<Dish> dishes) {
     List<Dish> safeDishes = dishes.where((dish) {
-      // Filter out expired dishes
-      if (dish.isExpired) return false;
       if (!_isDishSafeForUser(dish)) return false;
       // Filter out dishes from blocked chefs
       if (_blockedUserIds.contains(dish.chefId)) return false;
-      return dish.isAvailable;
+      return true;
     }).toList();
 
     // Show newest dishes first. Distance only breaks exact timestamp ties.
@@ -300,7 +296,7 @@ class _FeaturedItemsWidgetState extends State<FeaturedItemsWidget> {
                       const SizedBox(width: 2),
                       Expanded(
                         child: Text(
-                            _locationService.formatDistance(dish.distance),
+                            _locationService.formatDistance(dish.distance, approximate: dish.isApproximateLocation),
                             style: TextStyle(
                                 fontSize: 10, color: Colors.grey.shade600),
                             overflow: TextOverflow.ellipsis),

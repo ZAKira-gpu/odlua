@@ -36,7 +36,6 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
     return _firestore
         .collection('dishes')
         .where('chefID', isEqualTo: user.uid)
-        .orderBy('createdAt', descending: true)
         .snapshots();
   }
 
@@ -101,8 +100,24 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
     }
   }
 
+  bool _isDishExpired(Map<String, dynamic> dishData) {
+    final expirationDate = dishData['expirationDate'] as Timestamp?;
+    if (expirationDate != null &&
+        expirationDate.toDate().isBefore(DateTime.now())) {
+      return true;
+    }
+    final createdAt = dishData['createdAt'];
+    if (createdAt is Timestamp &&
+        DateTime.now().difference(createdAt.toDate()).inHours >= 72) {
+      return true;
+    }
+    return false;
+  }
+
   /// Toggle dish active status
-  /// Activating requires specifying a quantity, deactivating sets stock to 0
+  /// Pausing sets isAvailable to false without losing stock count
+  /// Activating/reactivating old plates sets isAvailable to true, resets 72h
+  /// createdAt & 3-day expirationDate, clears reservedCount, and ensures stock > 0
   Future<void> _toggleDishStatus(
       String dishId, Map<String, dynamic> dishData) async {
     if (dishId.isEmpty) {
@@ -113,47 +128,41 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
     try {
       final originalStock = _safeInt(dishData['stock']);
       final reservedCount = _safeInt(dishData['reservedCount']);
-      final availableStock = (originalStock - reservedCount) > 0
-          ? (originalStock - reservedCount)
-          : 0;
-      final isCurrentlyActive = availableStock > 0;
+      final rawAvail = _safeInt(dishData['availableStock']);
+      final availableStock = rawAvail > 0
+          ? rawAvail
+          : ((originalStock - reservedCount) > 0
+              ? (originalStock - reservedCount)
+              : 0);
+      final isExpired = _isDishExpired(dishData);
+      final isAvailable = dishData['isAvailable'] == true;
+      final isCurrentlyActive = availableStock > 0 && isAvailable && !isExpired;
 
-      // If activating, ask for quantity
-      if (!isCurrentlyActive) {
-        final quantity = await _showQuantityDialog();
-        if (quantity == null || quantity <= 0) {
-          return; // User cancelled or entered invalid quantity
-        }
-
-        // Validate quantity range
-        if (quantity > 9999) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('max_quantity_limit'.tr()),
-                backgroundColor: Colors.orange,
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-            );
-          }
-          return;
-        }
-
-        // Activate with new quantity
+      if (isCurrentlyActive) {
+        // Pausing listing - marks as unavailable
         await _firestore.collection('dishes').doc(dishId).update({
-          'stock': quantity,
-          'availableStock': quantity,
-          'isAvailable': true,
+          'isAvailable': false,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       } else {
-        // Deactivating - set stock to 0
+        // Activating/Reactivating old or paused plate cleanly into 72h active window
+        final int restoredPortions = _safeInt(dishData['portions']) > 0
+            ? _safeInt(dishData['portions'])
+            : 2;
+        final int newStock =
+            availableStock > 0 ? availableStock : restoredPortions;
         await _firestore.collection('dishes').doc(dishId).update({
-          'stock': 0,
-          'availableStock': 0,
-          'isAvailable': false,
+          'stock': newStock,
+          'availableStock': newStock,
+          'quantityAvailable': newStock,
+          'portions': newStock,
+          'reservedCount': 0,
+          'isAvailable': true,
+          'isHidden': false,
+          'createdAt': FieldValue.serverTimestamp(),
+          'expirationDate':
+              Timestamp.fromDate(DateTime.now().add(const Duration(days: 3))),
+          'autoDeactivatedAt': null,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
@@ -162,8 +171,8 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(isCurrentlyActive
-                ? 'chef_listings.dish_deactivated'.tr()
-                : 'chef_listings.dish_activated'.tr()),
+                ? 'listing_paused'.tr()
+                : 'listing_active'.tr()),
             backgroundColor: isCurrentlyActive ? Colors.orange : Colors.green,
             behavior: SnackBarBehavior.floating,
             shape:
@@ -274,15 +283,15 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
     final reservedCount = _safeInt(dishData['reservedCount']);
     final preparationTimeMins = _safeInt(dishData['preparationTimeMins'], 30);
     final imageUrls = _safeStringList(dishData['imageURLs']);
-    final expirationDate = dishData['expirationDate'] as Timestamp?;
     final isAvailable = dishData['isAvailable'] == true;
 
-    final availableStock =
-        (stock - reservedCount) > 0 ? (stock - reservedCount) : 0;
-    final isActive = availableStock > 0 && isAvailable;
+    final rawAvail = _safeInt(dishData['availableStock']);
+    final availableStock = rawAvail > 0
+        ? rawAvail
+        : ((stock - reservedCount) > 0 ? (stock - reservedCount) : 0);
+    final isExpired = _isDishExpired(dishData);
+    final isActive = availableStock > 0 && isAvailable && !isExpired;
     final isLowStock = availableStock > 0 && availableStock <= 3;
-    final isExpired = expirationDate != null &&
-        expirationDate.toDate().isBefore(DateTime.now());
 
     return _buildPremiumCard(
       backgroundColor: Colors.white,
@@ -313,8 +322,7 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
                               fit: BoxFit.cover,
                             )
                           : const DecorationImage(
-                              image: AssetImage(
-                                  'assets/images/placeholder_food.png'),
+                              image: AssetImage('assets/images/no-dish.png'),
                               fit: BoxFit.cover,
                             ),
                     ),
@@ -668,27 +676,19 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
                               ],
                       ),
                       child: ElevatedButton(
-                        onPressed: isExpired
-                            ? null
-                            : () => _toggleDishStatus(dishId, dishData),
+                        onPressed: () => _toggleDishStatus(dishId, dishData),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: isExpired
-                              ? Colors.grey.shade300
-                              : (isActive ? Colors.white : mainColor),
-                          foregroundColor: isExpired
-                              ? Colors.grey.shade500
-                              : (isActive
-                                  ? Colors.grey.shade700
-                                  : Colors.white),
+                          backgroundColor: isActive ? Colors.white : mainColor,
+                          foregroundColor: isActive
+                              ? Colors.grey.shade700
+                              : Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                             side: BorderSide(
-                              color: isExpired
-                                  ? Colors.grey.shade400
-                                  : (isActive
-                                      ? Colors.grey.shade300
-                                      : mainColor),
+                              color: isActive
+                                  ? Colors.grey.shade300
+                                  : mainColor,
                               width: 2,
                             ),
                           ),
@@ -699,18 +699,14 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
-                              isExpired
-                                  ? Iconsax.pause_circle
-                                  : (isActive ? Iconsax.pause : Iconsax.play),
+                              isActive ? Iconsax.pause : Iconsax.play,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              isExpired
-                                  ? 'listing.expired'.tr()
-                                  : (isActive
-                                      ? 'chef_listings.pause_listing'.tr()
-                                      : 'chef_listings.activate_listing'.tr()),
+                              isActive
+                                  ? 'pause_listing'.tr()
+                                  : 'resume_listing'.tr(),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
@@ -828,153 +824,6 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Show quantity input dialog when activating a listing
-  Future<int?> _showQuantityDialog() async {
-    final quantityController = TextEditingController(text: '1');
-
-    return showDialog<int>(
-      context: context,
-      builder: (context) => Dialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        elevation: 20,
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Icon
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: mainColor.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                      color: mainColor.withValues(alpha: 0.3), width: 2),
-                ),
-                child: Icon(
-                  Iconsax.box,
-                  color: mainColor,
-                  size: 30,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Title
-              Text(
-                'chef_listings.activate_listing_title'.tr(),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.black87,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-
-              // Message
-              Text(
-                'chef_listings.enter_quantity_message'.tr(),
-                style: TextStyle(
-                  fontSize: 15,
-                  color: Colors.grey.shade700,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-
-              // Quantity Input
-              TextField(
-                controller: quantityController,
-                keyboardType: TextInputType.number,
-                autofocus: true,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'chef_listings.quantity'.tr(),
-                  hintText: '1',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: mainColor),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    borderSide: BorderSide(color: mainColor, width: 2),
-                  ),
-                  prefixIcon: Icon(Iconsax.note_1, color: mainColor),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Buttons
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(null),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.grey.shade700,
-                        side: BorderSide(color: Colors.grey.shade300, width: 2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: Text(
-                        'cancel'.tr(),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        final quantity =
-                            int.tryParse(quantityController.text) ?? 0;
-                        if (quantity > 0) {
-                          Navigator.of(context).pop(quantity);
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: mainColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                      ),
-                      child: Text(
-                        'chef_listings.activate'.tr(),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ),
         ),
       ),
@@ -1293,11 +1142,20 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
       return;
     }
 
-    // Update dish in Firestore
+    // Update dish in Firestore (resets createdAt so 72h window starts fresh)
     try {
+      final currentStock = _safeInt(dishData['stock']);
+      final newStock = currentStock > 0 ? currentStock : 2;
       await _firestore.collection('dishes').doc(dishId).update({
+        'createdAt': FieldValue.serverTimestamp(),
         'expirationDate': Timestamp.fromDate(newExpirationDate),
         'isAvailable': true,
+        'isHidden': false,
+        'reservedCount': 0,
+        'stock': newStock,
+        'availableStock': newStock,
+        'quantityAvailable': newStock,
+        'portions': newStock,
         'autoDeactivatedAt': null,
         'updatedAt': FieldValue.serverTimestamp(),
       });
@@ -1549,12 +1407,16 @@ class _ChefListingsScreenState extends State<ChefListingsScreen> {
           final dishes = snapshot.data!.docs.where((doc) {
             final data = doc.data() as Map<String, dynamic>;
             final isHidden = data['isHidden'] == true;
-            final expirationDate = data['expirationDate'] as Timestamp?;
-            final isExpired = expirationDate != null &&
-                expirationDate.toDate().isBefore(DateTime.now());
-            // Filter out items that are marked as hidden or are expired
-            return !isHidden && !isExpired;
+            return !isHidden;
           }).toList();
+
+          dishes.sort((a, b) {
+            final aData = a.data() as Map<String, dynamic>;
+            final bData = b.data() as Map<String, dynamic>;
+            final aTime = aData['createdAt'] is Timestamp ? (aData['createdAt'] as Timestamp) : Timestamp(0, 0);
+            final bTime = bData['createdAt'] is Timestamp ? (bData['createdAt'] as Timestamp) : Timestamp(0, 0);
+            return bTime.compareTo(aTime);
+          });
 
           if (dishes.isEmpty) {
             return _buildEmptyState();

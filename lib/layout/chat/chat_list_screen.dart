@@ -14,8 +14,10 @@ import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:odlua/utils/constants/image_strings.dart';
 import 'package:odlua/utils/models/chat_models.dart';
 import 'package:odlua/utils/services/chat_controller.dart';
+import 'package:odlua/utils/services/chat_repository.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dart';
 import 'package:odlua/layout/chat/chat_user_search_screen/chat_user_search_screen.dart';
@@ -30,6 +32,14 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen>
     with WidgetsBindingObserver {
   late final ChatListController _controller;
+  final Map<String, Stream<bool>> _onlineStreams = {};
+
+  Stream<bool> _onlineStreamFor(String userId) {
+    return _onlineStreams.putIfAbsent(
+      userId,
+      () => ChatRepository().streamUserOnlineStatus(userId),
+    );
+  }
 
   @override
   void initState() {
@@ -85,12 +95,33 @@ class _ChatListScreenState extends State<ChatListScreen>
     );
   }
 
+  String _resolveParticipantName(ChatRoom chat, String otherParticipantId) {
+    final participant = chat.getParticipant(otherParticipantId);
+    String name = participant?.name ?? '';
+    if (name.isEmpty || name.toLowerCase() == 'unknown') {
+      final order = chat.activeOrder;
+      if (order != null) {
+        if (order['cookId'] == otherParticipantId && order['cookName'] != null) {
+          name = order['cookName'].toString();
+        } else if (order['buyerId'] == otherParticipantId && order['buyerName'] != null) {
+          name = order['buyerName'].toString();
+        }
+      }
+    }
+    if (name.isEmpty || name.toLowerCase() == 'unknown') {
+      name = 'Community Member';
+    }
+    return name;
+  }
+
   void _openChat(ChatRoom chat) {
     HapticFeedback.selectionClick();
 
     final otherParticipantId =
         chat.getOtherParticipantId(_controller.currentUserId);
     final participant = chat.getParticipant(otherParticipantId);
+    final resolvedName = _resolveParticipantName(chat, otherParticipantId);
+    final firstName = resolvedName.trim().split(' ').first;
 
     Navigator.push(
       context,
@@ -99,7 +130,7 @@ class _ChatListScreenState extends State<ChatListScreen>
             ChatConversationScreen(
           chatId: chat.id,
           recipientId: otherParticipantId,
-          recipientName: participant?.name ?? 'Chat',
+          recipientName: firstName,
           recipientImage: participant?.photoUrl,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -314,18 +345,11 @@ class _ChatListScreenState extends State<ChatListScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: mainColor.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.chat_bubble_outline_rounded,
-                size: 48,
-                color: mainColor.withValues(alpha: 0.6),
-              ),
+            Image.asset(
+              NImages.emptyNoMessagesPng,
+              width: 180,
+              height: 144,
+              fit: BoxFit.contain,
             )
                 .animate()
                 .fadeIn(duration: 400.ms)
@@ -458,7 +482,17 @@ class _ChatListScreenState extends State<ChatListScreen>
   }
 
   Widget _buildChatList() {
-    final chats = _controller.state.chats;
+    final currentUserId = _controller.currentUserId;
+    final chats = List<ChatRoom>.from(_controller.state.chats);
+    // Page 9 Bug 2: New & unread messages must appear at top of list
+    chats.sort((a, b) {
+      final aUnread = a.getUnreadCount(currentUserId) > 0 ? 1 : 0;
+      final bUnread = b.getUnreadCount(currentUserId) > 0 ? 1 : 0;
+      if (aUnread != bUnread) return bUnread.compareTo(aUnread);
+      final aTime = a.lastMessage?.createdAt ?? a.lastActivity;
+      final bTime = b.lastMessage?.createdAt ?? b.lastActivity;
+      return bTime.compareTo(aTime);
+    });
 
     return RefreshIndicator(
       onRefresh: () => _controller.refresh(),
@@ -490,10 +524,15 @@ class _ChatListScreenState extends State<ChatListScreen>
       return _buildBlockedByOtherItem(chat, participant, index);
     }
 
-    final userName = participant?.name ?? 'Unknown';
+    final rawName = _resolveParticipantName(chat, otherParticipantId);
+    final firstName = rawName.trim().split(' ').first;
+    final dishName = chat.activeOrder?['dishName']?.toString();
+    final displayName = (dishName != null && dishName.isNotEmpty)
+        ? '$firstName · $dishName'
+        : firstName;
+
     final userPhoto = participant?.photoUrl;
     final lastMessage = chat.lastMessage;
-    final isOnline = participant?.isOnline ?? false;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -517,8 +556,14 @@ class _ChatListScreenState extends State<ChatListScreen>
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                // Avatar with online indicator
-                _buildAvatar(userPhoto, isOnline, unreadCount),
+                // Avatar with live online indicator
+                StreamBuilder<bool>(
+                  stream: _onlineStreamFor(otherParticipantId),
+                  builder: (context, snapshot) {
+                    final isOnline = !snapshot.hasError && (snapshot.data ?? false);
+                    return _buildAvatar(userPhoto, isOnline, unreadCount);
+                  },
+                ),
                 const SizedBox(width: 14),
 
                 // Content
@@ -530,7 +575,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                         children: [
                           Expanded(
                             child: Text(
-                              userName,
+                              displayName,
                               style: TextStyle(
                                 color: hasBlocked
                                     ? textColor.withValues(alpha: 0.4)

@@ -34,6 +34,7 @@ class NotificationService {
 
   bool _isInitialized = false;
   String? _fcmToken;
+  StreamSubscription<User?>? _authSubscription;
 
   final DeepLinkHandler _deepLinkHandler = DeepLinkHandler.instance;
 
@@ -58,6 +59,35 @@ class NotificationService {
   bool _orderNotificationsEnabled = true;
   bool _marketingNotificationsEnabled = false;
 
+  // De-duplication cache for notifications (prevents duplicate alerts within 8 seconds)
+  final Map<String, int> _recentNotificationCache = {};
+
+  bool _isDuplicate(String key, {int windowSeconds = 8}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    // Clean old entries (> 30s)
+    _recentNotificationCache.removeWhere((_, time) => now - time > 30000);
+
+    if (_recentNotificationCache.containsKey(key)) {
+      final prevTime = _recentNotificationCache[key]!;
+      if (now - prevTime < windowSeconds * 1000) {
+        return true;
+      }
+    }
+    _recentNotificationCache[key] = now;
+    return false;
+  }
+
+  String _buildNotificationDedupeKey(String? messageId, String? title, String? body, Map<String, dynamic>? data) {
+    final type = data?['type'] ?? '';
+    final id = data?['orderId'] ?? data?['chatId'] ?? data?['reservationId'] ?? '';
+    final t = title ?? '';
+    final b = body ?? '';
+    if (id.toString().isNotEmpty) {
+      return '$type:$id:$t:$b';
+    }
+    return '$type:$t:$b';
+  }
+
   /// Set the navigator key for showing in-app notification banners
   void setNavigatorKey(GlobalKey<NavigatorState> key) {
     _navigatorKey = key;
@@ -79,7 +109,7 @@ class NotificationService {
 
       _firebaseMessaging = FirebaseMessaging.instance;
 
-      await _requestPermissions();
+      await requestPermissions();
 
       // iOS-specific: Set foreground notification presentation options
       // This is CRITICAL for iOS to show notifications when app is in foreground
@@ -147,6 +177,17 @@ class NotificationService {
       await _loadNotificationSettings();
       DebugHelper.logInfo('⚙️ Notification settings loaded');
 
+      // Ensure FCM token & settings sync whenever user logs in after boot
+      _authSubscription ??= FirebaseAuth.instance.authStateChanges().listen((user) async {
+        if (user != null) {
+          _fcmToken ??= await _firebaseMessaging.getToken();
+          if (_fcmToken != null) {
+            await _saveFcmTokenToUser();
+          }
+          await _loadNotificationSettings();
+        }
+      });
+
       _isInitialized = true;
       DebugHelper.logSuccess(' NotificationService initialized successfully');
     } catch (e) {
@@ -171,9 +212,9 @@ class NotificationService {
     try {
       _localNotifications = FlutterLocalNotificationsPlugin();
 
-      // Use app launcher icon for notifications
+      // Use official Odlua symbol notification icon
       const AndroidInitializationSettings androidSettings =
-          AndroidInitializationSettings('@mipmap/ic_launcher');
+          AndroidInitializationSettings('@drawable/ic_notification');
 
       const DarwinInitializationSettings iosSettings =
           DarwinInitializationSettings(
@@ -194,6 +235,13 @@ class NotificationService {
       );
 
       await _createNotificationChannel();
+
+      if (Platform.isAndroid) {
+        final androidPlugin =
+            _localNotifications.resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>();
+        await androidPlugin?.requestNotificationsPermission();
+      }
     } catch (e) {
       DebugHelper.logError(' Error initializing local notifications: $e');
     }
@@ -220,7 +268,7 @@ class NotificationService {
     }
   }
 
-  Future<void> _requestPermissions() async {
+  Future<void> requestPermissions() async {
     try {
       final NotificationSettings settings =
           await _firebaseMessaging.requestPermission(
@@ -229,7 +277,7 @@ class NotificationService {
         badge: true,
         carPlay: false,
         criticalAlert: false,
-        provisional: true,
+        provisional: false,
         sound: true,
       );
 
@@ -251,13 +299,13 @@ class NotificationService {
       await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
-          .update({
+          .set({
         'fcmToken': _fcmToken,
         'fcmTokens': FieldValue.arrayUnion([_fcmToken]),
         'fcmPlatform': platform,
         'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      }, SetOptions(merge: true));
 
       DebugHelper.logSuccess(
           ' FCM token saved to user document (platform: $platform)');
@@ -331,6 +379,25 @@ class NotificationService {
   /// Show an elegant in-app notification banner
   void _showInAppNotificationBanner(RemoteMessage message) {
     try {
+      final notification = message.notification;
+      final data = message.data;
+      final type = data['type'] ?? 'general';
+
+      // Check notification settings
+      if (!_shouldShowNotification(type)) return;
+
+      // De-duplication check
+      final dedupeKey = _buildNotificationDedupeKey(
+        message.messageId,
+        notification?.title ?? data['title']?.toString(),
+        notification?.body ?? data['body']?.toString(),
+        data,
+      );
+      if (_isDuplicate(dedupeKey)) {
+        DebugHelper.logWarning('⚠️ Suppressed duplicate in-app notification: $dedupeKey');
+        return;
+      }
+
       final context = _navigatorKey?.currentContext;
       if (context == null) {
         DebugHelper.logWarning('⚠️ No context available for in-app banner');
@@ -338,13 +405,6 @@ class NotificationService {
         _showRemoteNotification(message);
         return;
       }
-
-      final notification = message.notification;
-      final data = message.data;
-      final type = data['type'] ?? 'general';
-
-      // Check notification settings
-      if (!_shouldShowNotification(type)) return;
 
       // CRITICAL: Don't show chat notification if user is in that chat
       if (type == 'chat_message') {
@@ -474,6 +534,17 @@ class NotificationService {
       final type = data['type'] ?? 'general';
       if (!_shouldShowNotification(type)) return;
 
+      final dedupeKey = _buildNotificationDedupeKey(
+        null,
+        notification.title,
+        notification.body,
+        data,
+      );
+      if (_isDuplicate(dedupeKey)) {
+        DebugHelper.logWarning('⚠️ Suppressed duplicate remote notification: $dedupeKey');
+        return;
+      }
+
       await showLocalNotification(
         id: _generateNotificationId(message.messageId ??
             'remote_${DateTime.now().millisecondsSinceEpoch}'),
@@ -551,6 +622,12 @@ class NotificationService {
     String? channelId,
   }) async {
     try {
+      final dedupeKey = _buildNotificationDedupeKey(null, title, body, payload);
+      if (_isDuplicate(dedupeKey)) {
+        DebugHelper.logWarning('⚠️ Suppressed duplicate local notification: $title');
+        return;
+      }
+
       final AndroidNotificationDetails androidDetails =
           AndroidNotificationDetails(
         channelId ?? _channelId,
@@ -562,6 +639,8 @@ class NotificationService {
         enableVibration: true,
         showWhen: true,
         autoCancel: true,
+        icon: '@drawable/ic_notification',
+        color: const Color(0xFF173B2F),
         styleInformation: BigTextStyleInformation(body),
       );
 
@@ -927,11 +1006,11 @@ class NotificationService {
 
       DebugHelper.logSuccess(' Found recipient FCM token: $fcmToken');
 
-      // Prepare notification data
-      final data = {
+      // Prepare notification data (all values must be non-null Strings for FCM)
+      final data = <String, dynamic>{
         'type': 'chat_message',
         'chatId': chatId,
-        'senderId': currentUserId,
+        'senderId': currentUserId ?? '',
         'senderName': senderName,
         'recipientId': recipientId,
         'message': message,
@@ -1067,8 +1146,9 @@ class NotificationService {
 
       if (customerName != null) data['customerName'] = customerName;
       if (chefName != null) data['chefName'] = chefName;
-      if (reservationTime != null)
+      if (reservationTime != null) {
         data['reservationTime'] = reservationTime.toIso8601String();
+      }
       if (reason != null) data['reason'] = reason;
 
       final success = await _sendViaCloudFunction(
@@ -1350,15 +1430,19 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // Process the background message
   await NotificationService.instance._processRemoteMessage(message);
 
-  // Show notification even in background
-  final notification = message.notification;
-  if (notification != null) {
-    await NotificationService.instance.showLocalNotification(
-      id: NotificationService.instance._generateNotificationId(
-          message.messageId ?? 'bg_${DateTime.now().millisecondsSinceEpoch}'),
-      title: notification.title ?? 'Background Notification',
-      body: notification.body ?? '',
-      payload: message.data,
-    );
+  // If message contains a system notification payload, the OS already displayed it.
+  // Only display a local notification if it's a data-only background message to prevent duplicates.
+  if (message.notification == null && message.data.isNotEmpty) {
+    final title = message.data['title']?.toString() ?? 'Odlua';
+    final body = message.data['body']?.toString() ?? '';
+    if (body.isNotEmpty) {
+      await NotificationService.instance.showLocalNotification(
+        id: NotificationService.instance._generateNotificationId(
+            message.messageId ?? 'bg_${DateTime.now().millisecondsSinceEpoch}'),
+        title: title,
+        body: body,
+        payload: message.data,
+      );
+    }
   }
 }

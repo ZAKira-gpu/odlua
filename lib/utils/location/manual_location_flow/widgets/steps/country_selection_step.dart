@@ -151,23 +151,27 @@ class _CountrySelectionStepState extends State<CountrySelectionStep> {
 
   Widget _buildEmptyState() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.search_off_rounded,
-            size: 64,
-            color: Colors.grey.shade300,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'location_no_countries_found'.tr(),
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey.shade500,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.search_off_rounded,
+              size: 48,
+              color: Colors.grey.shade300,
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Text(
+              'location_no_countries_found'.tr(),
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.grey.shade500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

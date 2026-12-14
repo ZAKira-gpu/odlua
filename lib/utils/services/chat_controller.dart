@@ -21,6 +21,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:uuid/uuid.dart';
 import 'package:odlua/utils/models/chat_models.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
+import 'package:odlua/utils/services/moderation_service.dart';
 import 'package:odlua/utils/notifications/notificaions_services.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 
@@ -92,7 +93,11 @@ class ChatConversationController extends ChangeNotifier {
   /// Check initial connectivity
   Future<void> _checkConnectivity() async {
     final results = await _connectivity.checkConnectivity();
-    _isOnline = !results.contains(ConnectivityResult.none);
+    final online = results.any((r) => r != ConnectivityResult.none);
+    if (_isOnline != online) {
+      _isOnline = online;
+      notifyListeners();
+    }
   }
 
   /// Setup connectivity listener
@@ -100,10 +105,11 @@ class ChatConversationController extends ChangeNotifier {
     _connectivitySubscription =
         _connectivity.onConnectivityChanged.listen((results) {
       final wasOnline = _isOnline;
-      _isOnline = !results.contains(ConnectivityResult.none);
+      _isOnline = results.any((r) => r != ConnectivityResult.none);
 
       if (!wasOnline && _isOnline) {
-        // Just came back online - retry failed messages
+        // Just came back online - refresh presence and retry failed messages
+        _repository.updatePresence(true);
         _retryFailedMessages();
       }
 
@@ -282,9 +288,8 @@ class ChatConversationController extends ChangeNotifier {
       );
 
       if (success) {
-        // Send push notification
-        await _sendPushNotification(trimmedText);
-
+        // Cloud Function sendChatNotification (onDocumentCreated) automatically
+        // sends the single push notification for new text messages.
         _state = _state.copyWith(isSending: false);
         notifyListeners();
         return true;
@@ -521,12 +526,19 @@ class ChatConversationController extends ChangeNotifier {
     return await _repository.deleteMessage(chatId, messageId);
   }
 
-  /// Report a message
-  Future<bool> reportMessage(String messageId, String senderId) async {
-    return await _repository.reportMessage(
+  /// Report a message (saved in-app to Firestore `reports`)
+  Future<bool> reportMessage(
+    String messageId,
+    String senderId, {
+    String reason = 'Inappropriate message content',
+  }) async {
+    return await ModerationService.instance.reportMessage(
       chatId: chatId,
       messageId: messageId,
-      reportedUserId: senderId,
+      senderId: senderId,
+      senderName: senderId == recipientId ? recipientName : null,
+      reason: reason,
+      reasonCode: 'message',
     );
   }
 
@@ -534,9 +546,17 @@ class ChatConversationController extends ChangeNotifier {
   // BLOCKING
   // ============================================================================
 
-  /// Block the other user
+  /// Block the other user in chat and globally via ModerationService
   Future<bool> blockUser() async {
     final success = await _repository.blockUser(chatId);
+    try {
+      await ModerationService.instance.blockUser(
+        recipientId,
+        targetUserName: recipientName,
+      );
+    } catch (e) {
+      DebugHelper.logError('Error syncing block with ModerationService: $e');
+    }
     if (success) {
       _state = _state.copyWith(isBlocked: true);
       notifyListeners();
@@ -544,9 +564,14 @@ class ChatConversationController extends ChangeNotifier {
     return success;
   }
 
-  /// Unblock the other user
+  /// Unblock the other user in chat and globally via ModerationService
   Future<bool> unblockUser() async {
     final success = await _repository.unblockUser(chatId);
+    try {
+      await ModerationService.instance.unblockUser(recipientId);
+    } catch (e) {
+      DebugHelper.logError('Error syncing unblock with ModerationService: $e');
+    }
     if (success) {
       _state = _state.copyWith(isBlocked: false);
       notifyListeners();
@@ -554,9 +579,16 @@ class ChatConversationController extends ChangeNotifier {
     return success;
   }
 
-  /// Report the other user
-  Future<bool> reportUser() async {
-    return await _repository.reportUser(reportedUserId: recipientId);
+  /// Report the other user (saved in-app to Firestore `reports`)
+  Future<bool> reportUser({
+    String reason = 'Inappropriate behavior',
+  }) async {
+    return await ModerationService.instance.reportUser(
+      userId: recipientId,
+      userName: recipientName,
+      chatId: chatId,
+      reason: reason,
+    );
   }
 
   // ============================================================================
@@ -582,7 +614,6 @@ class ChatConversationController extends ChangeNotifier {
   /// Called when screen becomes hidden
   void onPause() {
     _stopTyping();
-    _repository.updatePresence(false);
   }
 
   @override
@@ -595,7 +626,6 @@ class ChatConversationController extends ChangeNotifier {
     _chatRoomSubscription?.cancel();
     _typingSubscription?.cancel();
     _connectivitySubscription?.cancel();
-    _repository.updatePresence(false);
     super.dispose();
   }
 }
@@ -659,15 +689,12 @@ class ChatListController extends ChangeNotifier {
     _repository.updatePresence(true);
   }
 
-  /// Called on pause
-  void onPause() {
-    _repository.updatePresence(false);
-  }
+  /// Called on pause (global presence is managed by OdluaLayout)
+  void onPause() {}
 
   @override
   void dispose() {
     _chatsSubscription?.cancel();
-    _repository.updatePresence(false);
     super.dispose();
   }
 }

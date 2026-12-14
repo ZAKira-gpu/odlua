@@ -29,9 +29,9 @@ class CategoryFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 56,
+      height: 58,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: Colors.white,
+      color: surfaceColor,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -45,29 +45,33 @@ class CategoryFilterBar extends StatelessWidget {
             onTap: () => onFilterSelected(filter),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               decoration: BoxDecoration(
-                color: isSelected ? mainColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
+                color: isSelected ? mainColor : creamColor,
+                borderRadius: BorderRadius.circular(99),
                 border: Border.all(
-                  color: isSelected ? mainColor : Colors.grey.shade300,
+                  color: isSelected
+                      ? mainColor
+                      : mainColor.withValues(alpha: 0.12),
                   width: 1.5,
                 ),
-                boxShadow: isSelected ? [
-                  BoxShadow(
-                    color: mainColor.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ] : null,
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: mainColor.withValues(alpha: 0.25),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
               ),
               child: Center(
                 child: Text(
                   _formatFilterText(filter),
                   style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.grey.shade700,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                    color: isSelected ? creamColor : textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),

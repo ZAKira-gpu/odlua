@@ -1,33 +1,27 @@
 // ─────────────────────────────────────────
 // Screen: HelpCenterScreen
-// Description: FAQ and self-service help articles.
-// Contains: Expandable FAQ list, category sections
+// Description: FAQ screen with the 14 v2.0 questions and inline links.
 // ─────────────────────────────────────────
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import '../../../../utils/theme/custom_themes/main_colors.dart';
+import 'package:odlua/utils/helpers/legal_links_helper.dart';
+import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 
 class HelpCenterScreen extends StatelessWidget {
   const HelpCenterScreen({super.key});
 
-  // Removed: faq_q3 (payments), faq_q4 (card fees), faq_q5 (refunds), faq_q9 (chef reliability), faq_q15 (card storage)
-  final List<Map<String, dynamic>> faqItems = const [
-    {'question': 'faq_q1', 'answer': 'faq_a1'},
-    {'question': 'faq_q2', 'answer': 'faq_a2'},
-    {'question': 'faq_q6', 'answer': 'faq_a6'},
-    {'question': 'faq_q7', 'answer': 'faq_a7'},
-    {'question': 'faq_q8', 'answer': 'faq_a8'},
-    {'question': 'faq_q10', 'answer': 'faq_a10'},
-    {'question': 'faq_q11', 'answer': 'faq_a11'},
-    {'question': 'faq_q12', 'answer': 'faq_a12'},
-    {'question': 'faq_q13', 'answer': 'faq_a13'},
-    {'question': 'faq_q14', 'answer': 'faq_a14'},
-    {'question': 'faq_q16', 'answer': 'faq_a16'},
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final faqItems = List.generate(14, (i) {
+      final num = i + 1;
+      return (
+        number: num,
+        questionKey: 'faq_v2_q$num',
+        answerKey: 'faq_v2_a$num',
+      );
+    });
+
     return Scaffold(
       appBar: AppBar(
         title: Text('help_center'.tr()),
@@ -41,13 +35,23 @@ class HelpCenterScreen extends StatelessWidget {
         itemCount: faqItems.length,
         itemBuilder: (context, index) {
           final item = faqItems[index];
-          return _buildFAQCard(item['question']!, item['answer']!);
+          return _buildFAQCard(
+            context,
+            number: item.number,
+            questionKey: item.questionKey,
+            answerKey: item.answerKey,
+          );
         },
       ),
     );
   }
 
-  Widget _buildFAQCard(String questionKey, String answerKey) {
+  Widget _buildFAQCard(
+    BuildContext context, {
+    required int number,
+    required String questionKey,
+    required String answerKey,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -72,11 +76,75 @@ class HelpCenterScreen extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         children: [
-          Text(
-            answerKey.tr(),
-            style: const TextStyle(fontSize: 14, color: Colors.black87),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              answerKey.tr(),
+              style: const TextStyle(
+                fontSize: 14,
+                color: Colors.black87,
+                height: 1.45,
+              ),
+            ),
           ),
+          if (number == 4)
+            _buildInlineActionLink(
+              label: 'share_rules_all_link'.tr(),
+              onTap: () => LegalLinksHelper.showShareRulesDialog(context),
+            ),
+          if (number == 12)
+            _buildInlineActionLink(
+              label: 'legal_menu_privacy'.tr(),
+              onTap: () => LegalLinksHelper.openInAppUrl(
+                LegalLinksHelper.privacyUrl,
+              ),
+            ),
+          if (number == 13)
+            _buildInlineActionLink(
+              label: 'legal_menu_delete_account'.tr(),
+              onTap: () => LegalLinksHelper.openInAppUrl(
+                LegalLinksHelper.deleteAccountUrl,
+              ),
+            ),
+          if (number == 10 || number == 14)
+            _buildInlineActionLink(
+              label: 'support@odlua.com',
+              onTap: () =>
+                  LegalLinksHelper.openInAppUrl('mailto:support@odlua.com'),
+            ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildInlineActionLink({
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.open_in_new_rounded, size: 15, color: mainColor),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: mainColor,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

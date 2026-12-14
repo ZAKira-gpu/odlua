@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────
 
 import 'dart:math';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class LocationData {
   final String? city;
@@ -45,25 +46,59 @@ class LocationData {
     );
   }
 
-  Map<String, dynamic> toMap() => {
-        'city': city,
-        'postalCode': postalCode,
-        'country': country,
-        'countryCode': countryCode,
-        'formattedAddress': formattedAddress,
-        'latitude': latitude,
-        'longitude': longitude,
-      }..removeWhere((_, v) => v == null);
+  Map<String, dynamic> toMap() {
+    final hasValidCoords = latitude.isFinite &&
+        longitude.isFinite &&
+        latitude >= -90.0 &&
+        latitude <= 90.0 &&
+        longitude >= -180.0 &&
+        longitude <= 180.0 &&
+        (latitude != 0.0 || longitude != 0.0);
+
+    return {
+      'city': city,
+      'postalCode': postalCode,
+      'country': country,
+      'countryCode': countryCode,
+      'formattedAddress': formattedAddress,
+      'latitude': latitude,
+      'longitude': longitude,
+      if (hasValidCoords) 'coordinates': GeoPoint(latitude, longitude),
+    }..removeWhere((_, v) => v == null);
+  }
 
   factory LocationData.fromMap(Map<String, dynamic> map) {
+    double? lat = (map['latitude'] as num?)?.toDouble() ??
+        (map['lat'] as num?)?.toDouble() ??
+        double.tryParse((map['latitude'] ?? map['lat'])?.toString() ?? '');
+    double? lng = (map['longitude'] as num?)?.toDouble() ??
+        (map['lng'] as num?)?.toDouble() ??
+        double.tryParse((map['longitude'] ?? map['lng'])?.toString() ?? '');
+
+    if ((lat == null || lng == null || (lat == 0.0 && lng == 0.0)) &&
+        map['coordinates'] != null) {
+      final coords = map['coordinates'];
+      if (coords is GeoPoint) {
+        lat = coords.latitude;
+        lng = coords.longitude;
+      } else if (coords is Map) {
+        lat = (coords['latitude'] as num?)?.toDouble() ??
+            (coords['lat'] as num?)?.toDouble() ??
+            lat;
+        lng = (coords['longitude'] as num?)?.toDouble() ??
+            (coords['lng'] as num?)?.toDouble() ??
+            lng;
+      }
+    }
+
     return LocationData(
       city: map['city'] as String?,
       postalCode: map['postalCode'] as String?,
       country: map['country'] as String?,
       countryCode: map['countryCode'] as String?,
       formattedAddress: (map['formattedAddress'] ?? '') as String,
-      latitude: (map['latitude'] as num).toDouble(),
-      longitude: (map['longitude'] as num).toDouble(),
+      latitude: lat ?? 0.0,
+      longitude: lng ?? 0.0,
     );
   }
 

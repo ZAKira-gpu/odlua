@@ -4,7 +4,6 @@
 // Contains: getRecommendations, scoring algorithm
 // ─────────────────────────────────────────
 
-import 'package:geolocator/geolocator.dart';
 import 'package:odlua/utils/models/dish_model.dart';
 import 'package:odlua/utils/location/location_services.dart';
 
@@ -23,7 +22,7 @@ class RecommendationService {
       {int limit = 10, List<String>? userPreferences}) async {
     // Filter out dishes with allergens and unavailable dishes
     List<Dish> safeDishes = allDishes.where((dish) {
-      return _isDishSafe(dish, userAllergies) && dish.isAvailable;
+      return _isDishSafe(dish, userAllergies);
     }).toList();
 
     // Score and sort dishes by relevance
@@ -45,8 +44,6 @@ class RecommendationService {
   /// - Price attractiveness
   Future<List<_ScoredDish>> _scoreDishes(
       List<Dish> dishes, List<String> userPreferences) async {
-    final userPosition = _locationService.currentPosition as Position?;
-
     List<_ScoredDish> scoredDishes = [];
 
     for (var dish in dishes) {
@@ -54,13 +51,15 @@ class RecommendationService {
       double? calculatedDistance;
 
       // 1. Distance Score (0-30 points)
-      if (userPosition != null && dish.hasCoordinates) {
-        calculatedDistance = _locationService.calculateDistance(
-          userPosition.latitude,
-          userPosition.longitude,
-          dish.latitude!,
-          dish.longitude!,
-        );
+      final dist = _locationService.getDistanceToTarget(
+        lat: dish.latitude,
+        lng: dish.longitude,
+        postalCode: dish.postalCode,
+        city: dish.city,
+        countryCode: dish.effectiveCountryCode,
+      );
+      if (dist >= 0) {
+        calculatedDistance = dist;
 
         // Closer dishes get more points (max 30 points for < 1km)
         if (calculatedDistance < 1.0) {

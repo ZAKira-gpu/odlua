@@ -39,12 +39,6 @@ class FiltrationService {
     int categoryFilteredCount = 0;
 
     final result = dishes.where((dish) {
-      // Filter out expired dishes first
-      if (dish.isExpired) {
-        expiredCount++;
-        return false;
-      }
-
       // If selectedCity is provided, only include dishes from that city or matching postal code
       if (selectedCity.isNotEmpty) {
         final dishCity = (dish.city ?? '').toString().toLowerCase();
@@ -68,10 +62,6 @@ class FiltrationService {
       }
       if (!_isDishSafe(dish, userAllergies)) {
         allergyFilteredCount++;
-        return false;
-      }
-      if (!dish.isAvailable) {
-        unavailableCount++;
         return false;
       }
       if (searchQuery.isNotEmpty && !_matchesSearch(dish, searchQuery)) {

@@ -13,6 +13,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:odlua/firebase_options.dart';
 import 'package:odlua/utils/notifications/notificaions_services.dart';
 import 'package:odlua/utils/location/location_config.dart';
+import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/utils/notifications/deep_link_handler.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/helpers/cache_helper.dart';
@@ -27,6 +28,9 @@ void main() async {
 
   // Initialize SharedPreferences before anything else reads from it
   await CacheHelper.init();
+
+  // Preload cached location / postal code non-blockingly so distances are ready early
+  unawaited(LocationService().init(requestPermission: false));
 
   // CRITICAL: Use timeouts to prevent infinite hangs during initialization
   // This ensures the app launches within 3 seconds even if network is unavailable
@@ -84,7 +88,7 @@ void main() async {
         Locale('fr'),
       ],
       path: 'assets/i18n',
-      fallbackLocale: const Locale('en'),
+      fallbackLocale: const Locale('de'),
       child: const App(),
     ),
   );

@@ -15,6 +15,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/dishes/dishes_screen/dishes_screens.dart';
 import 'package:odlua/layout/seller/chef_dashboard/chef_dashboard_screen.dart';
+import 'package:odlua/layout/activity/user_activity_screen.dart';
 import 'package:odlua/layout/profile/profile_screen.dart';
 import 'package:odlua/utils/cubit/states.dart';
 import 'package:odlua/utils/cubit/user_model.dart';
@@ -46,10 +47,10 @@ class OdluaCubit extends Cubit<OdluaStates> {
       ),
       BottomNavigationBarItem(
         icon: const Icon(
-          Icons.menu_book_rounded,
+          Iconsax.discover_1,
           size: 25,
         ),
-        label: 'Menu'.tr(),
+        label: 'Explore'.tr(),
       ),
       BottomNavigationBarItem(
         icon: const Icon(
@@ -60,10 +61,10 @@ class OdluaCubit extends Cubit<OdluaStates> {
       ),
       BottomNavigationBarItem(
         icon: const Icon(
-          Iconsax.chart_square,
-          size: 25,
+          Icons.grid_view_rounded,
+          size: 24,
         ),
-        label: 'Dashboard'.tr(),
+        label: isSeller ? 'Dashboard'.tr() : 'activity'.tr(),
       ),
       BottomNavigationBarItem(
         icon: const Icon(
@@ -75,15 +76,27 @@ class OdluaCubit extends Cubit<OdluaStates> {
     ];
   }
 
+  bool get isSeller => userModel?.isChef == true;
+
   List<Widget> get screens => [
         const HomeScreen(),
         const DishesScreen(),
         const AddDishesScreen(),
-        const ChefDashboardScreen(),
+        isSeller ? const ChefDashboardScreen() : const UserActivityScreen(),
         const ProfileScreen(),
       ];
 
   bool isDark = false;
+  // Splash is always the green brand variant. The old cream/green picker was
+  // for testing only, so any previously saved choice is ignored.
+  bool isCreamTheme = false;
+
+  void changeSplashTheme({bool? cream}) {
+    isCreamTheme = false;
+    CacheHelper.saveBoolean(key: 'isCreamTheme', value: false);
+    emit(AppChangeModeState());
+  }
+
   void changeAppMode({bool? fromShared}) {
     if (fromShared != null) {
       isDark = fromShared;

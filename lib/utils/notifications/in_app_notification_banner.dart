@@ -146,22 +146,22 @@ class _NotificationBannerWidgetState extends State<_NotificationBannerWidget>
   Color _getColor() {
     switch (widget.type) {
       case 'chat_message':
-        return const Color(0xFF2196F3); // Blue
+        return const Color(0xFF173B2F); // Deep Heritage Emerald
       case 'new_order':
       case 'order_created':
       case 'order_confirmed':
       case 'order_preparing':
       case 'order_ready':
       case 'order_completed':
-        return const Color(0xFF4CAF50); // Green
+        return const Color(0xFFF4B14C); // Saffron Accent (Share)
       case 'reservation_update':
       case 'reservation_request':
       case 'reservation_confirmed':
-        return const Color(0xFFFF9800); // Orange
+        return const Color(0xFFD9845B); // Terracotta (Taste)
       case 'promo':
-        return const Color(0xFF9C27B0); // Purple
+        return const Color(0xFF6E9A5A); // Sage (Discover)
       default:
-        return const Color(0xFF607D8B); // Blue Grey
+        return const Color(0xFF173B2F); // Deep Heritage Emerald
     }
   }
 

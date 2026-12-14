@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:odlua/layout/authentication/phone_verification_screen.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/location/widgets/location_selector_widget.dart';
 import 'package:odlua/utils/models/structured_address_model.dart';
@@ -226,7 +227,6 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       final updateData = <String, dynamic>{
         'name': _nameController.text.trim(),
         'bio': _bioController.text.trim(),
-        'isOnline': _isOnline,
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
@@ -548,6 +548,8 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
             return null;
           },
         ),
+        const SizedBox(height: 16),
+        _buildPhoneVerificationTile(),
         const SizedBox(height: 20),
         // Location - Phase 2B: Use location selector widget (GPS + Manual)
         LocationSelectorWidget(
@@ -929,6 +931,115 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           validator: validator,
         ),
       ],
+    );
+  }
+
+  Widget _buildPhoneVerificationTile() {
+    final phone = _userData?['phone']?.toString() ?? '';
+    final isVerified =
+        _userData?['phoneVerified'] == true && phone.isNotEmpty;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isVerified
+              ? const Color(0xFF86EFAC)
+              : Colors.grey.shade300,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.phone_android_rounded,
+            size: 20,
+            color: isVerified ? const Color(0xFF15803D) : mainColor,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'phone_verification'.tr(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.black87,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isVerified
+                            ? const Color(0xFFDCFCE7)
+                            : const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        isVerified
+                            ? 'phone_verified'.tr()
+                            : 'phone_not_verified'.tr(),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: isVerified
+                              ? const Color(0xFF166534)
+                              : const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  phone.isNotEmpty ? phone : 'verify_phone_now'.tr(),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey.shade700,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              final verified = await Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PhoneVerificationScreen(
+                    initialPhone: phone,
+                    isPostSignup: false,
+                  ),
+                ),
+              );
+              if (verified == true && mounted) {
+                await _fetchUserData();
+              }
+            },
+            child: Text(
+              isVerified
+                  ? 'change_or_verify_phone'.tr()
+                  : 'verify_phone_now'.tr(),
+              style: TextStyle(
+                color: mainColor,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

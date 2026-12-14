@@ -1,20 +1,24 @@
 // ─────────────────────────────────────────
 // Widget: SignupForm
-// Description: Registration form — name, email, phone (country code + number),
-//              password, human verification, accept conditions.
-//              Uses email verification (no Firebase SMS billing required).
+// Description: Registration form matching v2.0 spec — Display name,
+//              Email, email confirmation notice, Mobile number (SMS),
+//              Password (min 8 chars), single 18+/Terms/Privacy checkbox,
+//              inline errors after tap, then SMS OTP -> Verify Email.
 // ─────────────────────────────────────────
 
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'dart:ui' as ui;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
+import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import '../../email_verification_screen.dart';
+import '../../otp_verification_screen.dart';
 import '../../widgets/auth_widgets.dart';
-import 'package:odlua/utils/helpers/debug_helper.dart';
 
 class SignupForm extends StatefulWidget {
   const SignupForm({super.key});
@@ -25,7 +29,6 @@ class SignupForm extends StatefulWidget {
 
 class _SignupFormState extends State<SignupForm> {
   final _formKey = GlobalKey<FormState>();
-  // Stores the full E.164 phone from IntlPhoneField (e.g. +491701234567)
   String _completePhoneNumber = '';
   bool _phoneValid = false;
 
@@ -33,33 +36,24 @@ class _SignupFormState extends State<SignupForm> {
   final _passwordController = TextEditingController();
   final _emailController = TextEditingController();
 
-  // FocusNodes for auto-scrolling to first empty field
   final _nameFocus = FocusNode();
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
 
-  // GlobalKeys for scrolling to sections
   final _basicInfoKey = GlobalKey();
-  final _puzzleKey = GlobalKey();
   final _termsKey = GlobalKey();
 
   bool _obscurePassword = true;
   bool _agreeToTerms = false;
   bool _isLoading = false;
+  bool _submitted = false;
 
-  // Human verification puzzle
-  List<int> _puzzleNumbers = [];
-  int _selectedNumber = 0;
-  bool _puzzleSolved = false;
+  String? _emailServerError;
+  String? _phoneErrorText;
+  String? _networkErrorText;
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
-
-  @override
-  void initState() {
-    super.initState();
-    _generatePuzzle();
-  }
 
   @override
   void dispose() {
@@ -72,36 +66,15 @@ class _SignupFormState extends State<SignupForm> {
     super.dispose();
   }
 
-  void _generatePuzzle() {
-    try {
-      _puzzleNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9]..shuffle();
-      _selectedNumber = _puzzleNumbers[0];
-      _puzzleSolved = false;
-      if (mounted) setState(() {});
-    } catch (e) {
-      _showErrorSnackbar('failed_to_generate_puzzle'.tr());
-    }
-  }
-
-  bool _verifyPuzzle() {
-    try {
-      final largest = _puzzleNumbers.reduce((a, b) => a > b ? a : b);
-      return _selectedNumber == largest;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  /// Scrolls to and focuses the first empty/invalid field
   void _scrollToAndFocus(GlobalKey key, [FocusNode? focusNode]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = key.currentContext;
       if (context != null) {
         Scrollable.ensureVisible(
           context,
-          duration: const Duration(milliseconds: 400),
+          duration: const Duration(milliseconds: 350),
           curve: Curves.easeInOut,
-          alignment: 0.3,
+          alignment: 0.25,
         );
       }
       focusNode?.requestFocus();
@@ -109,37 +82,35 @@ class _SignupFormState extends State<SignupForm> {
   }
 
   bool _validateForm() {
+    setState(() {
+      _submitted = true;
+      _emailServerError = null;
+      _networkErrorText = null;
+      _phoneErrorText = (!_phoneValid || _completePhoneNumber.trim().isEmpty)
+          ? 'signup_err_phone_invalid'.tr()
+          : null;
+    });
+
+    final formValid = _formKey.currentState?.validate() ?? false;
     if (_nameController.text.trim().isEmpty) {
-      _formKey.currentState!.validate();
       _scrollToAndFocus(_basicInfoKey, _nameFocus);
       return false;
     }
-    if (_emailController.text.trim().isEmpty ||
-        !RegExp(r'^[^@]+@[^@]+\.[^@]+')
-            .hasMatch(_emailController.text.trim())) {
-      _formKey.currentState!.validate();
-      _scrollToAndFocus(_basicInfoKey, _emailFocus);
+    if (!formValid) {
+      if (_emailController.text.trim().isEmpty ||
+          !RegExp(r'^[^@]+@[^@]+\.[^@]+')
+              .hasMatch(_emailController.text.trim())) {
+        _scrollToAndFocus(_basicInfoKey, _emailFocus);
+      } else {
+        _scrollToAndFocus(_basicInfoKey, _passwordFocus);
+      }
       return false;
     }
-    if (_passwordController.text.trim().isEmpty ||
-        _passwordController.text.trim().length < 6) {
-      _formKey.currentState!.validate();
-      _scrollToAndFocus(_basicInfoKey, _passwordFocus);
-      return false;
-    }
-    if (!_phoneValid || _completePhoneNumber.isEmpty) {
+    if (_phoneErrorText != null) {
       _scrollToAndFocus(_basicInfoKey);
-      _showErrorSnackbar('please_enter_valid_phone'.tr());
-      return false;
-    }
-    if (!_formKey.currentState!.validate()) return false;
-    if (!_puzzleSolved) {
-      _showErrorSnackbar('please_verify_you_are_human'.tr());
-      _scrollToAndFocus(_puzzleKey);
       return false;
     }
     if (!_agreeToTerms) {
-      _showErrorSnackbar('please_agree_to_terms'.tr());
       _scrollToAndFocus(_termsKey);
       return false;
     }
@@ -148,682 +119,321 @@ class _SignupFormState extends State<SignupForm> {
 
   Future<void> _registerUser() async {
     if (!_validateForm()) return;
-    setState(() => _isLoading = true);
-    try {
-      final email = _emailController.text.trim();
-      final password = _passwordController.text.trim();
-      DebugHelper.log('Registering: email=$email, phone=$_completePhoneNumber');
 
-      final UserCredential cred = await _auth.createUserWithEmailAndPassword(
+    setState(() {
+      _isLoading = true;
+      _networkErrorText = null;
+    });
+
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+    final phone = _completePhoneNumber.trim();
+    final langCode = context.locale.languageCode;
+
+    await LegalLinksHelper.syncFirebaseAuthLanguage(langCode);
+
+    try {
+      await _auth.verifyPhoneNumber(
+        phoneNumber: phone,
+        timeout: const Duration(seconds: 60),
+        verificationCompleted: (PhoneAuthCredential credential) async {
+          await _handleAutoVerifiedSignup(
+            credential: credential,
+            name: name,
+            email: email,
+            password: password,
+            phone: phone,
+            langCode: langCode,
+          );
+        },
+        verificationFailed: (FirebaseAuthException e) {
+          DebugHelper.logError(
+            'Signup verifyPhoneNumber failed: code=${e.code}, msg=${e.message}',
+          );
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+            switch (e.code) {
+              case 'invalid-phone-number':
+                _phoneErrorText = 'signup_err_phone_invalid'.tr();
+                break;
+              case 'credential-already-in-use':
+                _phoneErrorText = 'signup_err_phone_taken'.tr();
+                break;
+              case 'network-request-failed':
+                _networkErrorText = 'signup_err_no_internet'.tr();
+                break;
+              case 'too-many-requests':
+                _phoneErrorText = 'too_many_attempts_blocked'.tr();
+                break;
+              default:
+                _phoneErrorText = e.message ?? 'signup_err_phone_invalid'.tr();
+            }
+          });
+        },
+        codeSent: (String verificationId, int? resendToken) async {
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+
+          final result = await Navigator.push<String>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => OtpVerificationScreen(
+                phone: phone,
+                verificationId: verificationId,
+                resendToken: resendToken,
+                popOnChangeNumber: true,
+                signupData: {
+                  'name': name,
+                  'email': email,
+                  'password': password,
+                  'termsVersion': LegalLinksHelper.activeTermsVersion,
+                },
+              ),
+            ),
+          );
+
+          if (!mounted || result == null) return;
+          setState(() {
+            if (result == 'email-already-in-use') {
+              _emailServerError = 'signup_err_email_taken'.tr();
+              _scrollToAndFocus(_basicInfoKey, _emailFocus);
+            } else if (result == 'credential-already-in-use') {
+              _phoneErrorText = 'signup_err_phone_taken'.tr();
+              _scrollToAndFocus(_basicInfoKey);
+            } else if (result == 'network-request-failed') {
+              _networkErrorText = 'signup_err_no_internet'.tr();
+            }
+          });
+        },
+        codeAutoRetrievalTimeout: (_) {
+          if (mounted && _isLoading) {
+            setState(() => _isLoading = false);
+          }
+        },
+      );
+    } catch (e, stack) {
+      DebugHelper.log('Signup initiation error: $e\n$stack');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _networkErrorText = 'signup_err_no_internet'.tr();
+        });
+      }
+    }
+  }
+
+  Future<void> _handleAutoVerifiedSignup({
+    required PhoneAuthCredential credential,
+    required String name,
+    required String email,
+    required String password,
+    required String phone,
+    required String langCode,
+  }) async {
+    User? createdUser;
+    try {
+      final UserCredential emailCred =
+          await _auth.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
-      final user = cred.user!;
-      DebugHelper.log('Auth user created: uid=${user.uid}');
+      createdUser = emailCred.user!;
+      await createdUser.linkWithCredential(credential);
 
-      await user.updateDisplayName(_nameController.text.trim());
-
+      final firstName = name.isNotEmpty ? name.split(' ').first : '';
       final timestamp = FieldValue.serverTimestamp();
-      await _firestore.collection('users').doc(user.uid).set({
-        'name': _nameController.text.trim(),
+
+      await createdUser.updateDisplayName(name);
+      await _firestore.collection('users').doc(createdUser.uid).set({
+        'uid': createdUser.uid,
+        'name': name,
+        'firstName': firstName,
+        'displayName': name,
         'email': email,
-        'phone': _completePhoneNumber,
+        'phone': phone,
         'photoURL': null,
         'userType': 'customer',
         'isChef': false,
         'isHumanVerified': true,
+        'termsAcceptedAt': timestamp,
+        'termsVersion': LegalLinksHelper.activeTermsVersion,
         'createdAt': timestamp,
         'updatedAt': timestamp,
         'lastLogin': timestamp,
         'accountStatus': 'active',
         'emailVerified': false,
-        'phoneVerified': false,
+        'requiresEmailVerification': true,
+        'phoneVerified': true,
+        'phoneVerifiedAt': timestamp,
         'profileCompleted': true,
+        'authProviders': ['email', 'phone'],
       }, SetOptions(merge: true));
-      DebugHelper.logSuccess('Firestore user doc created');
 
+      await LegalLinksHelper.syncFirebaseAuthLanguage(langCode);
       try {
-        await user.sendEmailVerification();
-        DebugHelper.logSuccess('Verification email sent to $email');
+        await createdUser.sendEmailVerification();
       } catch (e) {
-        DebugHelper.log('Initial email verification send failed: $e');
+        DebugHelper.log('Initial verification email send failed: $e');
       }
 
-      setState(() => _isLoading = false);
       if (!mounted) return;
+      setState(() => _isLoading = false);
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) => EmailVerificationScreen(email: email, user: user),
+          builder: (_) => EmailVerificationScreen(
+            email: email,
+            user: createdUser!,
+            phoneNumber: phone,
+          ),
         ),
       );
     } on FirebaseAuthException catch (e) {
-      setState(() => _isLoading = false);
-      _handleFirebaseError(e);
-      DebugHelper.log('FirebaseAuthException: code=${e.code}, msg=${e.message}');
-    } catch (e, stack) {
-      setState(() => _isLoading = false);
-      _showErrorSnackbar('registration_failed'.tr());
-      DebugHelper.log('Registration error: $e\n$stack');
+      if (createdUser != null &&
+          e.code != 'email-already-in-use') {
+        try {
+          await createdUser.delete();
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        if (e.code == 'email-already-in-use') {
+          _emailServerError = 'signup_err_email_taken'.tr();
+        } else if (e.code == 'credential-already-in-use') {
+          _phoneErrorText = 'signup_err_phone_taken'.tr();
+        } else if (e.code == 'network-request-failed') {
+          _networkErrorText = 'signup_err_no_internet'.tr();
+        } else {
+          _networkErrorText = e.message ?? 'signup_err_no_internet'.tr();
+        }
+      });
     }
-  }
-
-  void _handleFirebaseError(FirebaseAuthException e) {
-    String msg;
-    switch (e.code) {
-      case 'email-already-in-use':
-        msg = 'email_already_registered'.tr();
-        break;
-      case 'invalid-email':
-        msg = 'invalid_email_format'.tr();
-        break;
-      case 'weak-password':
-        msg = 'password_too_short'.tr();
-        break;
-      case 'network-request-failed':
-        msg = 'network_error'.tr();
-        break;
-      default:
-        msg = e.message ?? 'authentication_failed'.tr();
-    }
-    _showErrorSnackbar(msg);
-  }
-
-  void _showErrorSnackbar(String message) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: 'dismiss'.tr(),
-          textColor: Colors.white,
-          onPressed: () {
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          },
-        ),
-      ),
-    );
-  }
-
-  void _showTermsDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: Text(
-          'tos_title'.tr(),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'tos_header'.tr(),
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: mainColor,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildTermsSection(
-                  '1. ${'tos_nature_title'.tr()}', 'tos_nature_summary'.tr()),
-              _buildTermsSection('2. ${'tos_eligibility_title'.tr()}',
-                  'tos_eligibility_summary'.tr()),
-              _buildTermsSection(
-                  '3. ${'tos_allowed_title'.tr()}', 'tos_allowed_summary'.tr()),
-              _buildTermsSection('4. ${'tos_prohibited_title'.tr()}',
-                  'tos_prohibited_summary'.tr()),
-              _buildTermsSection('5. ${'tos_responsibility_title'.tr()}',
-                  'tos_responsibility_summary'.tr()),
-              _buildTermsSection('6. ${'tos_allergens_title'.tr()}',
-                  'tos_allergens_summary'.tr()),
-              _buildTermsSection('7. ${'tos_communication_title'.tr()}',
-                  'tos_communication_summary'.tr()),
-              _buildTermsSection(
-                  '8. ${'tos_conduct_title'.tr()}', 'tos_conduct_content'.tr()),
-              _buildTermsSection(
-                  '9. ${'tos_changes_title'.tr()}', 'tos_changes_content'.tr()),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('close'.tr()),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() => _agreeToTerms = true);
-              Navigator.pop(context);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: mainColor),
-            child: Text('i_agree'.tr()),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showPrivacyPolicyDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        title: Text(
-          'privacy_policy'.tr(),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildPrivacySection(
-                'pp_section1'.tr(),
-                null,
-                [
-                  'pp_bullet1_1'.tr(),
-                  'pp_bullet1_2'.tr(),
-                  'pp_bullet1_3'.tr(),
-                  'pp_bullet1_4'.tr(),
-                ],
-              ),
-              _buildPrivacySection(
-                'pp_section2'.tr(),
-                null,
-                [
-                  'pp_bullet2_1'.tr(),
-                  'pp_bullet2_2'.tr(),
-                  'pp_bullet2_3'.tr(),
-                  'pp_bullet2_4'.tr(),
-                ],
-              ),
-              _buildPrivacySection(
-                'pp_section3'.tr(),
-                'pp_paragraph3'.tr(),
-                [
-                  'pp_bullet3_1'.tr(),
-                  'pp_bullet3_2'.tr(),
-                ],
-              ),
-              _buildPrivacySection(
-                'pp_section4'.tr(),
-                'pp_paragraph4'.tr(),
-                null,
-              ),
-              _buildPrivacySection(
-                'pp_section5'.tr(),
-                'pp_paragraph5'.tr(),
-                null,
-              ),
-              _buildPrivacySection(
-                'pp_section6'.tr(),
-                'pp_paragraph6'.tr(),
-                null,
-              ),
-              _buildPrivacySection(
-                'pp_section7'.tr(),
-                'pp_paragraph7'.tr(),
-                null,
-              ),
-              _buildPrivacySection(
-                'pp_section8'.tr(),
-                'pp_paragraph8'.tr(),
-                null,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'pp_paragraph9'.tr(),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey.shade700,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('close'.tr()),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() => _agreeToTerms = true);
-              Navigator.pop(context);
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: mainColor),
-            child: Text('i_agree'.tr()),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPrivacySection(
-      String title, String? paragraph, List<String>? bullets) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (paragraph != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                paragraph,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: Colors.grey.shade800,
-                ),
-              ),
-            ),
-          if (bullets != null)
-            ...bullets.map((bullet) => Padding(
-                  padding: const EdgeInsets.only(left: 16, bottom: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '• ',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey.shade800,
-                        ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          bullet,
-                          style: TextStyle(
-                            fontSize: 14,
-                            height: 1.5,
-                            color: Colors.grey.shade800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                )),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTermsSection(String title, String content) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            content,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.5,
-              color: Colors.grey.shade800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHumanVerificationSection() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: Colors.grey.shade100),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: _puzzleSolved
-                      ? Colors.green.withValues(alpha: 0.1)
-                      : Colors.orange.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.security_rounded,
-                  color: _puzzleSolved ? Colors.green : Colors.orange,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Text(
-                  'human_verification'.tr(),
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black87,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'select_largest_number'.tr(),
-            style: TextStyle(
-              fontSize: 15,
-              color: Colors.grey.shade700,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 20),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 1.2,
-            ),
-            itemCount: _puzzleNumbers.length,
-            itemBuilder: (context, index) {
-              final number = _puzzleNumbers[index];
-              final isSelected = _selectedNumber == number;
-              final isCorrect = _puzzleSolved && isSelected;
-
-              return GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _selectedNumber = number;
-                    _puzzleSolved = _verifyPuzzle();
-                  });
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  decoration: BoxDecoration(
-                    color: isCorrect
-                        ? Colors.green.shade50
-                        : isSelected
-                            ? mainColor.withValues(alpha: 0.08)
-                            : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isCorrect
-                          ? Colors.green
-                          : isSelected
-                              ? mainColor
-                              : Colors.grey.shade300,
-                      width: isSelected ? 2.5 : 1.5,
-                    ),
-                    boxShadow: [
-                      if (isSelected)
-                        BoxShadow(
-                          color: mainColor.withValues(alpha: 0.15),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      number.toString(),
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: isCorrect
-                            ? Colors.green
-                            : isSelected
-                                ? mainColor
-                                : Colors.grey.shade700,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-          if (_puzzleSolved)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.verified_rounded,
-                      color: Colors.green, size: 24),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'verification_successful'.tr(),
-                      style: const TextStyle(
-                        color: Colors.green,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.info_outline_rounded,
-                      color: Colors.orange, size: 20),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'please_select_largest_number'.tr(),
-                      style: TextStyle(
-                        color: Colors.orange.shade700,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 16),
-          Center(
-            child: TextButton.icon(
-              onPressed: _generatePuzzle,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text('generate_new_puzzle'.tr()),
-              style: TextButton.styleFrom(
-                foregroundColor: mainColor,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isRtl = Directionality.of(context) == ui.TextDirection.rtl;
+
     return Form(
       key: _formKey,
+      autovalidateMode: _submitted
+          ? AutovalidateMode.onUserInteraction
+          : AutovalidateMode.disabled,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Basic Information Section
           Container(
             key: _basicInfoKey,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, 4),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 20,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Display name
+                AuthTextField(
+                  label: 'full_name'.tr(),
+                  hintText: 'enter_full_name'.tr(),
+                  controller: _nameController,
+                  focusNode: _nameFocus,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'signup_err_name'.tr();
+                    }
+                    return null;
+                  },
+                  prefixIcon: Icons.person_outline,
+                ),
+                const SizedBox(height: 20),
+
+                // 2. Email
+                AuthTextField(
+                  label: 'email'.tr(),
+                  hintText: 'enter_email'.tr(),
+                  keyboardType: TextInputType.emailAddress,
+                  controller: _emailController,
+                  focusNode: _emailFocus,
+                  onChanged: (_) {
+                    if (_emailServerError != null) {
+                      setState(() => _emailServerError = null);
+                    }
+                  },
+                  validator: (value) {
+                    if (_emailServerError != null) {
+                      return _emailServerError;
+                    }
+                    final v = value?.trim() ?? '';
+                    if (v.isEmpty ||
+                        !RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(v)) {
+                      return 'signup_err_email_invalid'.tr();
+                    }
+                    return null;
+                  },
+                  prefixIcon: Icons.email_outlined,
+                ),
+                const SizedBox(height: 14),
+
+                // 3. Blue info box (email link notice)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.blue.shade200),
                   ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                  child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: mainColor.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(Icons.person_outline_rounded,
-                            color: mainColor, size: 24),
-                      ),
-                      const SizedBox(width: 14),
-                      Text(
-                        'basic_information'.tr(),
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.black87,
-                          letterSpacing: 0.3,
+                      Icon(Icons.mark_email_read_outlined,
+                          color: Colors.blue.shade700, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'email_verification_will_be_sent'.tr(),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Colors.blue.shade700,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                ),
+                const SizedBox(height: 20),
 
-                  // Name
-                  AuthTextField(
-                    label: 'full_name'.tr(),
-                    hintText: 'enter_full_name'.tr(),
-                    controller: _nameController,
-                    focusNode: _nameFocus,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'please_enter_name'.tr();
-                      }
-                      if (value.length < 2) {
-                        return 'name_too_short'.tr();
-                      }
-                      return null;
-                    },
-                    prefixIcon: Icons.person_outline,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Email
-                  AuthTextField(
-                    label: 'email'.tr(),
-                    hintText: 'enter_email'.tr(),
-                    keyboardType: TextInputType.emailAddress,
-                    controller: _emailController,
-                    focusNode: _emailFocus,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'please_enter_email'.tr();
-                      }
-                      if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
-                        return 'invalid_email'.tr();
-                      }
-                      return null;
-                    },
-                    prefixIcon: Icons.email_outlined,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Email verification notice
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.blue.shade200),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.mark_email_read_outlined,
-                            color: Colors.blue.shade700, size: 18),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'email_verification_will_be_sent'.tr(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.blue.shade700,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Phone Number (Country Code selector + Local Number)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'phone'.tr(),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade600,
-                        ),
+                // 4. Mobile number (confirmed by SMS) — always LTR for number entry
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'phone_sms_label'.tr(),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade700,
                       ),
-                      const SizedBox(height: 8),
-                      IntlPhoneField(
+                    ),
+                    const SizedBox(height: 8),
+                    Directionality(
+                      textDirection: ui.TextDirection.ltr,
+                      child: IntlPhoneField(
                         initialCountryCode: 'DE',
                         keyboardType: TextInputType.phone,
+                        disableLengthCheck: false,
+                        textAlign: isRtl ? TextAlign.left : TextAlign.start,
                         style: const TextStyle(
                           color: Colors.black87,
                           fontSize: 16,
@@ -837,8 +447,11 @@ class _SignupFormState extends State<SignupForm> {
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide:
-                                BorderSide(color: Colors.grey.shade300),
+                            borderSide: BorderSide(
+                              color: (_submitted && _phoneErrorText != null)
+                                  ? Colors.red
+                                  : Colors.grey.shade300,
+                            ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
@@ -856,18 +469,31 @@ class _SignupFormState extends State<SignupForm> {
                           counterText: '',
                         ),
                         onChanged: (phone) {
+                          bool valid = false;
+                          try {
+                            valid = phone.isValidNumber();
+                          } catch (_) {
+                            valid = phone.number.trim().length >= 6;
+                          }
                           setState(() {
                             _completePhoneNumber = phone.completeNumber;
-                            _phoneValid = phone.isValidNumber();
+                            _phoneValid = valid;
+                            if (_submitted) {
+                              _phoneErrorText =
+                                  valid ? null : 'signup_err_phone_invalid'.tr();
+                            }
                           });
                         },
-                        onCountryChanged: (country) {
+                        onCountryChanged: (_) {
                           setState(() {
                             _completePhoneNumber = '';
                             _phoneValid = false;
+                            if (_submitted) {
+                              _phoneErrorText = 'signup_err_phone_invalid'.tr();
+                            }
                           });
                         },
-                        invalidNumberMessage: 'invalid_phone_number'.tr(),
+                        invalidNumberMessage: 'signup_err_phone_invalid'.tr(),
                         dropdownIconPosition: IconPosition.trailing,
                         dropdownIcon: Icon(Icons.arrow_drop_down,
                             color: Colors.grey.shade600),
@@ -877,226 +503,198 @@ class _SignupFormState extends State<SignupForm> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      if (_completePhoneNumber.isNotEmpty && _phoneValid)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6, left: 4),
-                          child: Row(
+                    ),
+                    if (_submitted && _phoneErrorText != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, left: 4, right: 4),
+                        child: Text(
+                          _phoneErrorText!,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // 5. Password (min 8 chars)
+                AuthTextField(
+                  label: 'password'.tr(),
+                  hintText: 'enter_password'.tr(),
+                  keyboardType: TextInputType.visiblePassword,
+                  controller: _passwordController,
+                  focusNode: _passwordFocus,
+                  obscureText: _obscurePassword,
+                  validator: (value) {
+                    if (value == null || value.trim().length < 8) {
+                      return 'signup_err_password_short'.tr();
+                    }
+                    return null;
+                  },
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
+                      color: Colors.grey,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
+                  prefixIcon: Icons.lock_outline_rounded,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'password_min_hint'.tr(),
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // 6. Single mandatory unchecked checkbox (18+, Terms of Use, Privacy Policy)
+          Container(
+            key: _termsKey,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: (_submitted && !_agreeToTerms)
+                    ? Colors.red
+                    : (_agreeToTerms
+                        ? mainColor.withValues(alpha: 0.35)
+                        : Colors.grey.shade300),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Checkbox(
+                      value: _agreeToTerms,
+                      onChanged: (value) {
+                        setState(() {
+                          _agreeToTerms = value ?? false;
+                        });
+                      },
+                      activeColor: mainColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: RichText(
+                          text: TextSpan(
+                            style: const TextStyle(
+                              color: Colors.black87,
+                              fontSize: 13.5,
+                              height: 1.55,
+                              fontWeight: FontWeight.w500,
+                            ),
                             children: [
-                              const Icon(Icons.check_circle,
-                                  color: Colors.green, size: 14),
-                              const SizedBox(width: 4),
-                              Text(
-                                _completePhoneNumber,
-                                style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.green,
-                                    fontWeight: FontWeight.w500),
+                              TextSpan(text: 'signup_checkbox_prefix'.tr()),
+                              TextSpan(
+                                text: 'terms_of_use'.tr(),
+                                style: TextStyle(
+                                  color: mainColor,
+                                  fontWeight: FontWeight.bold,
+                                  decoration: TextDecoration.underline,
+                                ),
+                                recognizer: TapGestureRecognizer()
+                                  ..onTap = () => LegalLinksHelper.openInAppUrl(
+                                        LegalLinksHelper.termsUrl,
+                                      ),
                               ),
+                              TextSpan(text: 'signup_checkbox_middle'.tr()),
+                              TextSpan(
+                                text: 'privacy_policy'.tr(),
+                                style: TextStyle(
+                                  color: mainColor,
+                                  fontWeight: FontWeight.bold,
+                                  decoration: TextDecoration.underline,
+                                ),
+                                recognizer: TapGestureRecognizer()
+                                  ..onTap = () => LegalLinksHelper.openInAppUrl(
+                                        LegalLinksHelper.privacyUrl,
+                                      ),
+                              ),
+                              TextSpan(text: 'signup_checkbox_suffix'.tr()),
                             ],
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Password
-                  AuthTextField(
-                    label: 'password'.tr(),
-                    hintText: 'enter_password'.tr(),
-                    keyboardType: TextInputType.visiblePassword,
-                    controller: _passwordController,
-                    focusNode: _passwordFocus,
-                    obscureText: _obscurePassword,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'please_enter_password'.tr();
-                      }
-                      if (value.length < 6) {
-                        return 'password_too_short'.tr();
-                      }
-                      return null;
-                    },
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility_off_rounded
-                            : Icons.visibility_rounded,
-                        color: Colors.grey,
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
                     ),
-                    prefixIcon: Icons.lock_outline_rounded,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'password_min_hint'.tr(),
-                    style:
-                        TextStyle(fontSize: 13, color: Colors.grey.shade600),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Human Verification
-            Container(
-              key: _puzzleKey,
-              child: _buildHumanVerificationSection(),
-            ),
-
-            // Terms and Conditions
-            const SizedBox(height: 24),
-            Container(
-              key: _termsKey,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: _agreeToTerms
-                      ? mainColor.withValues(alpha: 0.3)
-                      : Colors.grey.shade300,
-                  width: 2,
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Transform.scale(
-                        scale: 1.1,
-                        child: Checkbox(
-                          value: _agreeToTerms,
-                          onChanged: (value) {
-                            setState(() {
-                              _agreeToTerms = value ?? false;
-                            });
-                          },
-                          activeColor: mainColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: RichText(
-                            text: TextSpan(
-                              style: const TextStyle(
-                                color: Colors.black87,
-                                fontSize: 14,
-                                height: 1.6,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              children: [
-                                TextSpan(text: 'tos_checkbox_text'.tr()),
-                                const TextSpan(text: ' '),
-                                TextSpan(
-                                  text: 'terms_of_service'.tr(),
-                                  style: TextStyle(
-                                    color: mainColor,
-                                    fontWeight: FontWeight.bold,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                  recognizer: TapGestureRecognizer()
-                                    ..onTap = () {
-                                      _showTermsDialog();
-                                    },
-                                ),
-                                TextSpan(text: ' ${'and'.tr()} '),
-                                TextSpan(
-                                  text: 'privacy_policy'.tr(),
-                                  style: TextStyle(
-                                    color: mainColor,
-                                    fontWeight: FontWeight.bold,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                                  recognizer: TapGestureRecognizer()
-                                    ..onTap = () {
-                                      _showPrivacyPolicyDialog();
-                                    },
-                                ),
-                                const TextSpan(text: '.'),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (!_agreeToTerms)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12, left: 48),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.orange.shade50,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.orange.shade200),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: Colors.orange.shade700,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'please_agree_to_continue'.tr(),
-                                style: TextStyle(
-                                  color: Colors.orange.shade700,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                if (_submitted && !_agreeToTerms)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, left: 48, right: 12),
+                    child: Text(
+                      'signup_err_checkbox'.tr(),
+                      style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 28),
-
-            // Register Button
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: mainColor.withValues(alpha: 0.3),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
                   ),
-                ],
+              ],
+            ),
+          ),
+
+          if (_networkErrorText != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.shade200),
               ),
-              child: AuthButton(
-                text: 'register'.tr(),
-                onPressed: _registerUser,
-                isLoading: _isLoading,
+              child: Text(
+                _networkErrorText!,
+                style: TextStyle(
+                  color: Colors.red.shade700,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
-            const SizedBox(height: 20),
           ],
-        ),
-      );
+
+          const SizedBox(height: 24),
+
+          // 7. Sign up button
+          AuthButton(
+            text: 'register'.tr(),
+            onPressed: _registerUser,
+            isLoading: _isLoading,
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
   }
 }

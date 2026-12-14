@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:odlua/utils/constants/image_strings.dart';
 
 class ForceUpdateScreen extends StatefulWidget {
   final String updateMessage;
@@ -20,6 +22,8 @@ class ForceUpdateScreen extends StatefulWidget {
 }
 
 class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
+  static const Color _brandColor = Color(0xFF173B2F);
+
   Future<void> _openStore() async {
     final String targetUrl = widget.storeUrl.isNotEmpty
         ? widget.storeUrl
@@ -52,7 +56,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
     return PopScope(
       canPop: false, // Prevent back navigation - force user to update
       child: Scaffold(
-        backgroundColor: const Color(0xFF197533),
+        backgroundColor: _brandColor,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -79,19 +83,14 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                       width: 90,
                       height: 90,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF197533).withValues(alpha: 0.1),
+                        color: _brandColor.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
                       child: Center(
-                        child: Image.asset(
-                          'assets/logos/odlua_logo_icon.png',
-                          width: 54,
-                          height: 54,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.system_update_rounded,
-                            size: 44,
-                            color: Color(0xFF197533),
-                          ),
+                        child: SvgPicture.asset(
+                          NImages.logoSymbol,
+                          width: 50,
+                          height: 50,
                         ),
                       ),
                     ),
@@ -132,7 +131,7 @@ class _ForceUpdateScreenState extends State<ForceUpdateScreen> {
                       child: ElevatedButton(
                         onPressed: _openStore,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF197533),
+                          backgroundColor: _brandColor,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(

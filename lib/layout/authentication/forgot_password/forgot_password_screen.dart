@@ -14,6 +14,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -106,7 +107,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         );
       }
 
-      // Send password reset email
+      // Send password reset email in app language
+      await LegalLinksHelper.syncFirebaseAuthLanguage(
+        context.locale.languageCode,
+      );
       await _auth.sendPasswordResetEmail(email: targetEmail);
 
       _startCooldown();

@@ -1,0 +1,410 @@
+{
+  "de": {
+    "common": {
+      "skip": "Überspringen",
+      "next": "Weiter",
+      "start": "Los geht’s",
+      "login": "Ich habe schon ein Konto"
+    },
+    "screen1": {
+      "eyebrow": "Real people · Real culture",
+      "title_before": "Gutes Essen von ",
+      "title_highlight": "nebenan",
+      "title_after": ".",
+      "subline": "Hausgemachtes, Restaurants, Bäckereien und Höfe\u00A0– von Menschen aus deiner Nähe.",
+      "cards": [
+        {
+          "title": "Linsensuppe · 3 Portionen",
+          "sub": "Share · 2 Türen weiter"
+        },
+        {
+          "title": "Frisches Fladenbrot",
+          "sub": "Taste · Bäckerei um die Ecke"
+        },
+        {
+          "title": "Honig aus der Region",
+          "sub": "Discover · Hof am Stadtrand"
+        }
+      ],
+      "chip_near": "In deiner Nähe",
+      "chip_people": "Echte Menschen"
+    },
+    "screen2": {
+      "eyebrow": "Share",
+      "title_before": "",
+      "title_highlight": "Teilen",
+      "title_after": " statt wegwerfen.",
+      "subline": "Zu viel gekocht? Biete es deinen Nachbarn an\u00A0– immer kostenlos.",
+      "listing": {
+        "title": "Rote Linsensuppe",
+        "meta": "3 Portionen · ab 18\u00A0Uhr",
+        "badge": "Kostenlos"
+      },
+      "chat": [
+        {
+          "from": "neighbour",
+          "text": "Hallo! Ist noch Suppe da?"
+        },
+        {
+          "from": "me",
+          "text": "Ja, zwei Portionen. Komm um 18\u00A0Uhr vorbei!",
+          "status": "Gelesen 17:42"
+        },
+        {
+          "from": "neighbour",
+          "text": "Danke! Ich bring die Dose zurück."
+        }
+      ],
+      "chip_distance": "2 Türen weiter"
+    },
+    "screen3": {
+      "eyebrow": "Taste",
+      "title_before": "Der Geschmack der ",
+      "title_highlight": "Heimat",
+      "title_after": ", gleich nebenan.",
+      "subline": "Bestelle bei Restaurants und Bäckereien aus deiner Nähe\u00A0– fürs Familienessen oder nur für dich.",
+      "order": {
+        "tag": "Restaurant",
+        "title": "Mezze-Platte für die Familie",
+        "meta": "für 6 · Sa 19:00 · Abholung",
+        "steps": [
+          "Bestellt",
+          "Wird gekocht",
+          "Abholbereit"
+        ]
+      },
+      "message": "Wir kochen nach dem Rezept meiner Mutter.",
+      "push": {
+        "sender": "odlua · Restaurant Zaytoun",
+        "time": "jetzt",
+        "text": "Deine Mezze sind fertig\u00A0– bis gleich!"
+      }
+    },
+    "screen4": {
+      "eyebrow": "Discover",
+      "title_before": "Du weißt, ",
+      "title_highlight": "wer",
+      "title_after": " es gemacht hat.",
+      "subline": "Höfe, Imker und Hersteller mit Gesicht und Geschichte\u00A0– von uns geprüft.",
+      "profile": {
+        "name": "Hof am Feldrand",
+        "meta": "Honig & Gemüse aus der Region · 2\u00A0km",
+        "badge": "Geprüft",
+        "products": [
+          "Honig",
+          "Eier",
+          "Gemüse"
+        ]
+      },
+      "quote": "Unser Hof liegt gleich hinter der Stadt.",
+      "seal": "Von odlua geprüft",
+      "chip_distance": "2 km von dir"
+    }
+  },
+  "en": {
+    "common": {
+      "skip": "Skip",
+      "next": "Next",
+      "start": "Let’s go",
+      "login": "I already have an account"
+    },
+    "screen1": {
+      "eyebrow": "Real people · Real culture",
+      "title_before": "Good food, made ",
+      "title_highlight": "nearby",
+      "title_after": ".",
+      "subline": "Homemade meals, restaurants, bakeries and farms\u00A0– from people around you.",
+      "cards": [
+        {
+          "title": "Lentil soup · 3 portions",
+          "sub": "Share · two doors down"
+        },
+        {
+          "title": "Fresh flatbread",
+          "sub": "Taste · bakery around the corner"
+        },
+        {
+          "title": "Local honey",
+          "sub": "Discover · farm at the edge of town"
+        }
+      ],
+      "chip_near": "Near you",
+      "chip_people": "Real people"
+    },
+    "screen2": {
+      "eyebrow": "Share",
+      "title_before": "",
+      "title_highlight": "Share",
+      "title_after": ", don’t waste.",
+      "subline": "Cooked too much? Offer it to your neighbours\u00A0– always free.",
+      "listing": {
+        "title": "Red lentil soup",
+        "meta": "3 portions · from 6 pm",
+        "badge": "Free"
+      },
+      "chat": [
+        {
+          "from": "neighbour",
+          "text": "Hi! Is there any soup left?"
+        },
+        {
+          "from": "me",
+          "text": "Yes, two portions. Come by at 6!",
+          "status": "Read 5:42\u00A0pm"
+        },
+        {
+          "from": "neighbour",
+          "text": "Thanks! I’ll bring the box back."
+        }
+      ],
+      "chip_distance": "Two doors down"
+    },
+    "screen3": {
+      "eyebrow": "Taste",
+      "title_before": "The taste of ",
+      "title_highlight": "home",
+      "title_after": ", next\u00A0door.",
+      "subline": "Order from restaurants and bakeries near you\u00A0– for a family dinner or just for you.",
+      "order": {
+        "tag": "Restaurant",
+        "title": "Mezze platter for the family",
+        "meta": "for 6 · Sat 7 pm · pick-up",
+        "steps": [
+          "Ordered",
+          "Cooking",
+          "Ready"
+        ]
+      },
+      "message": "We cook it the way my mother did.",
+      "push": {
+        "sender": "odlua · Restaurant Zaytoun",
+        "time": "now",
+        "text": "Your mezze is ready\u00A0– see you soon!"
+      }
+    },
+    "screen4": {
+      "eyebrow": "Discover",
+      "title_before": "Know ",
+      "title_highlight": "who",
+      "title_after": " made it.",
+      "subline": "Farms, beekeepers and makers with a face and a story\u00A0– checked by us.",
+      "profile": {
+        "name": "Field’s Edge Farm",
+        "meta": "Local honey & vegetables · 2\u00A0km",
+        "badge": "Verified",
+        "products": [
+          "Honey",
+          "Eggs",
+          "Vegetables"
+        ]
+      },
+      "quote": "Our farm is just outside town.",
+      "seal": "Verified by odlua",
+      "chip_distance": "2 km from you"
+    }
+  },
+  "fr": {
+    "common": {
+      "skip": "Passer",
+      "next": "Suivant",
+      "start": "C’est parti",
+      "login": "J’ai déjà un compte"
+    },
+    "screen1": {
+      "eyebrow": "Real people · Real culture",
+      "title_before": "De la bonne cuisine, ",
+      "title_highlight": "tout près",
+      "title_after": ".",
+      "subline": "Fait maison, restaurants, boulangeries et fermes\u00A0– par les gens autour de toi.",
+      "cards": [
+        {
+          "title": "Soupe de lentilles · 3 portions",
+          "sub": "Share · deux portes plus loin"
+        },
+        {
+          "title": "Pain plat tout frais",
+          "sub": "Taste · boulangerie du coin"
+        },
+        {
+          "title": "Miel de la région",
+          "sub": "Discover · ferme aux portes de la ville"
+        }
+      ],
+      "chip_near": "Près de chez toi",
+      "chip_people": "De vraies personnes"
+    },
+    "screen2": {
+      "eyebrow": "Share",
+      "title_before": "",
+      "title_highlight": "Partage",
+      "title_after": ", ne gaspille pas.",
+      "subline": "Trop cuisiné ? Propose-le à tes voisins\u00A0– toujours gratuit.",
+      "listing": {
+        "title": "Soupe de lentilles corail",
+        "meta": "3 portions · dès 18h",
+        "badge": "Gratuit"
+      },
+      "chat": [
+        {
+          "from": "neighbour",
+          "text": "Salut ! Il reste de la soupe ?"
+        },
+        {
+          "from": "me",
+          "text": "Oui, deux portions. Passe à 18h !",
+          "status": "Lu 17h42"
+        },
+        {
+          "from": "neighbour",
+          "text": "Merci ! Je te rapporte la boîte."
+        }
+      ],
+      "chip_distance": "Deux portes plus loin"
+    },
+    "screen3": {
+      "eyebrow": "Taste",
+      "title_before": "Le goût de ",
+      "title_highlight": "chez toi",
+      "title_after": ", juste à\u00A0côté.",
+      "subline": "Commande auprès des restaurants et boulangeries près de chez toi\u00A0– pour un repas en famille ou juste pour toi.",
+      "order": {
+        "tag": "Restaurant",
+        "title": "Plateau de mezze pour la famille",
+        "meta": "pour 6 · sam. 19h · à retirer",
+        "steps": [
+          "Commandé",
+          "En cuisine",
+          "Prêt"
+        ]
+      },
+      "message": "On cuisine selon la recette de ma mère.",
+      "push": {
+        "sender": "odlua · Restaurant Zaytoun",
+        "time": "maintenant",
+        "text": "Tes mezze sont prêts\u00A0– à tout de suite !"
+      }
+    },
+    "screen4": {
+      "eyebrow": "Discover",
+      "title_before": "Tu sais ",
+      "title_highlight": "qui",
+      "title_after": " l’a fait.",
+      "subline": "Fermes, apiculteurs et artisans avec un visage et une histoire\u00A0– vérifiés par nous.",
+      "profile": {
+        "name": "Ferme du Champ",
+        "meta": "Miel et légumes de la région · 2\u00A0km",
+        "badge": "Vérifié",
+        "products": [
+          "Miel",
+          "Œufs",
+          "Légumes"
+        ]
+      },
+      "quote": "Notre ferme est juste à côté de la ville.",
+      "seal": "Vérifié par odlua",
+      "chip_distance": "À 2 km de toi"
+    }
+  },
+  "ar": {
+    "common": {
+      "skip": "تخطَّ",
+      "next": "التالي",
+      "start": "لنبدأ",
+      "login": "لديّ حساب بالفعل"
+    },
+    "screen1": {
+      "eyebrow": "Real people · Real culture",
+      "title_before": "طعام طيّب، يُصنع ",
+      "title_highlight": "بقربك",
+      "title_after": ".",
+      "subline": "أطباق منزلية ومطاعم ومخابز ومزارع، من الناس من حولك.",
+      "cards": [
+        {
+          "title": "شوربة عدس · 3 حصص",
+          "sub": "Share · على بُعد بابين"
+        },
+        {
+          "title": "خبز طازج",
+          "sub": "Taste · المخبز القريب"
+        },
+        {
+          "title": "عسل من المنطقة",
+          "sub": "Discover · مزرعة على أطراف المدينة"
+        }
+      ],
+      "chip_near": "بالقرب منك",
+      "chip_people": "ناس حقيقيون"
+    },
+    "screen2": {
+      "eyebrow": "Share",
+      "title_before": "",
+      "title_highlight": "شارك",
+      "title_after": "، ولا تهدر.",
+      "subline": "طبخت أكثر من حاجتك؟ اعرضه على جيرانك، مجاناً دائماً.",
+      "listing": {
+        "title": "شوربة عدس أحمر",
+        "meta": "3 حصص · من 18:00",
+        "badge": "مجاني"
+      },
+      "chat": [
+        {
+          "from": "neighbour",
+          "text": "مرحباً! هل بقي شيء من الشوربة؟"
+        },
+        {
+          "from": "me",
+          "text": "نعم، حصتان. مرّ عليّ الساعة 6!",
+          "status": "قُرئت 17:42"
+        },
+        {
+          "from": "neighbour",
+          "text": "شكراً! سأعيد لك العلبة."
+        }
+      ],
+      "chip_distance": "على بُعد بابين"
+    },
+    "screen3": {
+      "eyebrow": "Taste",
+      "title_before": "طعم ",
+      "title_highlight": "الوطن",
+      "title_after": "، بجوارك.",
+      "subline": "اطلب من المطاعم والمخابز القريبة منك، لعشاء عائلي أو لك وحدك.",
+      "order": {
+        "tag": "مطعم",
+        "title": "طبق مقبلات للعائلة",
+        "meta": "لستة أشخاص · السبت 19:00 · استلام",
+        "steps": [
+          "تم الطلب",
+          "قيد الطبخ",
+          "جاهز"
+        ]
+      },
+      "message": "نطبخها على طريقة أمي.",
+      "push": {
+        "sender": "odlua · مطعم زيتون",
+        "time": "الآن",
+        "text": "مقبلاتك جاهزة، نراك بعد قليل!"
+      }
+    },
+    "screen4": {
+      "eyebrow": "Discover",
+      "title_before": "اعرف ",
+      "title_highlight": "من",
+      "title_after": " صنعه.",
+      "subline": "مزارع ونحّالون ومنتجون بوجوه وقصص، نراجعهم قبل البيع.",
+      "profile": {
+        "name": "مزرعة طرف الحقل",
+        "meta": "عسل وخضار من المنطقة · 2 كم",
+        "badge": "موثّق",
+        "products": [
+          "عسل",
+          "بيض",
+          "خضار"
+        ]
+      },
+      "quote": "مزرعتنا على أطراف المدينة.",
+      "seal": "موثّق من odlua",
+      "chip_distance": "على بُعد 2 كم"
+    }
+  }
+}

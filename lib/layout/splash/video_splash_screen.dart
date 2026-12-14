@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:video_player/video_player.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 
@@ -26,8 +27,8 @@ class _VideoSplashScreenState extends State<VideoSplashScreen> {
   bool _hasError = false;
   bool _isInitialized = false;
 
-  // Brand color matching the logo
-  static const Color _brandColor = Color(0xFF197533);
+  // Heritage brand emerald matching the new logo
+  static const Color _brandColor = Color(0xFF173B2F);
 
   @override
   void initState() {
@@ -98,16 +99,9 @@ class _VideoSplashScreenState extends State<VideoSplashScreen> {
       return Scaffold(
         backgroundColor: _brandColor,
         body: Center(
-          child: Image.asset(
-            'assets/logos/odlua_branded_splash.png',
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) {
-              return const Icon(
-                Icons.restaurant,
-                size: 80,
-                color: Colors.white,
-              );
-            },
+          child: SvgPicture.asset(
+            'assets/logos/logo-primary-on-dark.svg',
+            width: 220,
           ),
         ),
       );

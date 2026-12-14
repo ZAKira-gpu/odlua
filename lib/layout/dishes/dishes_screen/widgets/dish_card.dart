@@ -19,6 +19,7 @@ class DishCard extends StatelessWidget {
   final VoidCallback onChefNameTap;
   final bool showOrderInfo;
   final OrderInfo? orderInfo;
+  final double? height;
 
   const DishCard({
     super.key,
@@ -27,6 +28,7 @@ class DishCard extends StatelessWidget {
     required this.onChefNameTap,
     this.showOrderInfo = false,
     this.orderInfo,
+    this.height,
   });
 
   String _getDistanceRange(double distance) {
@@ -95,33 +97,39 @@ class DishCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 280, // Fixed height for consistent layout
+      height: height,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: mainColor.withValues(alpha: 0.08)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: mainColor.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
             spreadRadius: -2,
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: onCardTap,
-            splashColor: mainColor.withValues(alpha: 0.1),
-            highlightColor: mainColor.withValues(alpha: 0.05),
+            splashColor: mainColor.withValues(alpha: 0.08),
+            highlightColor: mainColor.withValues(alpha: 0.04),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 🖼️ IMAGE SECTION
+                // 🖼️ IMAGE SECTION (50%)
                 Expanded(
-                  flex: 6, // Increased image ratio
+                  flex: 5,
                   child: Stack(
                     children: [
                       // Main Image
@@ -133,15 +141,15 @@ class DishCard extends StatelessWidget {
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) {
                               return Container(
-                                color: Colors.grey.shade100,
+                                color: secondaryBackgroundColor,
                                 child: Icon(Iconsax.gallery,
-                                    size: 32, color: Colors.grey.shade300),
+                                    size: 32, color: Colors.grey.shade400),
                               );
                             },
                             loadingBuilder: (context, child, loadingProgress) {
                               if (loadingProgress == null) return child;
                               return Container(
-                                color: Colors.grey.shade50,
+                                color: secondaryBackgroundColor,
                                 child: Center(
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
@@ -162,45 +170,45 @@ class DishCard extends StatelessWidget {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                Colors.black.withValues(alpha: 0.05),
+                                Colors.black.withValues(alpha: 0.04),
                                 Colors.transparent,
                                 Colors.transparent,
-                                Colors.black.withValues(alpha: 0.1),
+                                Colors.black.withValues(alpha: 0.12),
                               ],
                             ),
                           ),
                         ),
                       ),
 
-                      // NEW Badge (Top Right) - only show for dishes less than 6 hours old
+                      // NEW Badge (Top Right) - Website Saffron styling
                       if (DateTime.now()
                               .difference(dish.createdAt.toDate())
                               .inHours <
-                          6)
+                          12)
                         Positioned(
-                          top: 12,
-                          right: 12,
+                          top: 10,
+                          right: 10,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
+                                horizontal: 9, vertical: 4),
                             decoration: BoxDecoration(
-                              color: mainColor,
-                              borderRadius: BorderRadius.circular(12),
+                              color: accentColor,
+                              borderRadius: BorderRadius.circular(99),
                               boxShadow: [
                                 BoxShadow(
-                                  color: mainColor.withValues(alpha: 0.4),
-                                  blurRadius: 8,
+                                  color: mainColor.withValues(alpha: 0.25),
+                                  blurRadius: 6,
                                   offset: const Offset(0, 2),
                                 ),
                               ],
                             ),
-                            child: const Text(
-                              'NEW',
+                            child: Text(
+                              'badge_new'.tr(),
                               style: TextStyle(
                                   fontSize: 10,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5),
+                                  color: mainColor,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.6),
                             ),
                           ),
                         ),
@@ -269,137 +277,114 @@ class DishCard extends StatelessWidget {
                   ),
                 ),
 
-                // 📝 CONTENT SECTION
+                // 📝 CONTENT SECTION (50%)
                 Expanded(
-                  flex: 4,
+                  flex: 5,
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        // Dish Name Row (Rating commented out)
-                        Row(
+                        // Dish Name & Chef Info
+                        Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Expanded(
-                              child: Text(
-                                dish.name,
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF111827),
-                                  height: 1.2,
-                                  letterSpacing: -0.3,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                            Text(
+                              dish.name,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: textPrimary,
+                                height: 1.2,
+                                letterSpacing: -0.3,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 3),
+                            GestureDetector(
+                              onTap: onChefNameTap,
+                              child: Row(
+                                children: [
+                                  Icon(Iconsax.user,
+                                      size: 13, color: textSecondary),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      dish.chefName,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: textSecondary,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            // Rating section commented out
-                            // const SizedBox(width: 8),
-                            // Container(
-                            //   padding: const EdgeInsets.symmetric(
-                            //       horizontal: 8, vertical: 4),
-                            //   decoration: BoxDecoration(
-                            //     color: const Color(0xFFFFFBEB),
-                            //     borderRadius: BorderRadius.circular(8),
-                            //     border: Border.all(
-                            //         color: const Color(0xFFFEF3C7)),
-                            //   ),
-                            //   child: Row(
-                            //     mainAxisSize: MainAxisSize.min,
-                            //     children: [
-                            //       const Icon(Iconsax.star1,
-                            //           size: 12, color: Color(0xFFF59E0B)),
-                            //       const SizedBox(width: 4),
-                            //       Text(
-                            //         dish.rating.toStringAsFixed(1),
-                            //         style: const TextStyle(
-                            //             fontSize: 12,
-                            //             fontWeight: FontWeight.w700,
-                            //             color: Color(0xFFB45309)),
-                            //       ),
-                            //     ],
-                            //   ),
-                            // ),
                           ],
                         ),
 
-                        const SizedBox(height: 4),
-
-                        // Chef Name
-                        GestureDetector(
-                          onTap: onChefNameTap,
-                          child: Row(
-                            children: [
-                              Icon(Iconsax.user,
-                                  size: 14, color: Colors.grey.shade500),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  dish.chefName,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: Colors.grey.shade600,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const Spacer(),
-
                         // Location Row
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Full address (street + city + postal + country)
                             if (!dish.hideAddressTitle &&
                                 _getAddressText().isNotEmpty)
                               Expanded(
-                                child: Text(
-                                  _getAddressText(),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade600,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.location_on_outlined,
+                                        size: 13, color: textTertiary),
+                                    const SizedBox(width: 2),
+                                    Expanded(
+                                      child: Text(
+                                        _getAddressText(),
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: textTertiary,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 1,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             if (!dish.hideAddressTitle &&
                                 _getAddressText().isNotEmpty &&
                                 dish.hasDistance &&
                                 dish.distance >= 0)
-                              const SizedBox(width: 4),
-                            // Distance badge
+                              const SizedBox(width: 6),
                             if (dish.hasDistance && dish.distance >= 0)
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
+                                    horizontal: 8, vertical: 3.5),
                                 decoration: BoxDecoration(
-                                  color: Colors.grey.shade50,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border:
-                                      Border.all(color: Colors.grey.shade100),
+                                  color: creamColor,
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(
+                                      color:
+                                          mainColor.withValues(alpha: 0.12)),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(Iconsax.location,
-                                        size: 14, color: Colors.grey.shade500),
-                                    const SizedBox(width: 4),
+                                        size: 12, color: mainColor),
+                                    const SizedBox(width: 3),
                                     Text(
                                       _getDistanceRange(dish.distance),
                                       style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade600,
-                                        fontWeight: FontWeight.w600,
+                                        fontSize: 11,
+                                        color: mainColor,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ],

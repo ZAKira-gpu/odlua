@@ -218,8 +218,10 @@ class _FavoritesScreenState extends State<FavoritesScreen>
         return StreamBuilder<QuerySnapshot>(
           stream: _firestore
               .collection('dishes')
-              .where(FieldPath.documentId, whereIn: favoriteDishIds)
-              .where('quantityAvailable', isGreaterThan: 0)
+              .where(
+                FieldPath.documentId,
+                whereIn: favoriteDishIds.take(30).toList(),
+              )
               .snapshots(),
           builder: (context, dishesSnapshot) {
             if (dishesSnapshot.hasError) {
@@ -419,10 +421,13 @@ class _FavoritesScreenState extends State<FavoritesScreen>
                       FutureBuilder<Map<String, dynamic>?>(
                         future: _getChefData(dish.chefId),
                         builder: (context, snapshot) {
+                          final rawName = snapshot.data?['displayName']?.toString() ??
+                              snapshot.data?['name']?.toString() ??
+                              dish.chefName;
                           final chefName =
-                              snapshot.data?['displayName'] ?? 'Unknown Chef';
+                              rawName.trim().isNotEmpty ? rawName : 'Neighbour';
                           return Text(
-                            'By $chefName',
+                            chefName,
                             style: const TextStyle(
                               fontSize: 13,
                               color: Colors.grey,

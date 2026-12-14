@@ -492,8 +492,8 @@ exports.sendNotification = onRequest(async (req, res) => {
           channelId: "odlua_channel",
           sound: "default",
           clickAction: "FLUTTER_NOTIFICATION_CLICK",
-          icon: "ic_launcher",
-          color: "#197533",
+          icon: "ic_notification",
+          color: "#173B2F",
           tag: data?.type || "general",
           ...(imageUrl && { image: imageUrl }),
         },
@@ -799,8 +799,8 @@ exports.sendChatNotification = onDocumentCreated(
               channelId: "odlua_channel",
               sound: "default",
               clickAction: "FLUTTER_NOTIFICATION_CLICK",
-              icon: "ic_launcher",
-              color: "#197533",
+              icon: "ic_notification",
+              color: "#173B2F",
               tag: `chat_${chatId}`,
             },
           },
@@ -988,8 +988,8 @@ exports.sendReservationNotification = onDocumentUpdated(
               channelId: "odlua_channel",
               sound: "default",
               clickAction: "FLUTTER_NOTIFICATION_CLICK",
-              icon: "ic_launcher",
-              color: "#197533",
+              icon: "ic_notification",
+              color: "#173B2F",
               tag: `reservation_${event.params.reservationId}`,
             },
           },
@@ -1312,8 +1312,8 @@ exports.sendOrderNotification = onDocumentUpdated(
               channelId: "odlua_channel",
               sound: "default",
               clickAction: "FLUTTER_NOTIFICATION_CLICK",
-              icon: "ic_launcher",
-              color: "#197533",
+              icon: "ic_notification",
+              color: "#173B2F",
               tag: `order_${event.params.orderId}`,
             },
           },
@@ -2633,5 +2633,142 @@ exports.onReservationCancelled = onDocumentUpdated(
         logger.error(`❌ onReservationCancelled error:`, error);
         return null;
       }
+    },
+);
+
+/**
+ * Atomically decrements dish stock and awards automatic thank-you heart
+ * when a share/order is marked completed from either Chat or Dashboard.
+ */
+async function syncCompletedOrderServerSide({ orderId, chatId, orderData }) {
+  if (!orderData || (orderData.status || "").toString().toLowerCase() !== "completed") {
+    return;
+  }
+
+  const db = admin.firestore();
+  const dishId = (orderData.dishId || orderData.dishID || "").toString();
+  const portions = Math.max(1, Number(orderData.portions || orderData.quantity || 1) || 1);
+  const cookId = (orderData.cookId || orderData.chefId || orderData.chefID || "").toString();
+  const buyerId = (orderData.buyerId || orderData.customerId || orderData.userID || "").toString();
+  const resolvedOrderId = orderId || (orderData.orderId || orderData.id || "").toString();
+  const resolvedChatId = chatId || (orderData.chatId || "").toString();
+
+  if (dishId && orderData.stockDecremented !== true) {
+    try {
+      const dishRef = db.collection("dishes").doc(dishId);
+      await db.runTransaction(async (tx) => {
+        const dishSnap = await tx.get(dishRef);
+        if (!dishSnap.exists) return;
+        const d = dishSnap.data() || {};
+        const currentStock = Number(
+            d.availableStock ?? d.stock ?? d.quantityAvailable ?? d.portions ?? 1,
+        ) || 0;
+        const newStock = Math.max(0, currentStock - portions);
+        tx.update(dishRef, {
+          availableStock: newStock,
+          stock: newStock,
+          quantityAvailable: newStock,
+          portions: newStock,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      });
+
+      if (resolvedOrderId) {
+        await db.collection("orders").doc(resolvedOrderId).set(
+            { stockDecremented: true },
+            { merge: true },
+        );
+      }
+      if (resolvedChatId) {
+        await db.collection("chats").doc(resolvedChatId).set(
+            { activeOrder: { stockDecremented: true } },
+            { merge: true },
+        );
+      }
+    } catch (err) {
+      logger.error("❌ syncCompletedOrderServerSide stock update error:", err);
+    }
+  }
+
+  if (cookId && orderData.hasSentHeart !== true) {
+    try {
+      const keyId = resolvedOrderId || resolvedChatId;
+      const senderId = (buyerId && buyerId !== cookId) ? buyerId : "order";
+      const reviewDocId = `heart_order_${keyId}_${senderId}`;
+      const reviewRef = db.collection("reviews").doc(reviewDocId);
+
+      await db.runTransaction(async (tx) => {
+        const reviewSnap = await tx.get(reviewRef);
+        if (reviewSnap.exists) return;
+        tx.set(reviewRef, {
+          type: "heart_thanks",
+          chefId: cookId,
+          userID: senderId === "order" ? cookId : senderId,
+          senderId: senderId,
+          orderId: keyId,
+          chatId: resolvedChatId,
+          syncedToUser: true,
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        tx.set(db.collection("users").doc(cookId), {
+          heartsCount: admin.firestore.FieldValue.increment(1),
+          thanksCount: admin.firestore.FieldValue.increment(1),
+          ...(senderId !== "order" ? { heartSenders: admin.firestore.FieldValue.arrayUnion(senderId) } : {}),
+        }, { merge: true });
+      });
+
+      if (resolvedOrderId) {
+        await db.collection("orders").doc(resolvedOrderId).set(
+            { hasSentHeart: true },
+            { merge: true },
+        );
+      }
+      if (resolvedChatId) {
+        await db.collection("chats").doc(resolvedChatId).set(
+            { activeOrder: { hasSentHeart: true } },
+            { merge: true },
+        );
+      }
+    } catch (err) {
+      logger.error("❌ syncCompletedOrderServerSide heart error:", err);
+    }
+  }
+}
+
+exports.onOrderCompletedSync = onDocumentUpdated(
+    "orders/{orderId}",
+    async (event) => {
+      const beforeData = event.data.before.data();
+      const afterData = event.data.after.data();
+      if (!afterData || (afterData.status || "").toLowerCase() !== "completed") return null;
+      if (beforeData && (beforeData.status || "").toLowerCase() === "completed" &&
+          afterData.stockDecremented === true && afterData.hasSentHeart === true) {
+        return null;
+      }
+      await syncCompletedOrderServerSide({
+        orderId: event.params.orderId,
+        chatId: afterData.chatId,
+        orderData: afterData,
+      });
+      return null;
+    },
+);
+
+exports.onChatOrderCompletedSync = onDocumentUpdated(
+    "chats/{chatId}",
+    async (event) => {
+      const beforeOrder = event.data.before.data()?.activeOrder;
+      const afterOrder = event.data.after.data()?.activeOrder;
+      if (!afterOrder || (afterOrder.status || "").toLowerCase() !== "completed") return null;
+      if (beforeOrder && (beforeOrder.status || "").toLowerCase() === "completed" &&
+          afterOrder.stockDecremented === true && afterOrder.hasSentHeart === true) {
+        return null;
+      }
+      await syncCompletedOrderServerSide({
+        orderId: afterOrder.orderId || afterOrder.id,
+        chatId: event.params.chatId,
+        orderData: afterOrder,
+      });
+      return null;
     },
 );

@@ -250,6 +250,7 @@ class LocationValidationService {
             latitude: (props['lat'] as num?)?.toDouble() ?? 0.0,
             longitude: (props['lon'] as num?)?.toDouble() ?? 0.0,
             city: props['city'] ?? city,
+            postalCode: props['postcode']?.toString() ?? '',
           );
         })
         .where((s) => s.name.isNotEmpty && s.hasValidCoordinates)
@@ -313,11 +314,14 @@ class LocationValidationService {
     final location = geometry?['location'] as Map<String, dynamic>?;
 
     String? streetName;
+    String? postalCode;
     for (final comp in (result['address_components'] as List?) ?? []) {
       final types = (comp['types'] as List?)?.cast<String>() ?? [];
       if (types.contains('route')) {
         streetName = comp['long_name'];
-        break;
+      }
+      if (types.contains('postal_code')) {
+        postalCode = comp['long_name'];
       }
     }
 
@@ -327,6 +331,7 @@ class LocationValidationService {
       latitude: (location?['lat'] as num?)?.toDouble() ?? 0.0,
       longitude: (location?['lng'] as num?)?.toDouble() ?? 0.0,
       city: city,
+      postalCode: postalCode ?? '',
     );
   }
 
@@ -361,6 +366,7 @@ class LocationValidationService {
 
       return StreetValidationResult.valid(
         streetName: match.name,
+        postalCode: match.postalCode,
         latitude: match.latitude,
         longitude: match.longitude,
         formattedAddress: match.fullAddress,
@@ -409,6 +415,7 @@ class LocationValidationService {
 
     return StreetValidationResult.valid(
       streetName: first['street'] ?? streetName,
+      postalCode: first['postcode']?.toString() ?? '',
       latitude: lat,
       longitude: lng,
       formattedAddress: first['formatted'] ?? '$streetName, $city',
@@ -450,6 +457,7 @@ class StreetSuggestion {
   final double latitude;
   final double longitude;
   final String city;
+  final String postalCode;
 
   const StreetSuggestion({
     required this.name,
@@ -457,6 +465,7 @@ class StreetSuggestion {
     required this.latitude,
     required this.longitude,
     required this.city,
+    this.postalCode = '',
   });
 
   bool get hasValidCoordinates => latitude != 0.0 && longitude != 0.0;

@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:odlua/layout/profile/consumer_profile_screen.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/services/order_sync_service.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 
 class ChefOrderDetailScreen extends StatefulWidget {
@@ -53,6 +54,27 @@ class _ChefOrderDetailScreenState extends State<ChefOrderDetailScreen> {
           .collection('orders')
           .doc(widget.orderId)
           .update(updateData);
+
+      // Synchronize with chat activeOrder
+      final chatId = widget.orderData['chatId']?.toString();
+      if (chatId != null && chatId.isNotEmpty) {
+        try {
+          await _firestore.collection('chats').doc(chatId).update({
+            'activeOrder.status': newStatus,
+          });
+        } catch (e) {
+          DebugHelper.log('Error updating chat activeOrder: $e');
+        }
+      }
+
+      // If completing the order, decrement dish portions once and award heart
+      if (newStatus == 'completed') {
+        await OrderSyncService.syncCompletedOrder(
+          chatId: chatId,
+          orderId: widget.orderId,
+          orderData: widget.orderData,
+        );
+      }
 
       // Restore stock when cancelled by chef
       if (newStatus == 'cancelled' || newStatus == 'declined') {

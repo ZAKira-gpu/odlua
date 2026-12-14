@@ -19,6 +19,8 @@ import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/notifications/notificaions_services.dart';
 
 import 'package:odlua/utils/cubit/cubit.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:odlua/utils/constants/image_strings.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -228,7 +230,11 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildHeader() {
     return Column(
       children: [
-        // Logo removed
+        SvgPicture.asset(
+          NImages.logoWordmark,
+          height: 64,
+        ),
+        const SizedBox(height: 24),
         Text(
           'welcome_back'.tr(),
           style: const TextStyle(

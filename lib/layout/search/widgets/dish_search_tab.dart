@@ -8,6 +8,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:odlua/layout/dishes/dish_details_screen.dart';
+import 'package:odlua/utils/constants/image_strings.dart';
+import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/utils/models/dish_model.dart';
 
 class DishSearchTab extends StatefulWidget {
@@ -21,13 +23,35 @@ class DishSearchTab extends StatefulWidget {
 
 class _DishSearchTabState extends State<DishSearchTab> {
   final DishService _dishService = DishService();
+  final LocationService _locationService = LocationService();
 
-  /// Filter dishes based on search query
-  /// Also filters out unavailable and expired dishes
+  @override
+  void initState() {
+    super.initState();
+    _locationService.addListener(_onLocationChanged);
+  }
+
+  @override
+  void dispose() {
+    _locationService.removeListener(_onLocationChanged);
+    super.dispose();
+  }
+
+  void _onLocationChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// Filter dishes based on availability, country, and search query
   List<Dish> _filterDishes(List<Dish> dishes) {
-    // First filter out unavailable and expired dishes
-    final activeDishes =
-        dishes.where((dish) => dish.isAvailable && !dish.isExpired).toList();
+    final activeDishes = dishes.where((dish) {
+      if (dish.isExpired) return false;
+      if (!dish.isAvailable) return false;
+      if (!dish.matchesCountry(_locationService.countryCode)) return false;
+      return true;
+    }).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     if (widget.searchQuery.isEmpty) return activeDishes;
 
@@ -216,18 +240,11 @@ class _DishSearchTabState extends State<DishSearchTab> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade100,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Iconsax.search_normal,
-              size: 48,
-              color: Colors.grey.shade400,
-            ),
+          Image.asset(
+            NImages.emptyNoMealsNearbyPng,
+            width: 170,
+            height: 136,
+            fit: BoxFit.contain,
           ),
           const SizedBox(height: 20),
           Text(

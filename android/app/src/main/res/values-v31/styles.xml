@@ -1,21 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
+    <!-- LaunchTheme: shown while the Flutter engine is loading (API 31+).
+         Spec: plain #173B2F background, NO icon, status bar light content.
+         The system splash is dismissed automatically once Flutter draws its
+         first frame; FlutterNativeSplash.remove() is called from inside the
+         AnimatedSplashScreen so the hand-off is seamless. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
-        <item name="android:windowSplashScreenBackground">#197533</item>
+        <!-- Spec §1: plain brand-green background, no icon -->
+        <item name="android:windowSplashScreenBackground">#173B2F</item>
+        <!-- Transparent drawable = no animated icon (required by spec) -->
         <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <!-- Hand off to NormalTheme once Flutter takes over -->
+        <item name="android:windowSplashScreenBrandingImage">@null</item>
     </style>
-    <!-- Theme applied to the Android Window as soon as the process has started.
-         This theme determines the color of the Android Window while your
-         Flutter UI initializes, as well as behind your Flutter UI while its
-         running.
-         
-         This Theme is only used starting with V2 of Flutter's Android embedding. -->
+
+    <!-- NormalTheme: applied immediately after the system splash is dismissed.
+         Keep it brand-green so there is zero visible flash between the native
+         splash and the first frame of AnimatedSplashScreen. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <item name="android:windowBackground">@color/brand_green</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">#173B2F</item>
+        <item name="android:navigationBarColor">#173B2F</item>
     </style>
 </resources>

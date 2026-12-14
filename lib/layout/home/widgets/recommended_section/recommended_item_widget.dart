@@ -42,9 +42,7 @@ class _RecommendedItemsWidgetState extends State<RecommendedItemsWidget> {
           return Center(child: Text('No dishes available'.tr()));
         }
 
-        List<Dish> dishes = snapshot.data!
-            .where((dish) => dish.isAvailable)
-            .toList();
+        List<Dish> dishes = List<Dish>.from(snapshot.data!);
 
         // Sort by distance if available
         if (_locationService.hasLocation) {

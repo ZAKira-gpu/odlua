@@ -14,6 +14,7 @@ class ManualLocationData {
   final String countryCode;
   final String city;
   final String street;
+  final String postalCode;
   final double latitude;
   final double longitude;
   final String formattedAddress;
@@ -25,6 +26,7 @@ class ManualLocationData {
     required this.countryCode,
     required this.city,
     required this.street,
+    this.postalCode = '',
     required this.latitude,
     required this.longitude,
     required this.formattedAddress,
@@ -47,6 +49,7 @@ class ManualLocationData {
         'countryCode': countryCode,
         'city': city,
         'street': street,
+        'postalCode': postalCode,
         'latitude': latitude,
         'longitude': longitude,
         'formattedAddress': formattedAddress,
@@ -75,6 +78,7 @@ class ManualLocationData {
       countryCode: data['countryCode']?.toString() ?? '',
       city: data['city']?.toString() ?? '',
       street: data['street']?.toString() ?? '',
+      postalCode: data['postalCode']?.toString() ?? '',
       latitude: lat,
       longitude: lng,
       formattedAddress: data['formattedAddress']?.toString() ?? '',
@@ -178,6 +182,7 @@ class CityValidationResult {
 class StreetValidationResult {
   final bool isValid;
   final String streetName;
+  final String postalCode;
   final double latitude;
   final double longitude;
   final String formattedAddress;
@@ -186,6 +191,7 @@ class StreetValidationResult {
   const StreetValidationResult({
     required this.isValid,
     required this.streetName,
+    this.postalCode = '',
     this.latitude = 0.0,
     this.longitude = 0.0,
     this.formattedAddress = '',
@@ -201,6 +207,7 @@ class StreetValidationResult {
 
   factory StreetValidationResult.valid({
     required String streetName,
+    String postalCode = '',
     required double latitude,
     required double longitude,
     required String formattedAddress,
@@ -208,6 +215,7 @@ class StreetValidationResult {
       StreetValidationResult(
         isValid: true,
         streetName: streetName,
+        postalCode: postalCode,
         latitude: latitude,
         longitude: longitude,
         formattedAddress: formattedAddress,

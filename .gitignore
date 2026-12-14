@@ -62,3 +62,16 @@ app.*.map.json
 
 # ── Local config (machine-specific paths) ──
 android/local.properties
+
+# ── Local design / working files (app uses copies under assets/) ──
+/svg/
+/videos/
+/odlua-empty-states/
+/odlua-onboarding-entwickler/
+/odlua-panels-all/
+/odlua-splash-package/
+/odlua-splash-developer-package.zip
+/[0-9].jpeg
+/extracted_*.jpeg
+/doc_summary.txt
+/updateversion_*.txt

@@ -10,9 +10,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/utils/location/models/location_models.dart';
 import 'package:odlua/utils/location/widgets/location_selector_widget.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class SavedAddressesScreen extends StatefulWidget {
   const SavedAddressesScreen({super.key});
@@ -184,6 +184,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
       final addressData = location.toMap();
       final isFirstAddress = _savedAddresses.isEmpty;
       addressData['isPrimary'] = isFirstAddress; // First address is primary
+      addressData['createdAt'] = FieldValue.serverTimestamp();
 
       final docRef = await FirebaseFirestore.instance
           .collection('users')
@@ -208,9 +209,9 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
           'longitude': location.longitude,
         });
 
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setDouble('last_latitude', location.latitude);
-        await prefs.setDouble('last_longitude', location.longitude);
+        // Note: saving an address must NOT pin the user's live position to it
+        // (that made every distance measure from home instead of real GPS).
+        // The user can still pick it explicitly via "Set as primary".
 
         _currentUserLocation = location;
       }
@@ -362,10 +363,15 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
         'longitude': location.longitude,
       });
 
-      // Update SharedPreferences for legacy location service
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble('last_latitude', location.latitude);
-      await prefs.setDouble('last_longitude', location.longitude);
+      // Sync active LocationService state & SharedPreferences immediately
+      await LocationService().setSavedLocation(
+        lat: location.latitude,
+        lng: location.longitude,
+        postalCode: location.postalCode ?? '',
+        city: location.city ?? '',
+        countryCode: location.countryCode,
+        countryName: location.country,
+      );
 
       setState(() {
         _currentUserLocation = location;

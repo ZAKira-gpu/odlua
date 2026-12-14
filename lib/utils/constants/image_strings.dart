@@ -8,7 +8,33 @@
 
 /// This class contains all the App Images in String formats.
 class NImages {
-  // -- App Logos
+  // -- App Logos (SVG)
+  static const String logoPrimary = "assets/logos/logo-primary.svg";
+  static const String logoPrimaryOnDark = "assets/logos/logo-primary-on-dark.svg";
+  static const String logoWordmark = "assets/logos/logo-wordmark.svg";
+  static const String logoWordmarkOnDark = "assets/logos/logo-wordmark-on-dark.svg";
+  static const String logoMonoDark = "assets/logos/logo-mono-dark.svg";
+  static const String logoMonoWhite = "assets/logos/logo-mono-white.svg";
+  static const String logoSymbol = "assets/logos/symbol.svg";
+  static const String logoSymbolOnDark = "assets/logos/symbol-on-dark.svg";
+  static const String logoSymbolMonoDark = "assets/logos/symbol-mono-dark.svg";
+  static const String logoSymbolMonoWhite = "assets/logos/symbol-mono-white.svg";
+  static const String appIconSvg = "assets/logos/app-icon.svg";
+  static const String appIconLightSvg = "assets/logos/app-icon-light.svg";
+
+  // -- Empty State Illustrations
+  static const String emptyNoMealsNearbySvg = "assets/illustrations/empty_states/01-no-meals-nearby.svg";
+  static const String emptyNoMealsNearbyPng = "assets/illustrations/empty_states/01-no-meals-nearby.png";
+  static const String emptyNoRequestsYetSvg = "assets/illustrations/empty_states/02-no-requests-yet.svg";
+  static const String emptyNoRequestsYetPng = "assets/illustrations/empty_states/02-no-requests-yet.png";
+  static const String emptyNoOrdersYetSvg = "assets/illustrations/empty_states/03-no-orders-yet.svg";
+  static const String emptyNoOrdersYetPng = "assets/illustrations/empty_states/03-no-orders-yet.png";
+  static const String emptyNoMessagesSvg = "assets/illustrations/empty_states/04-no-messages.svg";
+  static const String emptyNoMessagesPng = "assets/illustrations/empty_states/04-no-messages.png";
+  static const String emptyComingSoonSvg = "assets/illustrations/empty_states/05-coming-soon-in-your-area.svg";
+  static const String emptyComingSoonPng = "assets/illustrations/empty_states/05-coming-soon-in-your-area.png";
+
+  // -- Legacy App Logos
   static const String darkAppLogo = "assets/logos/odlua_logo_icon.png";
   static const String lightAppLogo = "assets/logos/odlua_logo_icon.png";
   static const String brandedSplash = "assets/logos/odlua_branded_splash.png";

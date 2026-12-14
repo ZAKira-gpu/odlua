@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 class AppSpacing {
   // --- Padding & Margins ---
   static const double s4 = 4.0;
+  static const double s6 = 6.0;
   static const double s8 = 8.0;
   static const double s10 = 10.0;
   static const double s12 = 12.0;

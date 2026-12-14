@@ -8,6 +8,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -15,6 +16,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:odlua/app.dart';
+import 'package:odlua/layout/authentication/email_verification_screen.dart';
+import 'package:odlua/utils/cubit/cubit.dart';
+import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/notifications/notificaions_services.dart';
@@ -37,6 +41,9 @@ class OtpVerificationScreen extends StatefulWidget {
   final Map<String, dynamic> signupData;
   final int? resendToken;
   final bool isLogin;
+  final bool linkCurrentUser;
+  final bool popOnSuccess;
+  final bool popOnChangeNumber;
   final VoidCallback? onVerificationSuccess;
 
   const OtpVerificationScreen({
@@ -46,6 +53,9 @@ class OtpVerificationScreen extends StatefulWidget {
     required this.signupData,
     this.resendToken,
     this.isLogin = false,
+    this.linkCurrentUser = false,
+    this.popOnSuccess = false,
+    this.popOnChangeNumber = false,
     this.onVerificationSuccess,
   });
 
@@ -207,7 +217,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
 
   Future<void> _handleCredential(PhoneAuthCredential credential) async {
     try {
-      if (widget.isLogin) {
+      if (widget.linkCurrentUser) {
+        await _linkPhoneToSignedInUser(credential);
+      } else if (widget.isLogin) {
         // LOGIN FLOW: Sign in with phone credential
         final UserCredential userCredential =
             await _auth.signInWithCredential(credential);
@@ -233,6 +245,63 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
         _isLoading = false;
       });
       _handleGenericError(e);
+    }
+  }
+
+  Future<void> _linkPhoneToSignedInUser(PhoneAuthCredential credential) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'No authenticated user found.',
+      );
+    }
+
+    try {
+      await user.linkWithCredential(credential);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'provider-already-linked') {
+        await user.updatePhoneNumber(credential);
+      } else {
+        rethrow;
+      }
+    }
+
+    await _firestore.collection('users').doc(user.uid).set({
+      'phone': widget.phone,
+      'phoneVerified': true,
+      'phoneVerifiedAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'authProviders': FieldValue.arrayUnion(['phone']),
+    }, SetOptions(merge: true));
+
+    await NotificationService.instance.refreshFcmToken();
+    _triggerHapticSuccess();
+    if (!mounted) return;
+
+    try {
+      OdluaCubit.get(context).getUserData();
+    } catch (_) {}
+
+    setState(() {
+      _otpState = OtpState.success;
+      _showSuccess = true;
+      _isLoading = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('phone_verified_success'.tr()),
+        backgroundColor: Colors.green,
+      ),
+    );
+
+    if (widget.onVerificationSuccess != null) {
+      widget.onVerificationSuccess!();
+    } else if (widget.popOnSuccess) {
+      Navigator.of(context).pop(true);
+    } else {
+      _navigateToMainApp();
     }
   }
 
@@ -343,7 +412,15 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
 
       // STEP 2: Link phone credential to the same user
       DebugHelper.log('Step 2: Linking phone credential...');
-      await user.linkWithCredential(phoneCredential);
+      try {
+        await user.linkWithCredential(phoneCredential);
+      } catch (linkErr) {
+        // Avoid leaving an unlinked email-only user if phone linking fails
+        try {
+          await user.delete();
+        } catch (_) {}
+        rethrow;
+      }
       DebugHelper.log('Step 2: Phone credential linked successfully');
 
       // STEP 3: Complete user registration
@@ -358,55 +435,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
     } on FirebaseAuthException catch (e) {
       DebugHelper.log(
           'Firebase error during registration: ${e.code} - ${e.message}');
-
-      if (e.code == 'email-already-in-use') {
-        // Email already exists - try to link phone to existing account
-        await _linkPhoneToExistingAccount(phoneCredential);
-      } else {
-        rethrow;
+      if (widget.popOnChangeNumber &&
+          (e.code == 'email-already-in-use' ||
+              e.code == 'credential-already-in-use') &&
+          mounted) {
+        Navigator.pop(context, e.code);
+        return;
       }
-    }
-  }
-
-  Future<void> _linkPhoneToExistingAccount(
-      PhoneAuthCredential phoneCredential) async {
-    try {
-      final email = widget.signupData['email']?.toString().trim() ?? '';
-      final password = widget.signupData['password']?.toString().trim() ?? '';
-
-      DebugHelper.log('Linking phone to existing account with email: $email');
-
-      // Sign in with existing email/password
-      final UserCredential emailUserCredential =
-          await _auth.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      DebugHelper.log('Signed in with existing account, linking phone...');
-
-      // Link phone to existing account
-      await emailUserCredential.user!.linkWithCredential(phoneCredential);
-      DebugHelper.log('Phone linked to existing account successfully');
-
-      // Update user data
-      await _completeUserRegistration(emailUserCredential.user!);
-    } on FirebaseAuthException catch (e) {
-      DebugHelper.log(
-          'Error linking phone to existing account: ${e.code} - ${e.message}');
-
-      if (e.code == 'provider-already-linked') {
-        // Phone already linked - just update user data
-        DebugHelper.log('Phone already linked, updating user data...');
-        final UserCredential emailUserCredential =
-            await _auth.signInWithEmailAndPassword(
-          email: widget.signupData['email']!.toString().trim(),
-          password: widget.signupData['password']!.toString().trim(),
-        );
-        await _completeUserRegistration(emailUserCredential.user!);
-      } else {
-        rethrow;
-      }
+      rethrow;
     }
   }
 
@@ -449,15 +485,36 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       await user.updateDisplayName(
           widget.signupData['name']?.toString().trim() ?? 'User');
 
-      // Send email verification
-      await user.sendEmailVerification();
-      DebugHelper.log('Email verification sent');
+      // Send email verification in active app language
+      final langCode = mounted
+          ? context.locale.languageCode
+          : WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+      await LegalLinksHelper.syncFirebaseAuthLanguage(langCode);
+      bool emailSent = false;
+      try {
+        await user.sendEmailVerification();
+        emailSent = true;
+        DebugHelper.log('Email verification sent');
+      } catch (e) {
+        DebugHelper.log('Email verification send error: $e');
+      }
 
       // Save FCM token for push notifications after successful registration
       await NotificationService.instance.refreshFcmToken();
 
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      _navigateToMainApp();
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EmailVerificationScreen(
+            email: user.email ?? widget.signupData['email']?.toString() ?? '',
+            user: user,
+            phoneNumber: widget.phone,
+            emailAlreadySent: emailSent,
+          ),
+        ),
+      );
     } catch (e) {
       DebugHelper.log('Error completing registration: $e');
       setState(() => _isLoading = false);
@@ -493,12 +550,20 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       DebugHelper.logWarning('NO LOCATION DATA in signupData!', tag: 'OTP');
     }
 
+    final fullName = widget.signupData['name']?.toString().trim() ?? '';
+    final firstName = fullName.isNotEmpty ? fullName.split(' ').first : '';
+
     final data = {
       "uid": userId,
-      "name": widget.signupData['name']?.toString().trim() ?? '',
+      "name": fullName,
+      "firstName": firstName,
+      "displayName": fullName,
       "email": widget.signupData['email']?.toString().trim() ?? '',
       "phone": widget.phone,
       "photoURL": photoUrl,
+      "termsAcceptedAt": timestamp,
+      "termsVersion": widget.signupData['termsVersion'] ??
+          LegalLinksHelper.activeTermsVersion,
 
       // NEW: Include structured address (exactLocation)
       if (exactLoc is Map<String, dynamic>) ...{
@@ -533,6 +598,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       "isHumanVerified": true,
       "phoneVerified": true,
       "emailVerified": false,
+      "requiresEmailVerification": true,
       "accountStatus": "active",
       "createdAt": timestamp,
       "updatedAt": timestamp,
@@ -562,6 +628,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
         "completionRate": 100,
         "responseRate": 100,
         "isOnline": true,
+        "lastSeen": FieldValue.serverTimestamp(),
         "earnings": 0.0,
         "totalSales": 0,
       });
@@ -674,6 +741,18 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
         errorMessage = 'registration_data_incomplete'.tr();
         shouldClearOtp = true;
         break;
+      case 'requires-recent-login':
+        errorMessage = 'requires_recent_login_phone'.tr();
+        shouldClearOtp = true;
+        break;
+      case 'app-not-authorized':
+      case 'missing-client-identifier':
+      case 'captcha-check-failed':
+        errorMessage = 'phone_verification_not_authorized'.tr();
+        break;
+      case 'network-request-failed':
+        errorMessage = 'signup_err_no_internet'.tr();
+        break;
       default:
         errorMessage = 'verification_failed'.tr();
     }
@@ -700,6 +779,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
     setState(() {
       _isLoading = false;
     });
+    _triggerShakeAnimation();
   }
 
   void _clearOtpFields() {
@@ -720,6 +800,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
     });
 
     try {
+      await LegalLinksHelper.syncFirebaseAuthLanguage(
+        context.locale.languageCode,
+      );
       await _auth.verifyPhoneNumber(
         phoneNumber: widget.phone,
         verificationCompleted: (PhoneAuthCredential credential) async {
@@ -1028,7 +1111,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
                           ? 'locked'.tr()
                           : isExpired
                               ? 'session_expired'.tr()
-                              : 'verify_continue'.tr(),
+                              : 'otp_confirm_button'.tr(),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -1127,7 +1210,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'verify_your_phone'.tr(),
+          'otp_title'.tr(),
           style: const TextStyle(
             fontSize: 32,
             fontWeight: FontWeight.bold,
@@ -1135,36 +1218,34 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
           ),
         ),
         const SizedBox(height: 8),
-        RichText(
-          text: TextSpan(
+        Text.rich(
+          TextSpan(
             style: TextStyle(
               fontSize: 16,
               color: Colors.grey.shade600,
               height: 1.5,
             ),
             children: [
-              TextSpan(text: 'verification_code_sent_to'.tr()),
-              TextSpan(
-                text: widget.phone,
-                style: TextStyle(
-                  color: mainColor,
-                  fontWeight: FontWeight.w600,
+              TextSpan(text: 'otp_sent_prefix'.tr()),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: Directionality(
+                  textDirection: ui.TextDirection.ltr,
+                  child: Text(
+                    widget.phone,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: mainColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
+              TextSpan(text: 'otp_sent_suffix'.tr()),
             ],
           ),
         ),
-        if (!widget.isLogin) ...[
-          const SizedBox(height: 8),
-          Text(
-            'creating_account_with_both_email_phone'.tr(),
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.green.shade700,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -1217,61 +1298,71 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
               child: child,
             );
           },
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: List.generate(6, (index) {
-              return SizedBox(
-                width: 50,
-                height: 60,
-                child: TextField(
-                  controller: _otpControllers[index],
-                  focusNode: _focusNodes[index],
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  maxLength: 1,
-                  enabled: !isDisabled,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: isDisabled ? Colors.grey : Colors.black87,
-                  ),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+          child: Directionality(
+            textDirection: ui.TextDirection.ltr,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final boxWidth =
+                    ((constraints.maxWidth - 30) / 6).clamp(38.0, 50.0);
+                final boxHeight = (boxWidth * 1.18).clamp(48.0, 60.0);
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(6, (index) {
+                    return SizedBox(
+                      width: boxWidth,
+                      height: boxHeight,
+                      child: TextField(
+                    controller: _otpControllers[index],
+                    focusNode: _focusNodes[index],
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    maxLength: 1,
+                    enabled: !isDisabled,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: isDisabled ? Colors.grey : Colors.black87,
                     ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: _otpControllers[index].text.isNotEmpty
-                            ? mainColor
-                            : Colors.grey.shade300,
+                    decoration: InputDecoration(
+                      counterText: '',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey.shade300),
                       ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: _otpControllers[index].text.isNotEmpty
+                              ? mainColor
+                              : Colors.grey.shade300,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: mainColor, width: 2),
+                      ),
+                      disabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.grey.shade200),
+                      ),
+                      filled: true,
+                      fillColor: isDisabled ? Colors.grey.shade100 : Colors.white,
+                      contentPadding: EdgeInsets.zero,
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: mainColor, width: 2),
-                    ),
-                    disabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade200),
-                    ),
-                    filled: true,
-                    fillColor: isDisabled ? Colors.grey.shade100 : Colors.white,
-                    contentPadding: EdgeInsets.zero,
+                    onChanged: (value) {
+                      _triggerHapticLight();
+                      _handleOtpInput(index, value);
+                    },
+                    onTap: () {
+                      _otpControllers[index].selection = TextSelection.collapsed(
+                          offset: _otpControllers[index].text.length);
+                    },
                   ),
-                  onChanged: (value) {
-                    _triggerHapticLight();
-                    _handleOtpInput(index, value);
-                  },
-                  onTap: () {
-                    _otpControllers[index].selection = TextSelection.collapsed(
-                        offset: _otpControllers[index].text.length);
-                  },
-                ),
-              );
-            }),
+                );
+              }),
+            );
+              },
+            ),
           ),
         ),
       ],
@@ -1390,6 +1481,21 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
                       ),
                     ),
             ),
+          if (widget.popOnChangeNumber || widget.linkCurrentUser) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _isLoading ? null : () => Navigator.pop(context),
+              child: Text(
+                'change_number'.tr(),
+                style: TextStyle(
+                  color: Colors.grey.shade700,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

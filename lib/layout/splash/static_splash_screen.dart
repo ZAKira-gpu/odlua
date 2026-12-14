@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 /// Simple static splash screen showing the branded logo
 class StaticSplashScreen extends StatefulWidget {
@@ -24,8 +25,8 @@ class _StaticSplashScreenState extends State<StaticSplashScreen>
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
 
-  // Brand color matching the logo
-  static const Color _brandColor = Color(0xFF197533);
+  // Heritage brand emerald matching the new logo
+  static const Color _brandColor = Color(0xFF173B2F);
 
   @override
   void initState() {
@@ -39,7 +40,7 @@ class _StaticSplashScreenState extends State<StaticSplashScreen>
       duration: const Duration(milliseconds: 1500),
     );
 
-    _fadeAnimation = AlwaysStoppedAnimation<double>(1.0);
+    _fadeAnimation = const AlwaysStoppedAnimation<double>(1.0);
 
     _scaleAnimation = TweenSequence<double>([
       TweenSequenceItem(
@@ -85,27 +86,14 @@ class _StaticSplashScreenState extends State<StaticSplashScreen>
             opacity: _fadeAnimation.value,
             child: Transform.scale(
               scale: _scaleAnimation.value,
-              child: SizedBox.expand(
-                child: Image.asset(
-                  'assets/logos/odlua_branded_splash.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Center(
-                      child: Container(
-                        width: 200,
-                        height: 200,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.restaurant,
-                          size: 100,
-                          color: Colors.white,
-                        ),
-                      ),
-                    );
-                  },
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 40),
+                  child: SvgPicture.asset(
+                    'assets/logos/logo-primary-on-dark.svg',
+                    width: MediaQuery.of(context).size.width * 0.75,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
             ),

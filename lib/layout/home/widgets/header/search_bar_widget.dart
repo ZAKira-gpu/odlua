@@ -6,10 +6,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:odlua/layout/dishes/dishes_screen/dishes_screens.dart';
+import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:odlua/layout/search/search_results_screen.dart';
 
 class HomeSearchBarWidget extends StatelessWidget {
   const HomeSearchBarWidget({super.key});
@@ -17,26 +18,23 @@ class HomeSearchBarWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => _navigateToDishesScreen(context),
+      onTap: () => _navigateToExplore(context),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenMarginLarge),
         child: Container(
-          height: 54,
+          height: 52,
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(AppSpacing.radiusL),
-            border: Border.all(color: Colors.grey.shade100),
+            color: surfaceColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: mainColor.withValues(alpha: 0.12),
+              width: 1.5,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-                spreadRadius: -2,
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
+                color: mainColor.withValues(alpha: 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
@@ -45,16 +43,18 @@ class HomeSearchBarWidget extends StatelessWidget {
             children: [
               Icon(Iconsax.search_normal_1, color: mainColor, size: 20),
               const SizedBox(width: AppSpacing.s12),
-              Text(
-                'search.search_placeholder'.tr(),
-                style: TextStyle(
-                  color: Colors.grey.shade500,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
+              Expanded(
+                child: Text(
+                  'search_food_products_hint'.tr(),
+                  style: TextStyle(
+                    color: textTertiary,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const Spacer(),
-              Icon(Iconsax.setting_4, color: Colors.grey.shade400, size: 20),
             ],
           ),
         ),
@@ -62,10 +62,14 @@ class HomeSearchBarWidget extends StatelessWidget {
     );
   }
 
-  void _navigateToDishesScreen(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const SearchResultsScreen()),
-    );
+  void _navigateToExplore(BuildContext context) {
+    try {
+      OdluaCubit.get(context).changeBottomNavBar(1);
+    } catch (_) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const DishesScreen()),
+      );
+    }
   }
 }

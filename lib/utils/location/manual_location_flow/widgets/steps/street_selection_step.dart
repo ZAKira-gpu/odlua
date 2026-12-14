@@ -84,24 +84,29 @@ class _StreetSelectionStepState extends State<StreetSelectionStep> {
   Widget build(BuildContext context) {
     final cityName = widget.controller.selectedCity;
     final countryFlag = widget.controller.selectedCountry?.flag ?? '';
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SizedBox(height: 24),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isVeryShort = constraints.maxHeight < 290;
+        final isCompact = isKeyboardOpen || constraints.maxHeight < 460;
+        final topGap = isCompact ? 12.0 : 24.0;
+        final fieldGap = isCompact ? 14.0 : 32.0;
+        final bottomGap = isCompact ? 12.0 : 24.0;
+
+        final headerWidgets = <Widget>[
+          SizedBox(height: topGap),
           // Title
           Text(
             'location_enter_street'.tr(),
-            style: const TextStyle(
-              fontSize: 28,
+            style: TextStyle(
+              fontSize: isCompact ? 24 : 28,
               fontWeight: FontWeight.bold,
               color: Colors.black87,
               letterSpacing: -0.5,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Row(
             children: [
               Text(countryFlag, style: const TextStyle(fontSize: 18)),
@@ -118,22 +123,52 @@ class _StreetSelectionStepState extends State<StreetSelectionStep> {
               ),
             ],
           ),
-          const SizedBox(height: 32),
+          SizedBox(height: fieldGap),
 
           // Street input
           _buildStreetInput(),
           const SizedBox(height: 8),
+        ];
 
-          // Suggestions or validation
-          Expanded(
-            child: _buildSuggestionsOrValidation(),
+        if (isVeryShort) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...headerWidgets,
+                SizedBox(
+                  height: 150,
+                  child: _buildSuggestionsOrValidation(isCompact: true),
+                ),
+                const SizedBox(height: 8),
+                _buildCompleteButton(),
+                SizedBox(height: bottomGap),
+              ],
+            ),
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ...headerWidgets,
+
+              // Suggestions or validation
+              Expanded(
+                child: _buildSuggestionsOrValidation(isCompact: isCompact),
+              ),
+
+              // Complete button
+              _buildCompleteButton(),
+              SizedBox(height: bottomGap),
+            ],
           ),
-
-          // Complete button
-          _buildCompleteButton(),
-          const SizedBox(height: 24),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -197,7 +232,7 @@ class _StreetSelectionStepState extends State<StreetSelectionStep> {
     );
   }
 
-  Widget _buildSuggestionsOrValidation() {
+  Widget _buildSuggestionsOrValidation({bool isCompact = false}) {
     final suggestions = widget.controller.streetSuggestions;
     final error = widget.controller.errorMessage;
     final isValid = widget.controller.isStreetValid;
@@ -227,78 +262,92 @@ class _StreetSelectionStepState extends State<StreetSelectionStep> {
     }
 
     // Show hint
-    return _buildHintState();
+    return _buildHintState(isCompact: isCompact);
   }
 
-  Widget _buildHintState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.add_road_rounded,
-            size: 64,
-            color: Colors.grey.shade200,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'location_street_hint'.tr(),
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey.shade400,
+  Widget _buildHintState({bool isCompact = false}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showLargeIcon = !isCompact && constraints.maxHeight >= 120;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight > 16 ? constraints.maxHeight - 16 : 0),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.add_road_rounded,
+                    size: showLargeIcon ? 64 : 36,
+                    color: Colors.grey.shade200,
+                  ),
+                  SizedBox(height: showLargeIcon ? 16 : 8),
+                  Text(
+                    'location_street_hint'.tr(),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey.shade400,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'location_street_no_building'.tr(),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade300,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
-          Text(
-            'location_street_no_building'.tr(),
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade300,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   Widget _buildErrorState(String error) {
     return Center(
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        margin: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.red.shade50,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.red.shade200),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline_rounded,
-              size: 48,
-              color: Colors.red.shade400,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              error,
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.red.shade700,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.red.shade50,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.red.shade200),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.error_outline_rounded,
+                size: 40,
+                color: Colors.red.shade400,
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: () => widget.controller.clearError(),
-              child: Text(
-                'try_again'.tr(),
-                style: TextStyle(color: mainColor),
+              const SizedBox(height: 12),
+              Text(
+                error,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Colors.red.shade700,
+                ),
+                textAlign: TextAlign.center,
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => widget.controller.clearError(),
+                child: Text(
+                  'try_again'.tr(),
+                  style: TextStyle(color: mainColor),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

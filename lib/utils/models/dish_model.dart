@@ -49,11 +49,71 @@ class Dish {
   final bool isDaily; // Daily refresh mode
   final int dailyQuantity; // Servings per day when isDaily is true
   final String? lastRefreshDate; // Date of last daily stock reset (yyyy-MM-dd)
+  final String cuisine; // e.g. 'Algerian', 'Moroccan', 'Turkish', etc.
+  final String soldAs; // 'portion', 'piece', 'box', 'kg', 'item', 'other'
+  final String businessType; // 'home_chef', 'bakery', 'cultural_restaurant', 'sharing'
+  final bool isSharing; // true for donation/sharing meals, false for priced food
+  final String spiceLevel; // 'none', 'mild', 'spicy'
+  final String country;
+  final String countryCode;
+  final String? cookedDate;
+  final String? storage;
+  /// Canonical pickup point written at publish time (most precise available).
+  final GeoPoint? geo;
+  /// 'street' (building/street level) or 'area' (postal code / city centre).
+  final String geoPrecision;
 
-  /// Check if the dish has expired based on its expirationDate
+  bool get isShareMeal =>
+      isSharing ||
+      category.toLowerCase() == 'share' ||
+      availabilityType.toLowerCase() == 'donate' ||
+      availabilityType.toLowerCase() == 'exchange' ||
+      price == 0;
+
+  /// True when the dish has passed its 3-day (72h) active timeline or explicit expirationDate.
+  bool get isTimeExpired {
+    if (!isDaily && expirationDate != null) {
+      if (DateTime.now().isAfter(expirationDate!.toDate())) return true;
+    }
+    if (isShareMeal && !isDaily) {
+      final ageHours = DateTime.now().difference(createdAt.toDate()).inHours;
+      if (ageHours >= 72) return true;
+    }
+    return false;
+  }
+
+  /// True if the cook manually paused the dish while it still had portions inside the 3-day window.
+  bool get isManuallyPaused =>
+      !isAvailable && availableStock > 0 && stock > 0 && !isTimeExpired;
+
+  /// True for old or claimed share meals (all portions shared or 3-day timeline elapsed).
+  bool get isAlreadyShared =>
+      isShareMeal &&
+      !isManuallyPaused &&
+      (availableStock <= 0 || stock <= 0 || isTimeExpired || !isAvailable);
+
+  /// True only for active dishes created within the last 12 hours.
+  bool get isNew =>
+      !isAlreadyShared &&
+      DateTime.now().difference(createdAt.toDate()).inHours < 12;
+
+  /// Check if the dish has expired or is inactive.
+  /// - Disappears if unavailable/paused (`!isAvailable`)
+  /// - Non-daily dishes disappear after explicit expirationDate
+  /// - Non-daily share meals disappear automatically 72 hours (3 days) after posting
+  /// - Share meals disappear earlier when all portions are taken
   bool get isExpired {
-    if (expirationDate == null) return false;
-    return expirationDate!.toDate().isBefore(DateTime.now());
+    // Disappear when cook ends or pauses it
+    if (!isAvailable) return true;
+
+    if (isTimeExpired) return true;
+
+    // Disappear earlier when all portions are taken
+    if (isShareMeal && (availableStock <= 0 || stock <= 0)) {
+      return true;
+    }
+
+    return false;
   }
 
   bool canReserve(int quantity) {
@@ -63,83 +123,127 @@ class Dish {
   // Distance fields
   double distance;
   bool get hasDistance => distance >= 0;
-  bool get hasCoordinates => latitude != null && longitude != null;
+  static bool isValidCoord(double? lat, double? lng) {
+    return lat != null &&
+        lng != null &&
+        lat.isFinite &&
+        lng.isFinite &&
+        lat >= -90.0 &&
+        lat <= 90.0 &&
+        lng >= -180.0 &&
+        lng <= 180.0 &&
+        (lat != 0.0 || lng != 0.0);
+  }
 
-  /// Extracts latitude from the best available source.
-  /// Priority: exactLocation (StructuredAddress) → legacy location Map.
-  /// Legacy maps may store lat under 'lat', 'latitude', '_latitude',
-  /// or nested in 'geometry.lat'.
-  double? get latitude {
-    // First try exactLocation (new structured address)
-    if (exactLocation != null) {
-      return exactLocation!.coordinates.latitude;
+  static double? _parseCoordValue(dynamic value) {
+    if (value == null) return null;
+    if (value is num) {
+      final d = value.toDouble();
+      return d.isFinite ? d : null;
     }
-
-    // Fallback to legacy location field
-    if (location is Map) {
-      final loc = location as Map;
-      // common variants
-      final candidates = [
-        loc['lat'],
-        loc['latitude'],
-        loc['_latitude'],
-      ];
-      for (final c in candidates) {
-        if (c != null) {
-          try {
-            return (c as num).toDouble();
-          } catch (_) {}
-        }
-      }
-
-      // sometimes nested under a 'geometry' or 'position' object
-      if (loc['geometry'] is Map) {
-        final g = loc['geometry'] as Map;
-        if (g['lat'] != null) return (g['lat'] as num).toDouble();
-        if (g['latitude'] != null) return (g['latitude'] as num).toDouble();
-      }
+    if (value is String) {
+      final d = double.tryParse(value.trim());
+      return (d != null && d.isFinite) ? d : null;
     }
     return null;
   }
 
-  /// Extracts longitude from the best available source.
-  /// Mirror logic of [latitude] with keys 'lng', 'lon', 'longitude', '_longitude'.
-  double? get longitude {
-    // First try exactLocation (new structured address)
-    if (exactLocation != null) {
-      return exactLocation!.coordinates.longitude;
+  ({double lat, double lng})? get _validCoordinates {
+    // 0. Canonical geo point written at publish time
+    if (geo != null && isValidCoord(geo!.latitude, geo!.longitude)) {
+      return (lat: geo!.latitude, lng: geo!.longitude);
     }
 
-    // Fallback to legacy location field
+    // 1. Try exactLocation (StructuredAddress) if coordinates are valid
+    if (exactLocation != null) {
+      final eLat = exactLocation!.coordinates.latitude;
+      final eLng = exactLocation!.coordinates.longitude;
+      if (isValidCoord(eLat, eLng)) {
+        return (lat: eLat, lng: eLng);
+      }
+    }
+
+    // 2. Try GeoPoint location
+    if (location is GeoPoint) {
+      final gp = location as GeoPoint;
+      if (isValidCoord(gp.latitude, gp.longitude)) {
+        return (lat: gp.latitude, lng: gp.longitude);
+      }
+    }
+
+    // 3. Try legacy location Map (check paired keys so 0.0 never masks valid coords)
     if (location is Map) {
       final loc = location as Map;
-      final candidates = [
+      final latCandidates = [loc['lat'], loc['latitude'], loc['_latitude']];
+      final lngCandidates = [
         loc['lng'],
         loc['lon'],
         loc['longitude'],
         loc['_longitude'],
       ];
-      for (final c in candidates) {
-        if (c != null) {
-          try {
-            return (c as num).toDouble();
-          } catch (_) {}
+
+      double? validLat;
+      double? validLng;
+      for (final c in latCandidates) {
+        final parsed = _parseCoordValue(c);
+        if (parsed != null && parsed >= -90.0 && parsed <= 90.0) {
+          validLat ??= parsed;
+          if (parsed != 0.0) {
+            validLat = parsed;
+            break;
+          }
         }
+      }
+      for (final c in lngCandidates) {
+        final parsed = _parseCoordValue(c);
+        if (parsed != null && parsed >= -180.0 && parsed <= 180.0) {
+          validLng ??= parsed;
+          if (parsed != 0.0) {
+            validLng = parsed;
+            break;
+          }
+        }
+      }
+      if (isValidCoord(validLat, validLng)) {
+        return (lat: validLat!, lng: validLng!);
       }
 
       if (loc['geometry'] is Map) {
         final g = loc['geometry'] as Map;
-        if (g['lng'] != null) return (g['lng'] as num).toDouble();
-        if (g['longitude'] != null) return (g['longitude'] as num).toDouble();
+        final gLat = _parseCoordValue(g['lat'] ?? g['latitude']);
+        final gLng = _parseCoordValue(g['lng'] ?? g['lon'] ?? g['longitude']);
+        if (isValidCoord(gLat, gLng)) {
+          return (lat: gLat!, lng: gLng!);
+        }
       }
     }
+
     return null;
   }
+
+  bool get hasCoordinates => _validCoordinates != null;
+
+  /// True when the stored point is only postal-code / city-centre level,
+  /// so distances should be shown as rough estimates.
+  bool get isApproximateLocation {
+    if (geoPrecision == 'street') return false;
+    if (geoPrecision == 'area') return true;
+    // Legacy dishes: precise only if a street address was saved with coords.
+    final street = exactLocation?.streetName.trim() ?? '';
+    return street.isEmpty;
+  }
+
+  /// Extracts latitude from the best available source.
+  /// Priority: exactLocation (StructuredAddress) → GeoPoint → legacy location Map.
+  double? get latitude => _validCoordinates?.lat;
+
+  /// Extracts longitude from the best available source.
+  double? get longitude => _validCoordinates?.lng;
 
   /// Returns the city name if available in the location map.
   String? get city {
     // First try exactLocation (new structured address)
-    if (exactLocation != null) {
+    if (exactLocation != null && exactLocation!.city.trim().isNotEmpty) {
       return exactLocation!.city;
     }
 
@@ -156,8 +260,9 @@ class Dish {
       if (addr is Map) {
         if (addr['city'] != null) return addr['city'].toString();
         if (addr['town'] != null) return addr['town'].toString();
-        if (addr['municipality'] != null)
+        if (addr['municipality'] != null) {
           return addr['municipality'].toString();
+        }
       }
 
       // Geoapify style: properties or formatted address can be parsed later if needed
@@ -172,7 +277,9 @@ class Dish {
   /// Returns postal code if available in location map.
   String? get postalCode {
     // First try exactLocation (new structured address)
-    if (exactLocation != null) {
+    if (exactLocation != null &&
+        exactLocation!.postalCode != null &&
+        exactLocation!.postalCode!.trim().isNotEmpty) {
       return exactLocation!.postalCode;
     }
 
@@ -294,6 +401,45 @@ class Dish {
 
   String get mainImageUrl => imageUrls.isNotEmpty ? imageUrls[0] : '';
 
+  /// Resolves normalized uppercase ISO-2 country code from stored metadata or coordinates/city.
+  String get effectiveCountryCode {
+    final direct = LocationService.normalizeCountryCode(countryCode);
+    if (direct.isNotEmpty) return direct;
+
+    final fromName = LocationService.normalizeCountryCode(country);
+    if (fromName.isNotEmpty) return fromName;
+
+    final fromExact = LocationService.normalizeCountryCode(
+      exactLocation?.countryCode?.isNotEmpty == true
+          ? exactLocation!.countryCode
+          : exactLocation?.country,
+    );
+    if (fromExact.isNotEmpty) return fromExact;
+
+    if (location is Map) {
+      final loc = location as Map;
+      final fromMap = LocationService.normalizeCountryCode(
+        loc['countryCode']?.toString() ?? loc['country']?.toString(),
+      );
+      if (fromMap.isNotEmpty) return fromMap;
+    }
+
+    final fromCoords =
+        LocationService.inferCountryCodeFromCoords(latitude, longitude);
+    if (fromCoords.isNotEmpty) return fromCoords;
+
+    return LocationService.inferCountryCodeFromCity(city);
+  }
+
+  /// Returns true if this dish belongs to [activeCountryCode] (country-separated feeds).
+  bool matchesCountry(String? activeCountryCode) {
+    final userCode = LocationService.normalizeCountryCode(activeCountryCode);
+    if (userCode.isEmpty) return true;
+    final dishCode = effectiveCountryCode;
+    if (dishCode.isEmpty) return true;
+    return dishCode == userCode;
+  }
+
   Dish({
     required this.id,
     required this.name,
@@ -332,6 +478,17 @@ class Dish {
     this.dailyQuantity = 0,
     this.lastRefreshDate,
     this.distance = -1,
+    this.cuisine = '',
+    this.soldAs = 'portion',
+    this.businessType = 'home_chef',
+    this.isSharing = false,
+    this.spiceLevel = 'none',
+    this.country = '',
+    this.countryCode = '',
+    this.cookedDate,
+    this.storage,
+    this.geo,
+    this.geoPrecision = '',
   });
 
   /// Deserialises a Firestore document into a [Dish].
@@ -347,7 +504,6 @@ class Dish {
     }
 
     final data = rawData as Map<String, dynamic>;
-    DebugHelper.log('🍽️ Dish.fromFirestore: Parsing dish ${doc.id}');
 
     // Parse exactLocation if present
     StructuredAddress? exactLoc;
@@ -421,7 +577,18 @@ class Dish {
         stock: safeInt(data['stock']),
         availableStock: safeInt(data['availableStock'] ?? data['stock']),
         chefId: (data['chefID'] ?? data['chefId'] ?? data['userId'] ?? data['chef_id'] ?? '').toString(),
-        chefName: (data['chefName'] ?? data['chef_name'] ?? data['sellerName'] ?? data['kitchenName'] ?? data['userName'] ?? data['name'] ?? data['displayName'] ?? 'Chef').toString(),
+        chefName: (data['chefName'] ??
+                data['chef_name'] ??
+                data['sellerName'] ??
+                data['kitchenName'] ??
+                data['userName'] ??
+                data['displayName'] ??
+                ((data['isSharing'] == true ||
+                        data['category']?.toString().toLowerCase() == 'share' ||
+                        safeDouble(data['price']) == 0)
+                    ? 'Neighbour'
+                    : 'Chef'))
+            .toString(),
         imageUrls: safeStringList(data['imageURLs']),
         rating: safeDouble(data['ratingsAverage']),
         ratingsCount: safeInt(data['ratingsCount']),
@@ -431,7 +598,29 @@ class Dish {
         ingredients: safeStringList(data['ingredients']),
         dietaryOptions: safeDynamicMap(data['dietaryOptions']),
         allergies: safeBoolMap(data['allergies']),
-        location: data['location'] ?? {},
+        location: () {
+          final rawLoc = data['location'];
+          final rootLat = Dish._parseCoordValue(data['lat'] ?? data['latitude']);
+          final rootLng = Dish._parseCoordValue(data['lng'] ?? data['longitude']);
+          final rootCity = data['city']?.toString().trim();
+          final rootPostal =
+              (data['postalCode'] ?? data['postal_code'] ?? data['postcode'])
+                  ?.toString()
+                  .trim();
+          if (rawLoc is GeoPoint) return rawLoc;
+          final merged = <String, dynamic>{
+            if (rawLoc is Map) ...Map<String, dynamic>.from(rawLoc),
+            if (rawLoc is String && rawLoc.isNotEmpty) 'city': rawLoc,
+            if (rootCity != null && rootCity.isNotEmpty) 'city': rootCity,
+            if (rootPostal != null && rootPostal.isNotEmpty)
+              'postalCode': rootPostal,
+            if (Dish.isValidCoord(rootLat, rootLng)) ...{
+              'lat': rootLat,
+              'lng': rootLng,
+            },
+          };
+          return merged.isNotEmpty ? merged : rawLoc;
+        }(),
         exactLocation: exactLoc,
         deliveryRadius: data['deliveryRadius'] != null
             ? safeDouble(data['deliveryRadius'])
@@ -442,28 +631,84 @@ class Dish {
         deliveryAvailable: data['deliveryAvailable'] == true,
         pickupAvailable: data['pickupAvailable'] == true,
         preparationTimeMins: safeInt(data['preparationTimeMins'], 30),
-        // isAvailable: only true if manually available AND has stock AND not expired
-        isAvailable: data['isAvailable'] != false &&
-            safeInt(data['availableStock'] ?? data['stock']) > 0 &&
-            !(data['expirationDate'] is Timestamp &&
-                (data['expirationDate'] as Timestamp)
-                    .toDate()
-                    .isBefore(DateTime.now())),
+        // isAvailable: true unless explicitly disabled in Firestore
+        isAvailable: data['isAvailable'] != false,
         isFeatured: data['isFeatured'] == true,
         isRecommended: data['isRecommended'] == true,
-        expirationDate:
-            data['expirationDate'] is Timestamp ? data['expirationDate'] : null,
-        createdAt: data['createdAt'] is Timestamp
-            ? data['createdAt']
-            : Timestamp.now(),
-        updatedAt: data['updatedAt'] is Timestamp
-            ? data['updatedAt']
-            : Timestamp.now(),
+        expirationDate: () {
+          final exp = data['expirationDate'] ?? data['expiresAt'] ?? data['expiryDate'];
+          if (exp is Timestamp) return exp;
+          if (exp is String) {
+            final dt = DateTime.tryParse(exp);
+            if (dt != null) return Timestamp.fromDate(dt);
+          }
+          if (exp is int) {
+            return Timestamp.fromMillisecondsSinceEpoch(exp);
+          }
+          return null;
+        }(),
+        createdAt: () {
+          final c = data['createdAt'] ?? data['postedAt'] ?? data['timestamp'] ?? data['date'];
+          if (c is Timestamp) return c;
+          if (c is String) {
+            final dt = DateTime.tryParse(c);
+            if (dt != null) return Timestamp.fromDate(dt);
+          }
+          if (c is int) {
+            return Timestamp.fromMillisecondsSinceEpoch(c);
+          }
+          // No valid createdAt found: check if expirationDate is set and in the future.
+          // If so, derive createdAt as 3 days before it; otherwise treat the dish
+          // as already expired by using a date 4 days in the past.
+          final exp = data['expirationDate'] ?? data['expiresAt'] ?? data['expiryDate'];
+          if (exp is Timestamp && exp.toDate().isAfter(DateTime.now())) {
+            return Timestamp.fromDate(exp.toDate().subtract(const Duration(days: 3)));
+          }
+          return Timestamp.fromDate(DateTime.now().subtract(const Duration(days: 4)));
+        }(),
+        updatedAt: () {
+          final u = data['updatedAt'];
+          if (u is Timestamp) return u;
+          if (u is String) {
+            final dt = DateTime.tryParse(u);
+            if (dt != null) return Timestamp.fromDate(dt);
+          }
+          if (u is int) {
+            return Timestamp.fromMillisecondsSinceEpoch(u);
+          }
+          return Timestamp.now();
+        }(),
         showAddressTitle: data['showAddressTitle'] == true,
         hideAddressTitle: data['hideAddressTitle'] == true,
         isDaily: data['isDaily'] == true,
         dailyQuantity: safeInt(data['dailyQuantity']),
         lastRefreshDate: data['lastRefreshDate']?.toString(),
+        cuisine: data['cuisine']?.toString() ?? '',
+        soldAs: data['soldAs']?.toString() ?? 'portion',
+        businessType: data['businessType']?.toString() ??
+            (data['price'] == 0 || data['isSharing'] == true ? 'sharing' : 'home_chef'),
+        isSharing: data['isSharing'] == true || (data['price'] != null && safeDouble(data['price']) == 0),
+        spiceLevel: data['spiceLevel']?.toString() ?? 'none',
+        country: (data['country'] ??
+                exactLoc?.country ??
+                (data['location'] is Map ? data['location']['country'] : null) ??
+                '')
+            .toString(),
+        countryCode: LocationService.normalizeCountryCode(
+          (data['countryCode'] ??
+                  exactLoc?.countryCode ??
+                  (data['location'] is Map
+                      ? data['location']['countryCode']
+                      : null) ??
+                  data['country'] ??
+                  exactLoc?.country ??
+                  (data['location'] is Map ? data['location']['country'] : null))
+              ?.toString(),
+        ),
+        cookedDate: data['cookedDate']?.toString(),
+        storage: data['storage']?.toString(),
+        geo: (data['geo'] is GeoPoint) ? data['geo'] as GeoPoint : null,
+        geoPrecision: (data['geoPrecision'] ?? '').toString(),
       );
     } catch (e, stackTrace) {
       DebugHelper.log(
@@ -510,6 +755,17 @@ class Dish {
       'isDaily': isDaily,
       'dailyQuantity': dailyQuantity,
       if (lastRefreshDate != null) 'lastRefreshDate': lastRefreshDate,
+      'cuisine': cuisine,
+      'soldAs': soldAs,
+      'businessType': businessType,
+      'isSharing': isSharing,
+      'spiceLevel': spiceLevel,
+      if (country.isNotEmpty) 'country': country,
+      if (effectiveCountryCode.isNotEmpty) 'countryCode': effectiveCountryCode,
+      if (cookedDate != null && cookedDate!.isNotEmpty) 'cookedDate': cookedDate,
+      if (storage != null && storage!.isNotEmpty) 'storage': storage,
+      if (geo != null) 'geo': geo,
+      if (geoPrecision.isNotEmpty) 'geoPrecision': geoPrecision,
     };
 
     // Add exactLocation if present
@@ -557,6 +813,12 @@ class Dish {
     bool? isDaily,
     int? dailyQuantity,
     String? lastRefreshDate,
+    String? country,
+    String? countryCode,
+    String? cookedDate,
+    String? storage,
+    GeoPoint? geo,
+    String? geoPrecision,
   }) {
     return Dish(
       id: id ?? this.id,
@@ -595,6 +857,17 @@ class Dish {
       dailyQuantity: dailyQuantity ?? this.dailyQuantity,
       lastRefreshDate: lastRefreshDate ?? this.lastRefreshDate,
       distance: distance ?? this.distance,
+      cuisine: cuisine,
+      soldAs: soldAs,
+      businessType: businessType,
+      isSharing: isSharing,
+      spiceLevel: spiceLevel,
+      country: country ?? this.country,
+      countryCode: countryCode ?? this.countryCode,
+      cookedDate: cookedDate ?? this.cookedDate,
+      storage: storage ?? this.storage,
+      geo: geo ?? this.geo,
+      geoPrecision: geoPrecision ?? this.geoPrecision,
     );
   }
 }
@@ -602,14 +875,13 @@ class Dish {
 class DishService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// Get all dishes from Firestore as a stream
-  /// Returns an empty list on error to prevent stream from breaking
+  /// Get all active dishes from Firestore as a stream.
+  /// Downloads dishes regardless of location so all active meals are visible
+  /// until the user explicitly applies a distance filter.
   Stream<List<Dish>> getAllDishes() {
     DebugHelper.log('🍽️ DishService: Starting getAllDishes stream...');
     return _firestore
         .collection('dishes')
-        .orderBy('createdAt', descending: true)
-        .limit(100)
         .snapshots()
         .map((snapshot) {
       DebugHelper.log(
@@ -626,6 +898,8 @@ class DishService {
           // Skip invalid dishes but continue processing others
         }
       }
+      // Sort in Dart so documents missing createdAt aren't dropped by Firestore indexing
+      dishes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       DebugHelper.log(
           '🍽️ DishService: ✅ Successfully parsed ${dishes.length} dishes');
       return dishes;
@@ -649,7 +923,6 @@ class DishService {
     return _firestore
         .collection('dishes')
         .where('chefID', isEqualTo: chefId)
-        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
       DebugHelper.log(
@@ -665,6 +938,7 @@ class DishService {
           // Skip invalid dishes but continue processing
         }
       }
+      dishes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return dishes;
     }).handleError((error, stackTrace) {
       DebugHelper.log('🍽️ DishService: ❌ getDishesByChef error: $error');
@@ -713,8 +987,6 @@ class DishService {
         '🍽️ DishService: Starting getAllDishesWithDistance stream...');
     return _firestore
         .collection('dishes')
-        .orderBy('createdAt', descending: true)
-        .limit(100)
         .snapshots()
         .map((snapshot) {
       DebugHelper.log(
@@ -725,31 +997,17 @@ class DishService {
         try {
           var dish = Dish.fromFirestore(doc);
 
-          // Calculate distance if both user location and dish coordinates are available
-          if (locationService.hasLocation &&
-              dish.hasCoordinates &&
-              locationService.currentPosition != null) {
+          // Calculate distance using exact coordinates or country-scoped postal/city resolution
+          if (locationService.hasLocation) {
             try {
-              final pos = locationService.currentPosition;
-              double? lat;
-              double? lng;
-
-              // Safely extract coordinates from position
-              if (pos != null) {
-                lat = _safeDouble(pos['latitude']);
-                lng = _safeDouble(pos['longitude']);
-              }
-
-              if (lat != null &&
-                  lng != null &&
-                  dish.latitude != null &&
-                  dish.longitude != null) {
-                final distance = locationService.calculateDistance(
-                  lat,
-                  lng,
-                  dish.latitude!,
-                  dish.longitude!,
-                );
+              final distance = locationService.getDistanceToTarget(
+                lat: dish.latitude,
+                lng: dish.longitude,
+                postalCode: dish.postalCode,
+                city: dish.city,
+                countryCode: dish.effectiveCountryCode,
+              );
+              if (distance >= 0) {
                 dish = dish.copyWith(distance: distance);
               }
             } catch (distanceError) {
@@ -767,6 +1025,7 @@ class DishService {
         }
       }
 
+      dishes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       DebugHelper.log(
           '🍽️ DishService: ✅ Processed ${dishes.length} dishes with distance');
       return dishes;
@@ -775,16 +1034,6 @@ class DishService {
           '🍽️ DishService: ❌ getAllDishesWithDistance error: $error');
       DebugHelper.log('🍽️ DishService: Stack trace: $stackTrace');
     }, test: (error) => true);
-  }
-
-  /// Safely convert dynamic value to double
-  static double? _safeDouble(dynamic value) {
-    if (value == null) return null;
-    if (value is double) return value;
-    if (value is int) return value.toDouble();
-    if (value is num) return value.toDouble();
-    if (value is String) return double.tryParse(value);
-    return null;
   }
 
   /// Search dishes with server-side filtering

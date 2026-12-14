@@ -8,50 +8,106 @@ import 'package:flutter/material.dart';
 import 'package:hexcolor/hexcolor.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// FUTURISTIC COLOR SYSTEM - Premium & Modern
+// ODLUA BRAND DESIGN SYSTEM - Matched to odlua-test.carrd.co
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// Primary brand color - rich emerald green
-var mainColor = HexColor('#1B5E3C');
-var mainColorLight = HexColor('#2E8B57');
-var mainColorDark = HexColor('#0D3D25');
+abstract final class MainColors {
+  // Primary brand color - Deep Heritage Forest Emerald (--g: #173B2F)
+  static final HexColor mainColor = HexColor('#173B2F');
+  static final HexColor mainColorLight = HexColor('#265E4B');
+  static final HexColor mainColorDark = HexColor('#0D241C');
 
-// Accent colors for highlights
-var accentColor = HexColor('#00D9A5'); // Vibrant teal
-var accentGold = HexColor('#FFB347'); // Warm gold
-var secondaryColor = HexColor('#E13D6B');
+  // Accent colors - Warm Saffron Gold (--a: #F4B14C) & Terracotta
+  static final HexColor accentColor = HexColor('#F4B14C');
+  static final HexColor accentGold = HexColor('#F4B14C');
+  static final HexColor secondaryColor = HexColor('#D9845B');
+  static final HexColor terracottaColor = HexColor('#D9845B');
+  static final HexColor discoveryColor = HexColor('#6E9A5A');
+  static final HexColor sageColor = HexColor('#6E9A5A');
 
-// Background system - subtle depth
-var backgroundColor = HexColor('#FAFBFC');
-var secondaryBackgroundColor = HexColor('#F0F2F5');
-var surfaceColor = HexColor('#FFFFFF');
-var cardColor = HexColor('#FFFFFF');
+  // Surfaces & Backgrounds - Warm Ivory & Soft Pearl (--c: #F7F2E2, --p: #FFFDF8)
+  static final HexColor creamColor = HexColor('#F7F2E2');
+  static final HexColor pearlColor = HexColor('#FFFDF8');
+  static final HexColor backgroundColor = HexColor('#FBF8EE');
+  static final HexColor secondaryBackgroundColor = HexColor('#F7F2E2');
+  static final HexColor surfaceColor = HexColor('#FFFDF8');
+  static final HexColor cardColor = HexColor('#FFFDF8');
 
-// Text hierarchy - proper contrast
-var textPrimary = HexColor('#0A0A0A');
-var textSecondary = HexColor('#4A5568');
-var textTertiary = HexColor('#718096');
-var textColor = HexColor('#1A1A1A');
-var secondaryTextColor = HexColor('#64748B');
+  // Section Pastel Tints (from Carrd 3-pillars: Share, Taste, Discover)
+  static final HexColor shareTint = HexColor('#FBEFD6');
+  static final HexColor tasteTint = HexColor('#F7E6D8');
+  static final HexColor discTint = HexColor('#E7EDDD');
+  static final HexColor chipShare = HexColor('#FBE6BC');
+  static final HexColor chipTaste = HexColor('#F6DCCB');
+  static final HexColor chipDisc = HexColor('#DCE7D1');
 
-// Status colors - vibrant feedback
-var successMessageColor = HexColor('#10B981');
-var warningMessageColor = HexColor('#F59E0B');
-var errorMessageColor = HexColor('#EF4444');
-var infoColor = HexColor('#3B82F6');
+  // Text hierarchy - Deep Emerald & Muted Tones
+  static final HexColor textPrimary = HexColor('#173B2F');
+  static final HexColor textSecondary = HexColor('#455A51');
+  static final HexColor textTertiary = HexColor('#7C8B84');
+  static final HexColor textColor = HexColor('#173B2F');
+  static final HexColor secondaryTextColor = HexColor('#5A6E65');
+  static final HexColor hintTextColor = HexColor('#7C8B84');
 
-var primaryButtonColor = mainColor;
-var secondaryButtonColor = HexColor('#10B981');
+  // Status colors - Feedback
+  static final HexColor successMessageColor = HexColor('#10B981');
+  static final HexColor warningMessageColor = HexColor('#F59E0B');
+  static final HexColor errorMessageColor = HexColor('#EF4444');
+  static final HexColor infoColor = HexColor('#3B82F6');
 
-// Premium shadows
-var shadow = Colors.black.withValues(alpha: 0.08);
-var shadowLight = Colors.black.withValues(alpha: 0.04);
-var shadowMedium = Colors.black.withValues(alpha: 0.12);
-var hintTextColor = HexColor('#9CA3AF');
+  static final HexColor primaryButtonColor = mainColor;
+  static final HexColor secondaryButtonColor = accentColor;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Top-level variables for backwards compatibility with legacy codebase
+// ─────────────────────────────────────────────────────────────────────────────
+var mainColor = MainColors.mainColor;
+var mainColorLight = MainColors.mainColorLight;
+var mainColorDark = MainColors.mainColorDark;
+
+var accentColor = MainColors.accentColor;
+var accentGold = MainColors.accentGold;
+var secondaryColor = MainColors.secondaryColor;
+var discoveryColor = MainColors.discoveryColor;
+
+var creamColor = MainColors.creamColor;
+var pearlColor = MainColors.pearlColor;
+var backgroundColor = MainColors.backgroundColor;
+var secondaryBackgroundColor = MainColors.secondaryBackgroundColor;
+var surfaceColor = MainColors.surfaceColor;
+var cardColor = MainColors.cardColor;
+
+var shareTint = MainColors.shareTint;
+var tasteTint = MainColors.tasteTint;
+var discTint = MainColors.discTint;
+var chipShare = MainColors.chipShare;
+var chipTaste = MainColors.chipTaste;
+var chipDisc = MainColors.chipDisc;
+
+var textPrimary = MainColors.textPrimary;
+var textSecondary = MainColors.textSecondary;
+var textTertiary = MainColors.textTertiary;
+var textColor = MainColors.textColor;
+var secondaryTextColor = MainColors.secondaryTextColor;
+
+var successMessageColor = MainColors.successMessageColor;
+var warningMessageColor = MainColors.warningMessageColor;
+var errorMessageColor = MainColors.errorMessageColor;
+var infoColor = MainColors.infoColor;
+
+var primaryButtonColor = MainColors.primaryButtonColor;
+var secondaryButtonColor = MainColors.secondaryButtonColor;
+
+// Ambient Emerald Shadows
+var shadow = HexColor('#173B2F').withValues(alpha: 0.08);
+var shadowLight = HexColor('#173B2F').withValues(alpha: 0.04);
+var shadowMedium = HexColor('#173B2F').withValues(alpha: 0.14);
+var hintTextColor = MainColors.hintTextColor;
 
 // Glassmorphism colors
-var glassWhite = Colors.white.withValues(alpha: 0.7);
-var glassBorder = Colors.white.withValues(alpha: 0.2);
+var glassWhite = Colors.white.withValues(alpha: 0.85);
+var glassBorder = HexColor('#173B2F').withValues(alpha: 0.12);
 
 
 

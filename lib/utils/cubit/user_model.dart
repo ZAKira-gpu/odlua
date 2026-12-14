@@ -17,6 +17,19 @@ class UserModel {
   bool isOrganization;
   String? organizationName;
   bool hideAddressTitle;
+  String? businessType; // 'home_chef', 'bakery', 'cultural_restaurant', 'sharing'
+  String? businessName;
+  String? cuisine;
+  String? operatingSchedule;
+  String? nextAvailable;
+  String? pickupMinutes;
+  List<String>? acceptedPayments;
+  List<String>? spokenLanguages;
+  bool isVerified;
+  bool isPremium;
+  int ordersCompletedCount;
+  double rating;
+  int reviewsCount;
 
   UserModel({
     this.name,
@@ -31,6 +44,19 @@ class UserModel {
     this.isOrganization = false,
     this.organizationName,
     this.hideAddressTitle = false,
+    this.businessType,
+    this.businessName,
+    this.cuisine,
+    this.operatingSchedule,
+    this.nextAvailable,
+    this.pickupMinutes,
+    this.acceptedPayments,
+    this.spokenLanguages,
+    this.isVerified = false,
+    this.isPremium = false,
+    this.ordersCompletedCount = 0,
+    this.rating = 5.0,
+    this.reviewsCount = 0,
   });
 
   // Convert JSON to UserModel
@@ -48,6 +74,19 @@ class UserModel {
       isOrganization: json['isOrganization'] ?? false,
       organizationName: json['organizationName'] as String?,
       hideAddressTitle: json['hideAddressTitle'] ?? false,
+      businessType: json['businessType'] as String?,
+      businessName: json['businessName'] as String?,
+      cuisine: json['cuisine'] as String?,
+      operatingSchedule: json['operatingSchedule'] as String?,
+      nextAvailable: json['nextAvailable'] as String?,
+      pickupMinutes: json['pickupMinutes'] as String?,
+      acceptedPayments: (json['acceptedPayments'] as List?)?.map((e) => e.toString()).toList(),
+      spokenLanguages: (json['spokenLanguages'] as List?)?.map((e) => e.toString()).toList(),
+      isVerified: json['isVerified'] ?? false,
+      isPremium: json['isPremium'] ?? false,
+      ordersCompletedCount: (json['ordersCompletedCount'] is num) ? (json['ordersCompletedCount'] as num).toInt() : 0,
+      rating: (json['rating'] is num) ? (json['rating'] as num).toDouble() : 5.0,
+      reviewsCount: (json['reviewsCount'] is num) ? (json['reviewsCount'] as num).toInt() : 0,
     );
   }
 
@@ -66,6 +105,19 @@ class UserModel {
       'isOrganization': isOrganization,
       'organizationName': organizationName,
       'hideAddressTitle': hideAddressTitle,
+      'businessType': businessType,
+      'businessName': businessName,
+      'cuisine': cuisine,
+      'operatingSchedule': operatingSchedule,
+      'nextAvailable': nextAvailable,
+      'pickupMinutes': pickupMinutes,
+      'acceptedPayments': acceptedPayments,
+      'spokenLanguages': spokenLanguages,
+      'isVerified': isVerified,
+      'isPremium': isPremium,
+      'ordersCompletedCount': ordersCompletedCount,
+      'rating': rating,
+      'reviewsCount': reviewsCount,
     };
   }
 

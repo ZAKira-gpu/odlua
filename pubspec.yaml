@@ -1,20 +1,20 @@
-name: odlua
-description: Odlua – Share homemade food with your community.
+﻿name: odlua
+description: Odlua â€“ Share homemade food with your community.
 
 publish_to: 'none'
-version: 2.1.4+22
+version: 2.1.5+23
 
 environment:
   sdk: '>=3.1.5 <4.0.0'
 
 dependencies:
-  # ── Core ──
+  # â”€â”€ Core â”€â”€
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
 
-  # ── Firebase & Backend ──
+  # â”€â”€ Firebase & Backend â”€â”€
   firebase_core: ^3.11.0
   firebase_auth: ^5.4.2
   cloud_firestore: ^5.6.3
@@ -22,14 +22,14 @@ dependencies:
   firebase_remote_config: ^5.1.7
   firebase_messaging: ^15.2.10
 
-  # ── State Management ──
+  # â”€â”€ State Management â”€â”€
   bloc: ^8.1.4
   flutter_bloc: ^8.1.6
   get: ^4.6.6                       # Router & reactive state
   get_storage: ^2.1.1               # Lightweight key-value store
   provider: ^6.0.5
 
-  # ── Networking & Data ──
+  # â”€â”€ Networking & Data â”€â”€
   http: ^1.3.0
   shared_preferences: ^2.5.3
   hive: ^2.2.3                      # Fast local NoSQL storage
@@ -38,12 +38,12 @@ dependencies:
   uuid: ^4.5.1
   connectivity_plus: ^6.1.3
 
-  # ── Location & Maps ──
+  # â”€â”€ Location & Maps â”€â”€
   geolocator: ^14.0.2
   google_maps_flutter: ^2.12.3
   geocoding: ^4.0.0
 
-  # ── UI Components ──
+  # â”€â”€ UI Components â”€â”€
   iconsax: ^0.0.8
   cupertino_icons: ^1.0.8
   cached_network_image: ^3.4.1
@@ -60,20 +60,20 @@ dependencies:
   video_player: ^2.10.1
   flutter_svg: ^2.0.10+1
 
-  # ── Notifications ──
+  # â”€â”€ Notifications â”€â”€
   flutter_local_notifications: ^19.4.2
   timezone: ^0.10.1
 
-  # ── Localization ──
+  # â”€â”€ Localization â”€â”€
   easy_localization: ^3.0.8
   intl: any
 
-  # ── Forms & Input ──
+  # â”€â”€ Forms & Input â”€â”€
   intl_phone_field: ^3.2.0
   credit_card_validator: ^2.1.0
   image_picker: ^1.1.2
 
-  # ── Utilities ──
+  # â”€â”€ Utilities â”€â”€
   url_launcher: ^6.3.2
   package_info_plus: ^8.3.1
   permission_handler: ^12.0.1
@@ -101,6 +101,12 @@ flutter:
     - assets/payment_methods/
     - assets/images/onboarding/
     - assets/illustrations/category_row/
+    - assets/illustrations/empty_states/
+    - assets/panels/
+    - assets/onboarding/
+    - assets/onboarding/fotos/
+    - assets/splash/
+    - assets/videos/
 
 
   #--------------- LOCAL FONTS ------------------#
@@ -126,8 +132,8 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: assets/logos/odlua_logo_icon.png
+  image_path: assets/logos/app_icon_1024.png
   min_sdk_android: 21
   remove_alpha_ios: true
-  adaptive_icon_background: "#197533"
-  adaptive_icon_foreground: assets/logos/odlua_logo_icon.png
+  adaptive_icon_background: "#173B2F"
+  adaptive_icon_foreground: assets/logos/app_icon_foreground_1024.png

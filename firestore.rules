@@ -14,6 +14,12 @@ service cloud.firestore {
       allow read: if true;
       allow write: if false; // Admin-only via console
     }
+
+    // Chef stories - authenticated read for homepage Taste/Discover stories
+    match /chef_stories/{storyId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.resource.data.chefId == request.auth.uid;
+    }
     
     // Users collection - users can read/write their own data
     match /users/{userId} {
@@ -22,6 +28,20 @@ service cloud.firestore {
       
       // Saved addresses subcollection (with underscore)
       match /saved_addresses/{addressId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Saved dishes, followed chefs, addresses and cards - owner only
+      match /favoriteDishes/{dishId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      match /favoriteChefs/{chefId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      match /addresses/{addressId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      match /cards/{cardId} {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }

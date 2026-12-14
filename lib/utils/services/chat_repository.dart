@@ -173,12 +173,23 @@ class ChatRepository {
 
     return _chatsRef
         .where('participants', arrayContains: userId)
-        .orderBy('lastActivity', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs
+      final list = snapshot.docs
           .map((doc) => ChatRoom.fromFirestore(doc, userId))
           .toList();
+
+      // Sort in-memory: unread conversations at the top, then latest activity first
+      list.sort((a, b) {
+        final aUnread = a.getUnreadCount(userId) > 0 ? 1 : 0;
+        final bUnread = b.getUnreadCount(userId) > 0 ? 1 : 0;
+        if (aUnread != bUnread) {
+          return bUnread.compareTo(aUnread); // unread on top
+        }
+        return b.lastActivity.compareTo(a.lastActivity);
+      });
+
+      return list;
     });
   }
 
@@ -597,27 +608,81 @@ class ChatRepository {
   // USER PRESENCE
   // ============================================================================
 
-  /// Update user's online status
+  /// Update user's online status and heartbeat timestamp
   Future<void> updatePresence(bool isOnline) async {
     try {
       final userId = currentUserId;
       if (userId == null) return;
 
-      await _firestore.collection('users').doc(userId).update({
+      await _firestore.collection('users').doc(userId).set({
         'isOnline': isOnline,
         'lastSeen': FieldValue.serverTimestamp(),
-      });
+      }, SetOptions(merge: true));
     } catch (e) {
       DebugHelper.log('Error updating presence: $e');
     }
   }
 
-  /// Stream user's online status
+  /// Evaluates whether a user document represents an actively online user.
+  static bool isPresenceOnline(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    final rawLastSeen = data['lastSeen'];
+    final lastSeen = rawLastSeen is Timestamp ? rawLastSeen.toDate() : null;
+    return isUserPresenceActive(data['isOnline'], lastSeen);
+  }
+
+  /// Stream user's online status with stale-heartbeat protection.
+  /// Uses [Stream.multi] so multiple widgets or list rebuilds can safely listen
+  /// without triggering single-subscription errors, and re-evaluates cached
+  /// `lastSeen` every 30 s so abruptly closed peers turn offline automatically.
   Stream<bool> streamUserOnlineStatus(String userId) {
-    return _firestore.collection('users').doc(userId).snapshots().map((doc) {
-      if (!doc.exists) return false;
-      return doc.data()?['isOnline'] == true;
-    });
+    if (userId.trim().isEmpty) {
+      // Stream.multi gives every listener a fresh subscription (a cached
+      // single-use stream would throw "Stream has already been listened to").
+      return Stream<bool>.multi((controller) {
+        controller.add(false);
+        controller.close();
+      }, isBroadcast: true);
+    }
+
+    return Stream<bool>.multi((controller) {
+      StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? sub;
+      Timer? freshnessTimer;
+      Map<String, dynamic>? latestData;
+      bool? lastEmitted;
+
+      void emitCurrent() {
+        if (controller.isClosed) return;
+        final online = isPresenceOnline(latestData);
+        if (lastEmitted != online) {
+          lastEmitted = online;
+          controller.add(online);
+        }
+      }
+
+      sub = _firestore.collection('users').doc(userId).snapshots().listen(
+        (doc) {
+          latestData = doc.exists ? doc.data() : null;
+          emitCurrent();
+        },
+        onError: (_) {
+          latestData = null;
+          emitCurrent();
+        },
+      );
+
+      freshnessTimer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => emitCurrent(),
+      );
+
+      controller.onCancel = () async {
+        freshnessTimer?.cancel();
+        freshnessTimer = null;
+        await sub?.cancel();
+        sub = null;
+      };
+    }, isBroadcast: true);
   }
 
   // ============================================================================

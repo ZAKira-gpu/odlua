@@ -36,9 +36,29 @@
 	<key>UIRequiresFullScreen</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>This app needs access to your location to tag your dish's address.</string>
+	<string>Odlua uses your location to show dishes near you and to tag your dish's pickup address.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>This app needs access to your location to tag your dish's address.</string>
+	<string>Odlua uses your location to show dishes near you and to tag your dish's pickup address.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Odlua uses the camera so you can take photos of your dishes, stories and profile picture.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Odlua needs access to your photos so you can add pictures of your dishes, stories, chats and profile.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Odlua saves photos you choose to download to your library.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Odlua uses the microphone when you record a video story.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<!-- Firebase Phone Auth (reCAPTCHA fallback): encoded iOS app ID -->
+				<string>app-1-226120819485-ios-cc5020f35c044c4eb237f4</string>
+			</array>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

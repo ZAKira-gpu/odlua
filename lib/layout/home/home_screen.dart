@@ -1,22 +1,25 @@
 // ─────────────────────────────────────────
 // Screen: HomeScreen
-// Description: Main landing screen after login. Assembles the header,
-//              promotional banner carousel, category row, featured
-//              dishes, and personalised recommendations.
-// Contains: HomeBanner, CategoriesRow, FeaturedSection, Recommended
+// Description: Main landing screen:
+//              - Custom header with official SVG logo, dynamic 2-line greeting, location pill & chat
+//              - Global search bar navigating to Explore
+//              - Promotional community banner
+//              - 3 Main Hub Cards (Share, Taste, Discover) in fixed single row
+//              - Seller-only stories within 50 km (hidden if none)
+//              - 3 Content Rows (Shared nearby, Taste near you, Discover local)
+//              - Clean unified empty state if 0 items nearby
 // ─────────────────────────────────────────
 
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:odlua/layout/home/widgets/categories_row/categories_row_widget.dart';
+import 'package:odlua/layout/home/widgets/banner/home_banner_widget.dart';
+import 'package:odlua/layout/home/widgets/categories_row/categories_hub_widget.dart';
 import 'package:odlua/layout/home/widgets/header/home_header_widget.dart';
 import 'package:odlua/layout/home/widgets/header/search_bar_widget.dart';
-import 'package:odlua/layout/home/widgets/featured_today_section/featured_items_widget.dart'
-    as featured_today;
-import 'package:odlua/layout/home/widgets/recommended_section/recommended_section_widget.dart';
-import 'package:odlua/layout/home/widgets/banner/home_banner_widget.dart';
+import 'package:odlua/layout/home/widgets/home_content_sections.dart';
+import 'package:odlua/layout/home/widgets/stories/home_stories_widget.dart';
+import 'package:odlua/utils/services/order_sync_service.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
-import '../../utils/theme/custom_themes/main_colors.dart';
+import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,7 +29,14 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    OrderSyncService.reconcileCookCompletedShares();
+  }
+
   Future<void> _refreshHome() async {
+    await OrderSyncService.reconcileCookCompletedShares(force: true);
     setState(() {});
     await Future.delayed(const Duration(milliseconds: 500));
   }
@@ -34,7 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: backgroundColor,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshHome,
@@ -44,46 +54,26 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: AppSpacing.s12),
+                const SizedBox(height: AppSpacing.s4),
                 const HomeHeaderWidget(),
-                const SizedBox(height: AppSpacing.s16),
+                const SizedBox(height: AppSpacing.s6),
                 const HomeSearchBarWidget(),
-                const SizedBox(height: AppSpacing.s20),
-                const CategoriesRow(),
-                const SizedBox(height: AppSpacing.s12),
+                const SizedBox(height: AppSpacing.s6),
+
+                // 1. Promotional Impact Banner
                 const HomeBannerWidget(),
-                const SizedBox(height: AppSpacing.s12),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenMarginLarge),
-                  child: Text(
-                    'home.featured_today'.tr(),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.black87,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.s8),
-                const featured_today.FeaturedItemsWidget(),
-                const SizedBox(height: AppSpacing.s16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenMarginLarge),
-                  child: Text(
-                    'home.recommended_section_title'.tr(),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.black87,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ),
-                const RecommendedItemsWidget(),
-                const SizedBox(height: AppSpacing.s24),
+                const SizedBox(height: AppSpacing.s6),
+
+                // 2. The 3 Main Category Hub Cards (Share, Taste, Discover)
+                const CategoriesHubWidget(),
+                const SizedBox(height: AppSpacing.s6),
+
+                // 3. Stories from our community (Taste & Discover)
+                const HomeStoriesWidget(),
+
+                // 4. The 3 Content Rows (Shared nearby, Taste near you, Discover local)
+                const HomeContentSections(),
+                const SizedBox(height: AppSpacing.s6),
               ],
             ),
           ),
@@ -92,3 +82,4 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+

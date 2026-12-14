@@ -11,9 +11,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'package:odlua/layout/seller/chef_order_management/chef_order_details_screen.dart';
+import 'package:odlua/utils/components/odlua_empty_state.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/chat_service.dart';
+import 'package:odlua/utils/services/order_sync_service.dart';
 
 class ChefOrderManagementScreen extends StatefulWidget {
   final bool showAppBar;
@@ -32,11 +34,6 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
   late TabController _tabController;
 
   final List<String> _tabs = ['pending', 'active', 'history'];
-  final Map<String, IconData> _tabIcons = {
-    'pending': Icons.access_time_rounded,
-    'active': Icons.restaurant_menu_rounded,
-    'history': Icons.history_rounded,
-  };
 
   final Map<String, Color> _tabColors = {
     'pending': Colors.orange,
@@ -48,6 +45,7 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: _tabs.length, vsync: this);
+    OrderSyncService.reconcileCookCompletedShares();
   }
 
   @override
@@ -471,8 +469,8 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
                                   'accept_order'.tr(),
                                   Icons.check_circle_outline_rounded,
                                   Colors.green,
-                                  () =>
-                                      _updateOrderStatus(orderId, 'accepted'),
+                                  () => _updateOrderStatus(
+                                      orderId, 'accepted', orderData),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -489,8 +487,8 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
                                   'mark_completed'.tr(),
                                   Icons.done_all_rounded,
                                   Colors.green,
-                                  () =>
-                                      _updateOrderStatus(orderId, 'completed'),
+                                  () => _updateOrderStatus(
+                                      orderId, 'completed', orderData),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -590,32 +588,9 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
   }
 
   Widget _buildEmptyState(String status) {
-    final color = _tabColors[status] ?? Colors.grey;
-    final icon = _tabIcons[status] ?? Icons.inbox_rounded;
-
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 48, color: color),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'no_orders_status'.tr(args: [status.tr()]),
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.grey.shade600,
-            ),
-          ),
-        ],
-      ),
+    return OdluaEmptyState.noOrdersYet(
+      title: 'no_orders_status'.tr(args: [status.tr()]),
+      description: 'orders_will_appear_here'.tr(),
     );
   }
 
@@ -632,12 +607,35 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
     return '${difference.inDays}d ago';
   }
 
-  Future<void> _updateOrderStatus(String orderId, String newStatus) async {
+  Future<void> _updateOrderStatus(
+      String orderId, String newStatus, Map<String, dynamic> orderData) async {
     try {
       await _firestore.collection('orders').doc(orderId).update({
         'status': newStatus,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+
+      // Synchronize with chat activeOrder if chatId exists
+      final chatId = orderData['chatId']?.toString();
+      if (chatId != null && chatId.isNotEmpty) {
+        try {
+          await _firestore.collection('chats').doc(chatId).update({
+            'activeOrder.status': newStatus,
+          });
+        } catch (e) {
+          DebugHelper.log('Error updating chat activeOrder: $e');
+        }
+      }
+
+      // If completing the order, decrement dish portions once and award heart
+      if (newStatus == 'completed') {
+        await OrderSyncService.syncCompletedOrder(
+          chatId: chatId,
+          orderId: orderId,
+          orderData: orderData,
+        );
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text('order_updated'.tr()),
@@ -818,6 +816,19 @@ class _ChefOrderManagementScreenState extends State<ChefOrderManagementScreen>
         'cancellationReason': reason,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+
+      // Synchronize with chat activeOrder
+      final chatId = orderData['chatId']?.toString();
+      if (chatId != null && chatId.isNotEmpty) {
+        try {
+          await _firestore.collection('chats').doc(chatId).update({
+            'activeOrder.status': 'cancelled',
+          });
+        } catch (e) {
+          DebugHelper.log('Error updating chat activeOrder: $e');
+        }
+      }
+
       // Restore stock
       try {
         final dishId = orderData['dishId']?.toString();

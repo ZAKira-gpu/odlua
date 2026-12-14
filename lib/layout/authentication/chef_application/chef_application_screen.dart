@@ -1,23 +1,21 @@
 // ─────────────────────────────────────────
 // Screen: ChefApplicationScreen
-// Description: Multi-section form for users applying to become chefs.
-//              Collects name, bio, specialties, experience, location.
-// Contains: Form validation, Firestore submission, specialty chips
+// Description: Multi-step business onboarding for users becoming sellers.
+//              Step 1: Select Business Type (Home Chef, Bakery, Cultural Restaurant)
+//              Step 2: Business details (Cuisine, Operating hours, Location, Payments)
 // ─────────────────────────────────────────
 
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/utils/location/widgets/location_selector_widget.dart';
 import 'package:odlua/utils/models/structured_address_model.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
-import '../widgets/auth_widgets.dart';
 
-/// Screen for chef application after user has selected chef account type.
-/// Collects chef-specific information: display name, bio, specialties, pickup address.
 class ChefApplicationScreen extends StatefulWidget {
   final Map<String, dynamic>? userData;
 
@@ -28,82 +26,70 @@ class ChefApplicationScreen extends StatefulWidget {
 }
 
 class _ChefApplicationScreenState extends State<ChefApplicationScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _chefNameController = TextEditingController();
-  final _bioController = TextEditingController();
-  // #Ref5: Controller for existing "Other" specialty input
-  final _otherSpecialtyController = TextEditingController();
+  int _currentStep = 0; // 0: Select Business Type, 1: Profile Details
 
-  final List<String> _selectedSpecialties = [];
-  int _yearsExperience = 1;
+  // Selected Business Type: 'cultural_restaurant', 'bakery', 'farm', 'beekeeper', 'producer', 'shop'
+  String _selectedBusinessType = 'cultural_restaurant';
+
+  final _formKey = GlobalKey<FormState>();
+  final _businessNameController = TextEditingController();
+  final _bioController = TextEditingController();
+  final _pickupMinutesController = TextEditingController(text: '10-15 min');
+  final _nextAvailableController = TextEditingController(text: 'Today, 17:00');
+
+  String _selectedCuisine = 'region_north_africa';
+  final List<String> _culturalRegions = [
+    'region_north_africa',
+    'region_middle_east',
+    'region_mediterranean',
+    'region_asia',
+    'region_africa',
+    'region_latin_america',
+    'region_europe',
+  ];
+
+  final List<String> _selectedDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  final List<String> _allDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  final List<String> _selectedPayments = ['Cash', 'Card', 'Odlua Pay'];
+  final List<String> _allPayments = ['Cash', 'Card', 'Odlua Pay'];
+
+  final List<String> _selectedLanguages = ['العربية', 'Français', 'English'];
+  final List<String> _allLanguages = ['العربية', 'Français', 'English', 'Deutsch'];
+
   StructuredAddress? _pickupAddress;
   bool _isSubmitting = false;
-  String? _specialtiesError;
-  String? _pickupAddressError;
-
-  final List<String> _availableSpecialties = [
-    'specialty_egyptian',
-    'specialty_italian',
-    'specialty_asian',
-    'specialty_german',
-    'specialty_middle_eastern',
-    'specialty_desserts',
-    'specialty_vegan',
-    'specialty_vegetarian',
-    'specialty_seafood',
-    'specialty_bbq',
-    'specialty_other',
-  ];
+  String? _addressError;
 
   @override
   void initState() {
     super.initState();
-    // Check if user is already a chef - if so, redirect to AddDishScreen
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final cubit = OdluaCubit.get(context);
-      final isChef = cubit.userModel?.isChef ?? false;
-      if (isChef) {
-        // User is already a chef, navigate to home and switch to Add tab
-        if (mounted) {
-          Navigator.pushReplacementNamed(context, '/home');
-          // Also set the bottom nav to index 2 (Add tab) if needed
-        }
-      }
-    });
+    // Prefill name if available
+    final initialName = widget.userData?['name'] ?? FirebaseAuth.instance.currentUser?.displayName;
+    if (initialName != null && initialName.toString().isNotEmpty) {
+      _businessNameController.text = initialName.toString();
+    }
   }
 
   @override
   void dispose() {
-    _chefNameController.dispose();
+    _businessNameController.dispose();
     _bioController.dispose();
-    _otherSpecialtyController.dispose();
+    _pickupMinutesController.dispose();
+    _nextAvailableController.dispose();
     super.dispose();
   }
 
   Future<void> _submitApplication() async {
-    // Clear previous errors
-    setState(() {
-      _specialtiesError = null;
-      _pickupAddressError = null;
-    });
+    setState(() => _addressError = null);
 
-    // Validate form fields - inline errors will show automatically
     if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    // Check specialties with inline error
-    if (_selectedSpecialties.isEmpty) {
-      setState(() {
-        _specialtiesError = 'chef_application.select_specialty'.tr();
-      });
-      return;
-    }
-
-    // Check pickup address with inline error
     if (_pickupAddress == null) {
       setState(() {
-        _pickupAddressError = 'chef_application.select_pickup_address'.tr();
+        _addressError = 'Please select your pickup location';
       });
       return;
     }
@@ -113,58 +99,46 @@ class _ChefApplicationScreenState extends State<ChefApplicationScreen> {
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) {
-        _showErrorSnackbar('chef_application.not_authenticated'.tr());
+        _showErrorSnackbar('User not authenticated');
         return;
       }
 
-      // Update user document with chef data
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .update({
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
         'isChef': true,
-        'chefStatus': 'pending', // Requires admin approval
-        'chefAppliedAt': FieldValue.serverTimestamp(),
-        'chefName': _chefNameController.text.trim(),
+        'businessType': _selectedBusinessType,
+        'businessName': _businessNameController.text.trim(),
+        'chefName': _businessNameController.text.trim(),
+        'cuisine': _selectedCuisine,
         'bio': _bioController.text.trim(),
-        // #Ref5: Merge "Other" custom text
-        'specialties': _selectedSpecialties.map((s) {
-          if (s == 'specialty_other' &&
-              _otherSpecialtyController.text.isNotEmpty) {
-            return _otherSpecialtyController.text.trim();
-          }
-          return s;
-        }).toList(),
-        'yearsExperience': _yearsExperience,
+        'operatingSchedule': _selectedDays.join(', '),
+        'nextAvailable': _nextAvailableController.text.trim(),
+        'pickupMinutes': _pickupMinutesController.text.trim(),
         'pickupAddress': _pickupAddress!.toFirestore(),
-        'chefVerified': false,
-        'rating': 0.0,
-        'reviewCount': 0,
-        'dishCount': 0,
-        'orderCount': 0,
+        'acceptedPayments': _selectedPayments,
+        'spokenLanguages': _selectedLanguages,
+        'isVerified': true,
+        'isPremium': false,
+        'rating': 5.0,
+        'reviewsCount': 0,
+        'ordersCompletedCount': 0,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      _showSuccessSnackbar('chef_application.submitted'.tr());
+      _showSuccessSnackbar('Welcome to Odlua Sellers! Your profile is ready.');
 
-      // #Ref3: Refresh local user data so app knows we are now a Chef
       if (mounted) {
         OdluaCubit.get(context).getUserData();
       }
 
-      // Navigate to home after brief delay - ONLY on success
-      await Future.delayed(const Duration(seconds: 1));
+      await Future.delayed(const Duration(milliseconds: 800));
       if (mounted) {
-        Navigator.pushReplacementNamed(context, '/home');
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
       }
     } catch (e) {
-      DebugHelper.log('Chef application error: $e');
-      _showErrorSnackbar('chef_application.failed'.tr());
-      // Do NOT pop - stay on screen so user can retry
+      DebugHelper.log('Error creating seller profile: $e');
+      _showErrorSnackbar('Failed to create seller profile: $e');
     } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -172,7 +146,7 @@ class _ChefApplicationScreenState extends State<ChefApplicationScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.red,
+        backgroundColor: Colors.red.shade600,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -183,7 +157,7 @@ class _ChefApplicationScreenState extends State<ChefApplicationScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.green,
+        backgroundColor: mainColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -193,359 +167,597 @@ class _ChefApplicationScreenState extends State<ChefApplicationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: const Color(0xFFF9FAFB),
       appBar: AppBar(
-        title: Text('chef_application.title'.tr()),
-        centerTitle: true,
-        backgroundColor: backgroundColor,
-        elevation: 0.5,
-      ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Text(
-                'chef_application.become_chef'.tr(),
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'chef_application.description'.tr(),
-                style: TextStyle(
-                  fontSize: 15,
-                  color: Colors.grey.shade600,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 32),
-
-              // Chef Display Name
-              _buildSectionCard(
-                title: 'chef_application.chef_name'.tr(),
-                icon: Icons.restaurant_menu_rounded,
-                child: AuthTextField(
-                  label: 'chef_application.chef_display_name'.tr(),
-                  hintText: 'chef_application.enter_chef_name'.tr(),
-                  controller: _chefNameController,
-                  prefixIcon: Icons.badge_rounded,
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'chef_application.name_required'.tr();
-                    }
-                    if (value.length < 2) {
-                      return 'chef_application.name_too_short'.tr();
-                    }
-                    return null;
-                  },
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Bio
-              _buildSectionCard(
-                title: 'chef_application.bio'.tr(),
-                icon: Icons.description_rounded,
-                child: TextFormField(
-                  controller: _bioController,
-                  maxLines: 4,
-                  maxLength: 500,
-                  decoration: InputDecoration(
-                    labelText: 'chef_application.about_you'.tr(),
-                    hintText: 'chef_application.bio_hint'.tr(),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    filled: true,
-                    fillColor: Colors.grey.shade50,
-                    alignLabelWithHint: true,
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'chef_application.bio_required'.tr();
-                    }
-                    if (value.length < 20) {
-                      return 'chef_application.bio_too_short'.tr();
-                    }
-                    return null;
-                  },
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Specialties
-              // Specialties
-              _buildSectionCard(
-                title: 'chef_application.specialties'.tr(),
-                icon: Icons.local_dining_rounded,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: _availableSpecialties.map((specialty) {
-                        final isSelected =
-                            _selectedSpecialties.contains(specialty);
-                        return FilterChip(
-                          label: Text(specialty.tr()),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedSpecialties.add(specialty);
-                              } else {
-                                _selectedSpecialties.remove(specialty);
-                              }
-                              // Clear error when user interacts
-                              if (_specialtiesError != null) {
-                                _specialtiesError = null;
-                              }
-                            });
-                          },
-                          selectedColor: mainColor.withValues(alpha: 0.2),
-                          checkmarkColor: mainColor,
-                          labelStyle: TextStyle(
-                            color: isSelected ? mainColor : Colors.black87,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(
-                              color:
-                                  isSelected ? mainColor : Colors.grey.shade300,
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-
-                    if (_specialtiesError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          _specialtiesError!,
-                          style:
-                              const TextStyle(color: Colors.red, fontSize: 13),
-                        ),
-                      ),
-
-                    // #Ref5: Show text field if "specialty_other" is selected
-                    if (_selectedSpecialties.contains('specialty_other')) ...[
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _otherSpecialtyController,
-                        decoration: InputDecoration(
-                          labelText: 'chef_application.specify_specialty'.tr(),
-                          hintText: 'e.g. Peruvian, Fusion, etc.',
-                          prefixIcon: const Icon(Icons.edit, size: 20),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          filled: true,
-                          fillColor: Colors.grey.shade50,
-                        ),
-                        validator: (value) {
-                          if (_selectedSpecialties
-                                  .contains('specialty_other') &&
-                              (value == null || value.trim().isEmpty)) {
-                            return 'chef_application.please_specify_specialty'
-                                .tr();
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Years of Experience
-              _buildSectionCard(
-                title: 'chef_application.experience'.tr(),
-                icon: Icons.timeline_rounded,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'chef_application.years_experience'
-                          .tr(args: [_yearsExperience.toString()]),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Slider(
-                      value: _yearsExperience.toDouble(),
-                      min: 1,
-                      max: 30,
-                      divisions: 29,
-                      activeColor: mainColor,
-                      label: _yearsExperience.toString(),
-                      onChanged: (value) {
-                        setState(() {
-                          _yearsExperience = value.round();
-                        });
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Pickup Address
-              _buildSectionCard(
-                title: 'chef_application.pickup_location'.tr(),
-                icon: Icons.location_on_rounded,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    LocationSelectorWidget(
-                      initialAddress: _pickupAddress,
-                      onAddressComplete: (address) {
-                        setState(() {
-                          _pickupAddress = address;
-                          _pickupAddressError = null;
-                        });
-                      },
-                    ),
-                    if (_pickupAddressError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          _pickupAddressError!,
-                          style:
-                              const TextStyle(color: Colors.red, fontSize: 13),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-
-              // Submit Button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isSubmitting ? null : _submitApplication,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: mainColor,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 3,
-                  ),
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2.5,
-                          ),
-                        )
-                      : Text(
-                          'chef_application.submit'.tr(),
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Note
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orange.shade100),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline,
-                        color: Colors.orange.shade600, size: 20),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'chef_application.pending_approval'.tr(),
-                        style: TextStyle(
-                          color: Colors.orange.shade800,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-            ],
+        backgroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black87, size: 20),
+          onPressed: () {
+            if (_currentStep == 1) {
+              setState(() => _currentStep = 0);
+            } else {
+              Navigator.pop(context);
+            }
+          },
+        ),
+        title: Text(
+          _currentStep == 0 ? 'Start Selling' : 'Create Seller Profile',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.black87,
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
           ),
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: _currentStep == 0 ? _buildStep1BusinessType() : _buildStep2ProfileDetails(),
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────
+  // STEP 1: Select Business Type
+  // ─────────────────────────────────────────
+  Widget _buildStep1BusinessType() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Choose your business type',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF111827),
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Select how you want to share your food with the Odlua community.',
+            style: TextStyle(fontSize: 14, color: Colors.grey.shade600, height: 1.4),
+          ),
+          const SizedBox(height: 24),
+
+          // ── Taste Pillars (Restaurants & Bakeries) ──
+          Text(
+            'tab_taste'.tr(),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: mainColor,
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          _buildBusinessTypeCard(
+            type: 'cultural_restaurant',
+            emoji: '🏛️',
+            title: 'seller_type_restaurant'.tr(),
+            description: 'Share your authentic cultural menu & heritage cuisine.',
+          ),
+          const SizedBox(height: 12),
+
+          _buildBusinessTypeCard(
+            type: 'bakery',
+            emoji: '🥐',
+            title: 'seller_type_bakery'.tr(),
+            description: 'Sell your fresh bakes, pastries, desserts & sweet treats.',
+          ),
+          const SizedBox(height: 20),
+
+          // ── Discover Pillars (Farms, Beekeepers, Producers & Shops) ──
+          Text(
+            'tab_discover'.tr(),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF6E9A5A),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          _buildBusinessTypeCard(
+            type: 'farm',
+            emoji: '🌾',
+            title: 'seller_type_farm'.tr(),
+            description: 'Offer fresh local produce, seasonal fruits & vegetables.',
+          ),
+          const SizedBox(height: 12),
+
+          _buildBusinessTypeCard(
+            type: 'beekeeper',
+            emoji: '🐝',
+            title: 'seller_type_beekeeper'.tr(),
+            description: 'Pure local honey, honeycomb & natural bee products.',
+          ),
+          const SizedBox(height: 12),
+
+          _buildBusinessTypeCard(
+            type: 'producer',
+            emoji: '🫒',
+            title: 'seller_type_producer'.tr(),
+            description: 'Handcrafted olive oils, cheeses, preserves & spices.',
+          ),
+          const SizedBox(height: 12),
+
+          _buildBusinessTypeCard(
+            type: 'shop',
+            emoji: '🏪',
+            title: 'seller_type_specialty_shop'.tr(),
+            description: 'Imported ingredients, authentic pantry goods & deli items.',
+          ),
+          const SizedBox(height: 20),
+
+          // Home Chef Community Notice
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFBEFD6),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFF6D99E)),
+            ),
+            child: Row(
+              children: [
+                const Text('🧑‍🍳', style: TextStyle(fontSize: 24)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'home_chef_notice'.tr(),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF173B2F),
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton(
+              onPressed: () {
+                setState(() => _currentStep = 1);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: mainColor,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Flexible(
+                    child: Text(
+                      'Continue',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBusinessTypeCard({
+    required String type,
+    required String emoji,
+    required String title,
+    required String description,
+    String? badge,
+  }) {
+    final isSelected = _selectedBusinessType == type;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedBusinessType = type),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? mainColor : Colors.grey.shade200,
+            width: isSelected ? 2.2 : 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isSelected ? mainColor.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.03),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: isSelected ? mainColor.withValues(alpha: 0.1) : const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              alignment: Alignment.center,
+              child: Text(emoji, style: const TextStyle(fontSize: 28)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        title,
+                        softWrap: true,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1F2937),
+                        ),
+                      ),
+                      if (badge != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: mainColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            badge,
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: mainColor),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    description,
+                    style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600, height: 1.3),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Icon(
+              isSelected ? Icons.check_circle_rounded : Icons.radio_button_off_rounded,
+              color: isSelected ? mainColor : Colors.grey.shade400,
+              size: 24,
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildSectionCard({
-    required String title,
-    required IconData icon,
-    required Widget child,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  // ─────────────────────────────────────────
+  // STEP 2: Profile Details
+  // ─────────────────────────────────────────
+  Widget _buildStep2ProfileDetails() {
+    return Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        physics: const BouncingScrollPhysics(),
         children: [
+          // Business / Chef Name
+          _buildFieldLabel('Business / Chef Name *'),
+          TextFormField(
+            controller: _businessNameController,
+            decoration: _inputDecoration(
+              hint: 'e.g. Fatima\'s Kitchen, Al Dar Restaurant',
+              icon: Iconsax.shop,
+            ),
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter your business or chef name' : null,
+          ),
+          const SizedBox(height: 20),
+
+          // Primary Cultural Region (Text only, 7 regions per Task 19)
+          _buildFieldLabel('choose_region'.tr()),
+          SizedBox(
+            height: 44,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _culturalRegions.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final regionKey = _culturalRegions[index];
+                final isSelected = _selectedCuisine == regionKey;
+                return ChoiceChip(
+                  label: Text(regionKey.tr()),
+                  selected: isSelected,
+                  selectedColor: mainColor,
+                  backgroundColor: Colors.white,
+                  labelStyle: TextStyle(
+                    color: isSelected ? Colors.white : Colors.black87,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 13,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: isSelected ? mainColor : Colors.grey.shade300,
+                    ),
+                  ),
+                  onSelected: (val) {
+                    if (val) setState(() => _selectedCuisine = regionKey);
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Bio / Description
+          _buildFieldLabel('About your kitchen / story'),
+          TextFormField(
+            controller: _bioController,
+            maxLines: 3,
+            decoration: _inputDecoration(
+              hint: 'I cook traditional Algerian dishes with love, using family recipes passed down through generations...',
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Pickup Location Setup (Once for all future dishes!)
           Row(
             children: [
+              Expanded(child: _buildFieldLabel('Pickup Location *')),
+              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: mainColor.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
+                  color: Colors.green.shade50,
+                  borderRadius: BorderRadius.circular(6),
                 ),
-                child: Icon(icon, color: mainColor, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.black87,
+                child: Text(
+                  'One-time setup',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.green.shade700),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          child,
+          Text(
+            'Your pickup address is saved here so you never have to re-enter it when adding food.',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 8),
+          LocationSelectorWidget(
+            initialAddress: _pickupAddress,
+            onAddressComplete: (address) {
+              setState(() {
+                _pickupAddress = address;
+                _addressError = null;
+              });
+            },
+          ),
+          if (_addressError != null) ...[
+            const SizedBox(height: 6),
+            Text(_addressError!, style: TextStyle(color: Colors.red.shade600, fontSize: 12)),
+          ],
+          const SizedBox(height: 20),
+
+          // Operating Days
+          _buildFieldLabel('Usually Cooks / Open Days'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _allDays.map((day) {
+              final isSelected = _selectedDays.contains(day);
+              return FilterChip(
+                label: Text(day),
+                selected: isSelected,
+                selectedColor: mainColor.withValues(alpha: 0.15),
+                checkmarkColor: mainColor,
+                backgroundColor: Colors.white,
+                labelStyle: TextStyle(
+                  color: isSelected ? mainColor : Colors.black87,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 12.5,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: BorderSide(
+                    color: isSelected ? mainColor : Colors.grey.shade300,
+                  ),
+                ),
+                onSelected: (selected) {
+                  setState(() {
+                    if (selected) {
+                      _selectedDays.add(day);
+                    } else {
+                      _selectedDays.remove(day);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 20),
+
+          // Pickup time estimate & Next available
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFieldLabel('Pickup Time'),
+                    TextFormField(
+                      controller: _pickupMinutesController,
+                      decoration: _inputDecoration(hint: '10-15 min', icon: Iconsax.clock),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFieldLabel('Next Available'),
+                    TextFormField(
+                      controller: _nextAvailableController,
+                      decoration: _inputDecoration(hint: 'Today, 17:00', icon: Iconsax.calendar),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Accepted Payment Methods
+          _buildFieldLabel('Accepted Payment Methods'),
+          Wrap(
+            spacing: 8,
+            children: _allPayments.map((p) {
+              final isSelected = _selectedPayments.contains(p);
+              return FilterChip(
+                label: Text(p),
+                selected: isSelected,
+                selectedColor: mainColor.withValues(alpha: 0.15),
+                checkmarkColor: mainColor,
+                backgroundColor: Colors.white,
+                labelStyle: TextStyle(
+                  color: isSelected ? mainColor : Colors.black87,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: BorderSide(color: isSelected ? mainColor : Colors.grey.shade300),
+                ),
+                onSelected: (selected) {
+                  setState(() {
+                    if (selected) {
+                      _selectedPayments.add(p);
+                    } else if (_selectedPayments.length > 1) {
+                      _selectedPayments.remove(p);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 20),
+
+          // Spoken Languages
+          _buildFieldLabel('Languages Spoken'),
+          Wrap(
+            spacing: 8,
+            children: _allLanguages.map((lang) {
+              final isSelected = _selectedLanguages.contains(lang);
+              return FilterChip(
+                label: Text(lang),
+                selected: isSelected,
+                selectedColor: mainColor.withValues(alpha: 0.15),
+                checkmarkColor: mainColor,
+                backgroundColor: Colors.white,
+                labelStyle: TextStyle(
+                  color: isSelected ? mainColor : Colors.black87,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: BorderSide(color: isSelected ? mainColor : Colors.grey.shade300),
+                ),
+                onSelected: (selected) {
+                  setState(() {
+                    if (selected) {
+                      _selectedLanguages.add(lang);
+                    } else if (_selectedLanguages.length > 1) {
+                      _selectedLanguages.remove(lang);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 32),
+
+          // Submit Button
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton(
+              onPressed: _isSubmitting ? null : _submitApplication,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: mainColor,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: _isSubmitting
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                    )
+                  : const Text(
+                      'Create Seller Profile',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 24),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFieldLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF374151),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({required String hint, IconData? icon}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
+      prefixIcon: icon != null ? Icon(icon, color: Colors.grey.shade500, size: 20) : null,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: mainColor, width: 1.8),
       ),
     );
   }
