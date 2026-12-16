@@ -22,6 +22,8 @@ import 'package:odlua/layout/profile/saved_addresses.dart';
 import 'package:odlua/layout/profile/support/contact_support/contact_support_screen.dart';
 import 'package:odlua/layout/profile/support/help_center/help_center_screen.dart';
 import 'package:odlua/layout/authentication/chef_application/chef_application_screen.dart';
+import 'package:odlua/layout/seller/business_onboarding/business_application_service.dart';
+import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
@@ -361,12 +363,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     // ── START SELLING ON ODLUA (Page 12 #4) ──
                     if (!_isChef) ...[
                       GestureDetector(
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ChefApplicationScreen(userData: userData),
-                          ),
-                        ).then((_) => _fetchUserData()),
+                        onTap: () => BusinessApplicationService.isEligible(userData)
+                            ? BusinessOnboardingFlow.open(context, userData: userData)
+                                .then((_) => _fetchUserData())
+                            : Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ChefApplicationScreen(userData: userData),
+                                ),
+                              ).then((_) => _fetchUserData()),
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
@@ -433,10 +438,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _buildCard(
                         icon: Iconsax.setting_2,
                         title: 'business_settings'.tr(),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => ChefApplicationScreen(userData: userData)),
-                        ).then((_) => _fetchUserData()),
+                        onTap: () => BusinessApplicationService.isEligible(userData)
+                            ? BusinessOnboardingFlow.open(context, userData: userData)
+                                .then((_) => _fetchUserData())
+                            : Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => ChefApplicationScreen(userData: userData)),
+                              ).then((_) => _fetchUserData()),
                       ),
                       const SizedBox(height: 20),
                     ],

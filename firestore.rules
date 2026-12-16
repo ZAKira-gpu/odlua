@@ -21,6 +21,20 @@ service cloud.firestore {
       allow write: if request.auth != null && request.resource.data.chefId == request.auth.uid;
     }
     
+    // Taste & Discover business applications.
+    // Owner can read and edit while draft / rejected, and can submit
+    // (status -> under_review). Only the Odlua team (console/admin) can
+    // set approved / rejected.
+    match /business_applications/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId &&
+        request.resource.data.status in ['draft', 'under_review'];
+      allow update: if request.auth != null && request.auth.uid == userId &&
+        resource.data.status in ['draft', 'rejected'] &&
+        request.resource.data.status in ['draft', 'under_review'];
+      allow delete: if false;
+    }
+
     // Users collection - users can read/write their own data
     match /users/{userId} {
       allow read: if request.auth != null;
