@@ -7,7 +7,6 @@
 // ─────────────────────────────────────────
 
 import 'dart:async';
-import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -34,8 +33,8 @@ import 'package:odlua/utils/notifications/deep_link_handler.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
 import 'package:odlua/utils/services/daily_quantity_refresh_service.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/services/app_update_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -48,7 +47,8 @@ class App extends StatefulWidget {
 
 class _AppState extends State<App> {
   bool _showSplash = true;
-  _VersionCheckResult? _versionResult;
+  UpdateRequirement? _versionResult;
+  StreamSubscription<UpdateRequirement>? _updateSub;
   bool _hasSeenOnboarding = false;
   late final Future<void> _initFuture;
 
@@ -56,6 +56,21 @@ class _AppState extends State<App> {
   void initState() {
     super.initState();
     _initFuture = _runParallelInit();
+    // Live listener: if the minimum version is raised in Firestore while the
+    // app is open, the update screen appears immediately (and disappears if
+    // the requirement is switched off again).
+    _updateSub = AppUpdateService.instance.watch().listen((req) {
+      if (!mounted) return;
+      if (req.required != (_versionResult?.required ?? false)) {
+        setState(() => _versionResult = req);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _updateSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _runParallelInit() async {
@@ -63,18 +78,15 @@ class _AppState extends State<App> {
     // 1. Version check
     try {
       DebugHelper.logInfo('📦 Starting version check...');
-      _versionResult = await _checkVersionRequirement().timeout(
-        const Duration(seconds: 3),
-        onTimeout: () => null,
-      );
+      _versionResult = await AppUpdateService.instance.check();
       DebugHelper.logInfo(
-          '✅ Version check done: ${_versionResult?.requiresForceUpdate}');
+          '✅ Version check done: ${_versionResult?.required}');
     } catch (e) {
       DebugHelper.logError('Version check error: $e');
       _versionResult = null;
     }
 
-    if (_versionResult?.requiresForceUpdate == true) {
+    if (_versionResult?.required == true) {
       if (mounted) setState(() {});
       return;
     }
@@ -94,111 +106,6 @@ class _AppState extends State<App> {
 
     DebugHelper.logInfo('🏁 _runParallelInit complete');
     if (mounted) setState(() {});
-  }
-
-  Future<_VersionCheckResult?> _checkVersionRequirement() async {
-    try {
-      // Get current app version
-      final packageInfo = await PackageInfo.fromPlatform();
-      final currentVersion = packageInfo.version;
-
-      // Fetch version control config from Firestore
-      final doc = await FirebaseFirestore.instance
-          .collection('app_config')
-          .doc('version_control')
-          .get()
-          .timeout(const Duration(seconds: 3));
-
-      if (!doc.exists) {
-        DebugHelper.logWarning('Version control document does not exist');
-        return null; // No restriction if doc doesn't exist
-      }
-
-      final data = doc.data()!;
-      final forceUpdate = data['forceUpdate'] as bool? ?? false;
-
-      if (!forceUpdate) {
-        return null; // No force update required
-      }
-
-      // Get platform-specific minimum version
-      String? minimumVersion;
-      if (Platform.isAndroid) {
-        minimumVersion = data['minimumAndroidVersion'] as String?;
-      } else if (Platform.isIOS) {
-        minimumVersion = data['minimumIOSVersion'] as String?;
-      }
-
-      if (minimumVersion == null) {
-        return null; // No minimum version set for this platform
-      }
-
-      // Simple version comparison (assumes format like "2.1.0")
-      // Split by dots and compare each part numerically
-      final currentParts = currentVersion.split('.').map(int.parse).toList();
-      final minimumParts = minimumVersion.split('.').map(int.parse).toList();
-
-      // Compare version parts
-      for (int i = 0; i < minimumParts.length; i++) {
-        if (i >= currentParts.length) {
-          // Current version has fewer parts, so it's lower
-          return _VersionCheckResult(
-            requiresForceUpdate: true,
-            updateMessage: _getLocalizedUpdateMessage(data),
-            storeUrl: _getStoreUrl(data),
-          );
-        }
-        if (currentParts[i] < minimumParts[i]) {
-          return _VersionCheckResult(
-            requiresForceUpdate: true,
-            updateMessage: _getLocalizedUpdateMessage(data),
-            storeUrl: _getStoreUrl(data),
-          );
-        }
-        if (currentParts[i] > minimumParts[i]) {
-          return null; // Current version is higher, no update needed
-        }
-      }
-
-      // All parts equal, no update needed
-      return null;
-    } catch (e) {
-      DebugHelper.logWarning('Version check failed: $e');
-      return null; // On any error, allow app to proceed
-    }
-  }
-
-  String _getLocalizedUpdateMessage(Map<String, dynamic> data) {
-    final updateMessage = data['updateMessage'] as Map<String, dynamic>?;
-    if (updateMessage == null) {
-      return 'A new version is available. Please update to continue.';
-    }
-
-    // Get current locale
-    final locale = context.locale.languageCode;
-    return updateMessage[locale] as String? ??
-        updateMessage['en'] as String? ??
-        'A new version is available. Please update to continue.';
-  }
-
-  String _getStoreUrl(Map<String, dynamic> data) {
-    final storeUrls = data['storeUrls'] as Map<String, dynamic>?;
-    String url = '';
-    if (storeUrls != null) {
-      if (Platform.isAndroid) {
-        url = storeUrls['android'] as String? ?? '';
-      } else if (Platform.isIOS) {
-        url = storeUrls['ios'] as String? ?? '';
-      }
-    }
-    if (url.isEmpty) {
-      if (Platform.isAndroid) {
-        url = 'https://play.google.com/store/apps/details?id=com.app.odlua';
-      } else if (Platform.isIOS) {
-        url = 'https://apps.apple.com/app/odlua/id6740000000';
-      }
-    }
-    return url;
   }
 
   @override
@@ -222,22 +129,10 @@ class _AppState extends State<App> {
   }
 }
 
-class _VersionCheckResult {
-  final bool requiresForceUpdate;
-  final String updateMessage;
-  final String storeUrl;
-
-  _VersionCheckResult({
-    required this.requiresForceUpdate,
-    required this.updateMessage,
-    required this.storeUrl,
-  });
-}
-
 /// Wrapper widget to handle deep link processing after navigator is ready
 class _MainAppWithDeepLinkHandler extends StatefulWidget {
   final bool hasSeenOnboarding;
-  final _VersionCheckResult? versionResult;
+  final UpdateRequirement? versionResult;
   final bool showSplash;
   final Future<void> initFuture;
   final VoidCallback onSplashComplete;
@@ -300,9 +195,20 @@ class _MainAppWithDeepLinkHandlerState
           builder: (context, child) {
             final mq = MediaQuery.of(context);
             final clampedScale = mq.textScaler.scale(1.0).clamp(0.85, 1.2);
+            final mustUpdate =
+                !widget.showSplash && widget.versionResult?.required == true;
             return MediaQuery(
               data: mq.copyWith(textScaler: TextScaler.linear(clampedScale)),
-              child: child ?? const SizedBox.shrink(),
+              // The update gate sits above the navigator, so it covers every
+              // screen (including ones pushed on top of home) and can't be
+              // dismissed with the back button.
+              child: mustUpdate
+                  ? ForceUpdateScreen(
+                      updateMessage: widget.versionResult!
+                          .messageFor(context.locale.languageCode),
+                      storeUrl: widget.versionResult!.storeUrl,
+                    )
+                  : (child ?? const SizedBox.shrink()),
             );
           },
           onGenerateRoute: (settings) {
@@ -335,12 +241,7 @@ class _MainAppWithDeepLinkHandlerState
               // Base App Canvas (underneath splash, matches prototype .home #FFFDF8)
               if (!widget.showSplash)
                 RepaintBoundary(
-                  child: widget.versionResult?.requiresForceUpdate == true
-                      ? ForceUpdateScreen(
-                          updateMessage: widget.versionResult!.updateMessage,
-                          storeUrl: widget.versionResult!.storeUrl,
-                        )
-                      : !_hasSeenOnboarding
+                  child: !_hasSeenOnboarding
                           ? OnboardingScreen(
                               onFinished: () async {
                                 await OnboardingHelper.markOnboardingComplete();
