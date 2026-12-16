@@ -252,6 +252,14 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
       case 'network-request-failed':
         return 'network_error'.tr();
       default:
+        final msg = (e.message ?? '').toLowerCase();
+        if (e.code == 'unknown' ||
+            e.code == 'internal-error' ||
+            msg.contains('internal error') ||
+            msg.contains('error code:39') ||
+            msg.contains('17499')) {
+          return 'phone_sms_unavailable'.tr();
+        }
         return e.message ?? 'verification_failed'.tr();
     }
   }

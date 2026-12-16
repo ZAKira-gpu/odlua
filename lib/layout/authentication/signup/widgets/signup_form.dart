@@ -168,7 +168,17 @@ class _SignupFormState extends State<SignupForm> {
                 _phoneErrorText = 'too_many_attempts_blocked'.tr();
                 break;
               default:
-                _phoneErrorText = e.message ?? 'signup_err_phone_invalid'.tr();
+                final msg = (e.message ?? '').toLowerCase();
+                if (e.code == 'unknown' ||
+                    e.code == 'internal-error' ||
+                    msg.contains('internal error') ||
+                    msg.contains('error code:39') ||
+                    msg.contains('17499')) {
+                  _phoneErrorText = 'phone_sms_unavailable'.tr();
+                } else {
+                  _phoneErrorText =
+                      e.message ?? 'signup_err_phone_invalid'.tr();
+                }
             }
           });
         },

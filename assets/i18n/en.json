@@ -141,6 +141,7 @@
   "continue_with_phone": "Continue with Phone",
   "fill_all_fields": "Please fill all fields",
   "verification_failed": "Verification failed",
+  "phone_sms_unavailable": "We couldn't send the SMS to this number right now. Please wait a few minutes and try again, or use another number.",
   "data_error": "Error loading user data",
   "get_location": "Get Location",
   "location_set": "Location Set",

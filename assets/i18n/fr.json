@@ -222,6 +222,7 @@
   "login_with_phone_to_continue": "Connectez-vous avec votre téléphone pour continuer",
   "user_not_found": "Utilisateur non trouvé",
   "verification_failed": "Échec de la vérification",
+  "phone_sms_unavailable": "Impossible d'envoyer le SMS à ce numéro pour le moment. Veuillez patienter quelques minutes et réessayer, ou utiliser un autre numéro.",
   "verification_error": "Une erreur de vérification s'est produite",
   "code_sent_to": "Code envoyé à",
   "resend_in_seconds": "Nouveau code dans {} s",

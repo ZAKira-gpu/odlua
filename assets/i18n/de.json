@@ -230,6 +230,7 @@
   "preorder": "Vorbestellen",
   "user_not_found": "Benutzer nicht gefunden",
   "verification_failed": "Verifizierung fehlgeschlagen",
+  "phone_sms_unavailable": "Wir konnten gerade keine SMS an diese Nummer senden. Bitte warte ein paar Minuten und versuche es erneut oder nutze eine andere Nummer.",
   "verification_error": "Verifizierungsfehler ist aufgetreten",
   "code_sent_to": "Code gesendet an",
   "resend_in_seconds": "Neuer Code in {} Sek.",
