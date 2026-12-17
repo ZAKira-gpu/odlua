@@ -11,7 +11,6 @@
 // ─────────────────────────────────────────
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:ui' as ui;
@@ -20,6 +19,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_application_service.dart';
@@ -340,7 +340,13 @@ class _BusinessOnboardingFlowState extends State<BusinessOnboardingFlow> {
       await _saveDraft();
     } catch (e) {
       DebugHelper.logError('Document upload failed: $e');
-      if (mounted) boSnack(context, 'bo_err_upload'.tr());
+      // Show the technical reason too, so testers can report it.
+      final reason = e is FirebaseException
+          ? e.code
+          : e is PlatformException
+              ? e.code
+              : e.runtimeType.toString();
+      if (mounted) boSnack(context, '${'bo_err_upload'.tr()} ($reason)');
     } finally {
       if (mounted) setState(() => _uploadingKey = null);
     }
