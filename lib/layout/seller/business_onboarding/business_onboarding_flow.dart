@@ -822,29 +822,13 @@ class _BusinessOnboardingFlowState extends State<BusinessOnboardingFlow> {
 
   Future<void> _editNumber(
       String titleKey, double current, String unit, void Function(double) apply) async {
-    final ctrl = TextEditingController(text: _fmt(current));
+    // The dialog owns its controller, so it is disposed only after the
+    // closing animation ends (disposing it here crashed on Cancel).
     final result = await showDialog<double>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: BoColors.card,
-        title: Text(titleKey.tr()),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(suffixText: unit),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('cancel'.tr())),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(ctx, double.tryParse(ctrl.text.replaceAll(',', '.'))),
-            child: Text('save'.tr()),
-          ),
-        ],
-      ),
+      builder: (_) => _NumberDialog(title: titleKey.tr(), initial: _fmt(current), unit: unit),
     );
-    ctrl.dispose();
+    if (!mounted) return;
     if (result != null && result >= 0) setState(() => apply(result));
   }
 
@@ -1183,6 +1167,48 @@ class Uint8ListHolder {
 // ─────────────────────────────────────────
 // Intro page: "Sell on Odlua"
 // ─────────────────────────────────────────
+class _NumberDialog extends StatefulWidget {
+  final String title;
+  final String initial;
+  final String unit;
+  const _NumberDialog({required this.title, required this.initial, required this.unit});
+
+  @override
+  State<_NumberDialog> createState() => _NumberDialogState();
+}
+
+class _NumberDialogState extends State<_NumberDialog> {
+  late final TextEditingController _ctrl = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: BoColors.card,
+      title: Text(widget.title),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(suffixText: widget.unit),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text('cancel'.tr())),
+        TextButton(
+          onPressed: () =>
+              Navigator.pop(context, double.tryParse(_ctrl.text.replaceAll(',', '.'))),
+          child: Text('save'.tr()),
+        ),
+      ],
+    );
+  }
+}
+
 class _IntroPage extends StatelessWidget {
   final VoidCallback onClose;
   final ValueChanged<String> onPick;

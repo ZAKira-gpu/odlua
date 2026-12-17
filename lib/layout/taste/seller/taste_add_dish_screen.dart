@@ -1,8 +1,8 @@
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Screen: Add / edit a dish (Taste seller). Photos, name, price, unit,
 // menu section, allergens (required) and optional details.
 // Writes `dishes` docs compatible with the rest of the app.
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -166,7 +166,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
           TextField(
             controller: extra,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: 'ts_size_extra'.tr(), prefixText: '+€ '),
+            decoration: InputDecoration(labelText: 'ts_size_extra'.tr(), prefixText: '+â‚¬ '),
           ),
         ]),
         actions: [
@@ -179,8 +179,6 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
       setState(() => _sizes.add(DishOption(
           label.text.trim(), double.tryParse(extra.text.replaceAll(',', '.')) ?? 0)));
     }
-    label.dispose();
-    extra.dispose();
   }
 
   Future<void> _save() async {
@@ -332,7 +330,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                           controller: _price,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                          decoration: tsInputDecoration('0.00').copyWith(prefixText: '€ '),
+                          decoration: tsInputDecoration('0.00').copyWith(prefixText: 'â‚¬ '),
                         ),
                       ]),
                     ),
@@ -386,7 +384,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                     BoChip(
                       label: _allergens.isEmpty
                           ? 'select_allergens'.tr()
-                          : '${_allergens.map(allergenLabel).join(', ')} ✎',
+                          : '${_allergens.map(allergenLabel).join(', ')} âœŽ',
                       selected: _allergens.isNotEmpty,
                       onTap: _pickAllergens,
                     ),

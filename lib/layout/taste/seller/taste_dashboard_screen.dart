@@ -1,8 +1,8 @@
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Screen: Taste seller dashboard. Header with live store status,
 // tabs Orders / Menu / Offers & promotion. Opens the new-order alert
 // automatically when a new order arrives while the dashboard is visible.
-// ─────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 import 'dart:async';
 import 'dart:io';
@@ -230,7 +230,7 @@ class _TasteDashboardScreenState extends State<TasteDashboardScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 50),
             child: Column(children: [
-              const Text('🍽️', style: TextStyle(fontSize: 40)),
+              const Text('ðŸ½ï¸', style: TextStyle(fontSize: 40)),
               const SizedBox(height: 8),
               Text(_showDone ? 'ts_no_done'.tr() : 'ts_no_active'.tr(),
                   textAlign: TextAlign.center, style: const TextStyle(color: BoColors.muted)),
@@ -306,7 +306,7 @@ class _OrderCard extends StatelessWidget {
               children: [
                 Row(children: [
                   Flexible(
-                    child: Text('${o.numberLabel} · ${o.customerName}',
+                    child: Text('${o.numberLabel} Â· ${o.customerName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BoColors.text)),
@@ -316,7 +316,7 @@ class _OrderCard extends StatelessWidget {
                 ]),
                 const SizedBox(height: 4),
                 Text(
-                  '${o.items.map((i) => '${i.qty}× ${i.name}').join(', ')} · ${eur(context, o.total)}',
+                  '${o.items.map((i) => '${i.qty}Ã— ${i.name}').join(', ')} Â· ${eur(context, o.total)}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 13, color: BoColors.muted),
@@ -337,7 +337,7 @@ class _OrderCard extends StatelessWidget {
   }
 }
 
-// ── Status sheet ───────────────────────────────────────────
+// â”€â”€ Status sheet â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Future<void> showStoreStatusSheet(BuildContext context, TasteKitchen k) {
   return showModalBottomSheet(
     context: context,
@@ -419,7 +419,7 @@ Future<void> showStoreStatusSheet(BuildContext context, TasteKitchen k) {
   );
 }
 
-// ── Menu tab ───────────────────────────────────────────────
+// â”€â”€ Menu tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 class _MenuTab extends StatelessWidget {
   final TasteKitchen kitchen;
   final Stream<List<TasteDish>> menu;
@@ -539,7 +539,7 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-// ── Offers & promotion tab ─────────────────────────────────
+// â”€â”€ Offers & promotion tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 class _OffersTab extends StatelessWidget {
   final TasteKitchen kitchen;
   const _OffersTab({required this.kitchen});
@@ -566,7 +566,7 @@ class _OffersTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                const Text('🥡', style: TextStyle(fontSize: 22)),
+                const Text('ðŸ¥¡', style: TextStyle(fontSize: 22)),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text('ts_eod_box'.tr(),
@@ -741,7 +741,7 @@ class _OffersTab extends StatelessWidget {
                 TextField(
                   controller: priceCtl,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: tsInputDecoration('ts_eod_price_hint'.tr()).copyWith(prefixText: '€ '),
+                  decoration: tsInputDecoration('ts_eod_price_hint'.tr()).copyWith(prefixText: 'â‚¬ '),
                 ),
                 const SizedBox(height: 16),
                 BoPrimaryButton(label: 'save'.tr(), onPressed: () => Navigator.pop(ctx, true)),
@@ -752,7 +752,6 @@ class _OffersTab extends StatelessWidget {
       ),
     );
     final p = double.tryParse(priceCtl.text.replaceAll(',', '.')) ?? 0;
-    priceCtl.dispose();
     if (ok == true) {
       await TasteService.instance.updateMyKitchen({
         'endOfDayBox': {...box, 'enabled': true, 'from': f, 'to': t, 'boxes': n, 'price': p},
@@ -763,7 +762,7 @@ class _OffersTab extends StatelessWidget {
   Future<void> _sharePoster(BuildContext context) async {
     // Poppins has no Arabic glyphs: print the poster text in English for Arabic.
     final ar = context.locale.languageCode == 'ar';
-    final line = ar ? 'Order online · pick up here' : 'ts_poster_line'.tr();
+    final line = ar ? 'Order online Â· pick up here' : 'ts_poster_line'.tr();
     final scan = ar ? 'Scan to see our menu' : 'ts_poster_scan'.tr();
     try {
       final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Poppins-Bold.ttf'));
