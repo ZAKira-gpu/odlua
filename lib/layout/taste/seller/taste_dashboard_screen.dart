@@ -1,0 +1,821 @@
+// ─────────────────────────────────────────
+// Screen: Taste seller dashboard. Header with live store status,
+// tabs Orders / Menu / Offers & promotion. Opens the new-order alert
+// automatically when a new order arrives while the dashboard is visible.
+// ─────────────────────────────────────────
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
+import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
+import 'package:odlua/layout/taste/kitchen_page.dart';
+import 'package:odlua/layout/taste/seller/new_order_alert_screen.dart';
+import 'package:odlua/layout/taste/seller/seller_order_details_screen.dart';
+import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
+import 'package:odlua/layout/taste/taste_models.dart';
+import 'package:odlua/layout/taste/taste_service.dart';
+import 'package:odlua/layout/taste/taste_widgets.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+
+class TasteDashboardScreen extends StatefulWidget {
+  const TasteDashboardScreen({super.key});
+
+  @override
+  State<TasteDashboardScreen> createState() => _TasteDashboardScreenState();
+}
+
+class _TasteDashboardScreenState extends State<TasteDashboardScreen> {
+  final String _uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+  late final Stream<TasteKitchen?> _kitchen = TasteService.instance.watchKitchen(_uid);
+  late final Stream<List<TasteOrder>> _orders = TasteService.instance.watchKitchenOrders(_uid);
+  late final Stream<List<TasteDish>> _menu = TasteService.instance.watchMenu(_uid);
+  StreamSubscription<List<TasteOrder>>? _alertSub;
+  final _seen = <String>{};
+  bool _firstSnapshot = true;
+  bool _alertOpen = false;
+  int _tab = 0;
+  bool _showDone = false;
+  TasteKitchen? _k;
+
+  @override
+  void initState() {
+    super.initState();
+    _alertSub = TasteService.instance.watchKitchenOrders(_uid).listen(_onOrders);
+  }
+
+  @override
+  void dispose() {
+    _alertSub?.cancel();
+    super.dispose();
+  }
+
+  void _onOrders(List<TasteOrder> list) {
+    final fresh = list.where((o) => o.status == TasteOrderStatus.pending && !o.isExpired && !_seen.contains(o.id));
+    final newOnes = fresh.toList();
+    _seen.addAll(list.map((o) => o.id));
+    if (_firstSnapshot) {
+      _firstSnapshot = false;
+      // Orders still waiting when the dashboard opens: show the most recent one.
+      if (newOnes.isEmpty) return;
+    }
+    if (newOnes.isEmpty || _alertOpen || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _alertOpen = true;
+    SystemSound.play(SystemSoundType.alert);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => NewOrderAlertScreen(order: newOnes.first, defaultMinutes: _k?.prepMinutes ?? 20),
+      ),
+    ).whenComplete(() => _alertOpen = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<TasteKitchen?>(
+      stream: _kitchen,
+      builder: (context, ks) {
+        final k = ks.data;
+        _k = k;
+        if (k == null) {
+          return const Scaffold(
+            backgroundColor: BoColors.bg,
+            body: Center(child: CircularProgressIndicator(color: BoColors.green)),
+          );
+        }
+        return StreamBuilder<List<TasteOrder>>(
+          stream: _orders,
+          builder: (context, os) {
+            final orders = os.data ?? const <TasteOrder>[];
+            final active = orders.where((o) => o.isActive && !o.isExpired).toList();
+            final today = todayKey();
+            final doneToday = orders
+                .where((o) => !o.isActive || o.isExpired)
+                .where((o) => o.createdAt != null && todayKey(o.createdAt) == today)
+                .toList();
+            return Scaffold(
+              backgroundColor: BoColors.bg,
+              body: SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    _header(k),
+                    _tabs(active.length),
+                    Expanded(
+                      child: switch (_tab) {
+                        0 => _ordersTab(k, active, doneToday),
+                        1 => _MenuTab(kitchen: k, menu: _menu),
+                        _ => _OffersTab(kitchen: k),
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _header(TasteKitchen k) {
+    final (String label, Color dot) = switch (k.storeStatus) {
+      StoreStatus.busy => ('ts_status_busy'.tr(), TsColors.amber),
+      StoreStatus.paused => ('ts_status_paused'.tr(), TsColors.red),
+      _ => k.isOpenNow ? ('ts_status_open'.tr(), TsColors.openGreen) : ('ts_closed'.tr(), BoColors.muted),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Dashboard'.tr(),
+                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BoColors.text)),
+                Text(k.name, style: const TextStyle(fontSize: 14, color: BoColors.muted)),
+              ],
+            ),
+          ),
+          Material(
+            color: BoColors.card,
+            shape: const StadiumBorder(side: BorderSide(color: BoColors.border)),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: () => showStoreStatusSheet(context, k),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.circle, size: 10, color: dot),
+                  const SizedBox(width: 6),
+                  Text(label, style: const TextStyle(fontWeight: FontWeight.w800, color: BoColors.text)),
+                  const Icon(Icons.keyboard_arrow_down_rounded, color: BoColors.text),
+                ]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabs(int activeCount) {
+    final labels = [
+      activeCount > 0 ? '${'ts_tab_orders'.tr()} ($activeCount)' : 'ts_tab_orders'.tr(),
+      'ts_tab_menu'.tr(),
+      'ts_tab_offers'.tr(),
+    ];
+    return Container(
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: BoColors.border))),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: InkWell(
+                onTap: () => setState(() => _tab = i),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: _tab == i ? BoColors.terracotta : Colors.transparent, width: 3),
+                    ),
+                  ),
+                  child: Text(labels[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: _tab == i ? BoColors.text : BoColors.muted)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ordersTab(TasteKitchen k, List<TasteOrder> active, List<TasteOrder> done) {
+    final list = _showDone ? done : active;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      children: [
+        Row(children: [
+          BoChip(
+            label: '${'ts_active'.tr()} (${active.length})',
+            selected: !_showDone,
+            onTap: () => setState(() => _showDone = false),
+          ),
+          const SizedBox(width: 8),
+          BoChip(
+            label: '${'ts_done_today'.tr()} (${done.length})',
+            selected: _showDone,
+            onTap: () => setState(() => _showDone = true),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 50),
+            child: Column(children: [
+              const Text('🍽️', style: TextStyle(fontSize: 40)),
+              const SizedBox(height: 8),
+              Text(_showDone ? 'ts_no_done'.tr() : 'ts_no_active'.tr(),
+                  textAlign: TextAlign.center, style: const TextStyle(color: BoColors.muted)),
+            ]),
+          ),
+        for (final o in list) ...[
+          _OrderCard(order: o, kitchen: k),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+}
+
+class _OrderCard extends StatelessWidget {
+  final TasteOrder order;
+  final TasteKitchen kitchen;
+  const _OrderCard({required this.order, required this.kitchen});
+
+  @override
+  Widget build(BuildContext context) {
+    final o = order;
+    final pill = tasteStatusPill(o);
+    final isNew = o.status == TasteOrderStatus.pending && !o.isExpired;
+    String line2;
+    if (isNew) {
+      final left = o.acceptDeadline?.difference(DateTime.now()).inMinutes ?? kAcceptWindowMinutes;
+      line2 = 'ts_accept_within'.tr(args: ['${left.clamp(0, kAcceptWindowMinutes)}']);
+    } else if (o.status == TasteOrderStatus.preparing) {
+      line2 = 'ts_ready_at'.tr(args: [hhmm(o.readyAt)]);
+    } else if (o.status == TasteOrderStatus.ready) {
+      line2 = o.isDelivery ? 'ts_waiting_delivery'.tr() : 'ts_waiting_pickup'.tr();
+    } else {
+      line2 = hhmm(o.completedAt ?? o.cancelledAt ?? o.createdAt);
+    }
+    void open() => Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => SellerOrderDetailsScreen(orderId: o.id, defaultMinutes: kitchen.prepMinutes)),
+        );
+
+    Widget? action;
+    if (isNew) {
+      action = TsSmallButton(
+        label: 'ts_open'.tr(),
+        color: TsColors.amber,
+        fg: BoColors.green,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+              fullscreenDialog: true,
+              builder: (_) => NewOrderAlertScreen(order: o, defaultMinutes: kitchen.prepMinutes)),
+        ),
+      );
+    } else if (o.status == TasteOrderStatus.preparing) {
+      action = TsSmallButton(label: 'ts_mark_ready_short'.tr(), onTap: () => TasteService.instance.markReady(o));
+    } else if (o.status == TasteOrderStatus.ready) {
+      action = TsSmallButton(
+        label: o.isDelivery ? 'ts_delivered'.tr() : 'ts_picked_up'.tr(),
+        onTap: () => TasteService.instance.markPickedUp(o),
+      );
+    }
+
+    return BoCard(
+      onTap: open,
+      borderColor: isNew ? TsColors.amber : BoColors.border,
+      borderWidth: isNew ? 2 : 1,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Flexible(
+                    child: Text('${o.numberLabel} · ${o.customerName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BoColors.text)),
+                  ),
+                  const SizedBox(width: 8),
+                  TsPill(label: pill.$1, bg: pill.$2, fg: pill.$3),
+                ]),
+                const SizedBox(height: 4),
+                Text(
+                  '${o.items.map((i) => '${i.qty}× ${i.name}').join(', ')} · ${eur(context, o.total)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, color: BoColors.muted),
+                ),
+                const SizedBox(height: 4),
+                Text(line2,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: isNew ? TsColors.warnText : BoColors.text)),
+              ],
+            ),
+          ),
+          if (action != null) ...[const SizedBox(width: 10), action],
+        ],
+      ),
+    );
+  }
+}
+
+// ── Status sheet ───────────────────────────────────────────
+Future<void> showStoreStatusSheet(BuildContext context, TasteKitchen k) {
+  return showModalBottomSheet(
+    context: context,
+    backgroundColor: BoColors.bg,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) {
+      var status = k.storeStatus;
+      var follow = k.followHours;
+      Future<void> save() => TasteService.instance.updateMyKitchen({
+            'storeStatus': status,
+            'followHours': follow,
+            'acceptingOrders': status != StoreStatus.paused,
+          });
+      return StatefulBuilder(
+        builder: (ctx, setS) {
+          Widget opt(String value, String title, String sub, Color dot) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TsOptionCard(
+                  selected: status == value,
+                  onTap: () {
+                    setS(() => status = value);
+                    save();
+                  },
+                  child: Row(children: [
+                    Icon(Icons.circle, size: 12, color: dot),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(title,
+                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BoColors.text)),
+                        Text(sub, style: const TextStyle(fontSize: 13, color: BoColors.muted)),
+                      ]),
+                    ),
+                    tsRadioDot(status == value),
+                  ]),
+                ),
+              );
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('ts_your_status'.tr(),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: BoColors.text)),
+                  const SizedBox(height: 14),
+                  opt(StoreStatus.open, 'ts_status_open'.tr(), 'ts_status_open_sub'.tr(), TsColors.openGreen),
+                  opt(StoreStatus.busy, 'ts_status_busy'.tr(), 'ts_status_busy_sub'.tr(args: ['$kBusyExtraMinutes']),
+                      TsColors.amber),
+                  opt(StoreStatus.paused, 'ts_status_paused'.tr(), 'ts_status_paused_sub'.tr(), TsColors.red),
+                  const SizedBox(height: 6),
+                  BoCard(
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('ts_follow_hours'.tr(),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BoColors.text)),
+                          Text('ts_follow_hours_sub'.tr(), style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
+                        ]),
+                      ),
+                      Switch.adaptive(
+                        value: follow,
+                        activeTrackColor: BoColors.green,
+                        onChanged: (v) {
+                          setS(() => follow = v);
+                          save();
+                        },
+                      ),
+                    ]),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+// ── Menu tab ───────────────────────────────────────────────
+class _MenuTab extends StatelessWidget {
+  final TasteKitchen kitchen;
+  final Stream<List<TasteDish>> menu;
+  const _MenuTab({required this.kitchen, required this.menu});
+
+  @override
+  Widget build(BuildContext context) {
+    final base = kitchen.isBakery ? kBakerySections : kRestaurantSections;
+    return StreamBuilder<List<TasteDish>>(
+      stream: menu,
+      builder: (context, s) {
+        final dishes = s.data ?? const <TasteDish>[];
+        final present = dishes.map((d) => d.section).toSet();
+        final sections = [...base.where(present.contains), ...present.where((x) => !base.contains(x))];
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          children: [
+            BoPrimaryButton(
+              label: '+ ${'ts_add_a_dish'.tr()}',
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => TasteAddDishScreen(kitchen: kitchen))),
+            ),
+            if (s.connectionState == ConnectionState.waiting && !s.hasData)
+              const Padding(
+                padding: EdgeInsets.all(40),
+                child: Center(child: CircularProgressIndicator(color: BoColors.green)),
+              )
+            else if (dishes.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 40),
+                child: Text('ts_menu_empty_seller'.tr(),
+                    textAlign: TextAlign.center, style: const TextStyle(color: BoColors.muted)),
+              ),
+            for (final sec in sections) ...[
+              const SizedBox(height: 20),
+              Row(children: [
+                Expanded(
+                  child: Text(sectionLabel(sec),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BoColors.text)),
+                ),
+                Text('ts_n_dishes'.tr(args: ['${dishes.where((d) => d.section == sec).length}']),
+                    style: const TextStyle(fontSize: 13, color: BoColors.muted)),
+              ]),
+              const SizedBox(height: 8),
+              for (final d in dishes.where((d) => d.section == sec)) ...[
+                _MenuRow(kitchen: kitchen, dish: d),
+                const SizedBox(height: 8),
+              ],
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  final TasteKitchen kitchen;
+  final TasteDish dish;
+  const _MenuRow({required this.kitchen, required this.dish});
+
+  @override
+  Widget build(BuildContext context) {
+    final available = dish.orderable;
+    return BoCard(
+      padding: const EdgeInsets.all(10),
+      child: Row(
+        children: [
+          TsImage(url: dish.image, width: 58, height: 58, radius: BorderRadius.circular(12), grey: !available),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(dish.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: available ? BoColors.text : BoColors.muted)),
+                Text(eur(context, dish.price), style: const TextStyle(fontSize: 13.5, color: BoColors.text)),
+                Text(available ? 'ts_available'.tr() : 'ts_sold_out_today'.tr(),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: available ? TsColors.openGreen : TsColors.red)),
+              ],
+            ),
+          ),
+          Switch.adaptive(
+            value: available,
+            activeTrackColor: BoColors.green,
+            onChanged: (v) => TasteService.instance.setDishAvailable(dish, v),
+          ),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz_rounded, color: BoColors.text),
+            color: BoColors.card,
+            onSelected: (v) async {
+              if (v == 'edit') {
+                Navigator.push(
+                    context, MaterialPageRoute(builder: (_) => TasteAddDishScreen(kitchen: kitchen, dish: dish)));
+              } else if (v == 'delete') {
+                final ok = await tsConfirm(context,
+                    title: 'delete'.tr(), message: 'ts_delete_dish_msg'.tr(args: [dish.name]), confirm: 'delete'.tr());
+                if (ok) await TasteService.instance.deleteDish(dish.id);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'edit', child: Text('edit'.tr())),
+              PopupMenuItem(value: 'delete', child: Text('delete'.tr(), style: const TextStyle(color: TsColors.red))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Offers & promotion tab ─────────────────────────────────
+class _OffersTab extends StatelessWidget {
+  final TasteKitchen kitchen;
+  const _OffersTab({required this.kitchen});
+
+  String get _link => 'https://odlua.com/?chef=${kitchen.id}';
+
+  @override
+  Widget build(BuildContext context) {
+    final box = kitchen.raw['endOfDayBox'] is Map
+        ? Map<String, dynamic>.from(kitchen.raw['endOfDayBox'])
+        : <String, dynamic>{};
+    final enabled = box['enabled'] == true;
+    final from = (box['from'] ?? '21:30').toString();
+    final to = (box['to'] ?? '22:00').toString();
+    final boxes = (box['boxes'] as num?)?.toInt() ?? 3;
+    final price = (box['price'] as num?)?.toDouble() ?? 0;
+    final skippedToday = box['skipDate'] == todayKey();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        BoCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                const Text('🥡', style: TextStyle(fontSize: 22)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('ts_eod_box'.tr(),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text)),
+                ),
+                Switch.adaptive(
+                  value: enabled,
+                  activeTrackColor: BoColors.green,
+                  onChanged: (v) => TasteService.instance.updateMyKitchen({
+                    'endOfDayBox': {...box, 'enabled': v, 'from': from, 'to': to, 'boxes': boxes, 'price': price},
+                  }),
+                ),
+              ]),
+              const SizedBox(height: 4),
+              Text(
+                skippedToday
+                    ? 'ts_eod_skipped'.tr()
+                    : 'ts_eod_summary'.tr(args: [
+                        from,
+                        to,
+                        '$boxes',
+                        price > 0 ? eur(context, price) : 'ts_eod_free'.tr(),
+                      ]),
+                style: const TextStyle(fontSize: 13, color: BoColors.muted),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                TsOutlineButton(
+                  label: 'edit'.tr(),
+                  icon: Icons.edit_outlined,
+                  onTap: () => _editBox(context, box, from, to, boxes, price),
+                ),
+                const SizedBox(width: 8),
+                if (enabled)
+                  TsOutlineButton(
+                    label: skippedToday ? 'ts_eod_resume'.tr() : 'ts_eod_none_today'.tr(),
+                    onTap: () => TasteService.instance.updateMyKitchen({
+                      'endOfDayBox': {...box, 'skipDate': skippedToday ? '' : todayKey()},
+                    }),
+                  ),
+              ]),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        BoCard(
+          color: BoColors.shareTint,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('ts_share_surplus'.tr(),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text)),
+              const SizedBox(height: 4),
+              Text('ts_share_surplus_sub'.tr(), style: const TextStyle(fontSize: 13, color: BoColors.muted)),
+              const SizedBox(height: 12),
+              TsSmallButton(
+                label: 'ts_share_now'.tr(),
+                color: TsColors.amber,
+                fg: BoColors.green,
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddDishesScreen())),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        BoCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('ts_promote'.tr(),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text)),
+              const SizedBox(height: 10),
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: BoColors.border),
+                  ),
+                  child: QrImageView(
+                    data: _link,
+                    size: 64,
+                    padding: EdgeInsets.zero,
+                    eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: BoColors.green),
+                    dataModuleStyle:
+                        const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: BoColors.green),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('ts_qr_poster_desc'.tr(),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BoColors.text)),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                TsSmallButton(label: 'ts_download_pdf'.tr(), onTap: () => _sharePoster(context)),
+                TsOutlineButton(
+                  label: 'bo_share_link'.tr(),
+                  icon: Icons.link_rounded,
+                  onTap: () => Share.share('${'bo_share_text'.tr(args: [kitchen.name])}\n$_link'),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _editBox(BuildContext context, Map<String, dynamic> box, String from, String to, int boxes,
+      double price) async {
+    var f = from, t = to, n = boxes;
+    final priceCtl = TextEditingController(text: price > 0 ? price.toStringAsFixed(2) : '');
+    TimeOfDay parse(String s) {
+      final p = s.split(':');
+      return TimeOfDay(hour: int.tryParse(p[0]) ?? 21, minute: int.tryParse(p.length > 1 ? p[1] : '0') ?? 0);
+    }
+
+    String fmt(TimeOfDay d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BoColors.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Padding(
+          padding: EdgeInsets.fromLTRB(16, 20, 16, 12 + MediaQuery.of(ctx).viewInsets.bottom),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ts_eod_box'.tr(),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
+                Text('ts_eod_box_sub'.tr(), style: const TextStyle(fontSize: 13, color: BoColors.muted)),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(
+                    child: TsOutlineButton(
+                      label: '${'ts_from'.tr()} $f',
+                      icon: Icons.schedule_rounded,
+                      onTap: () async {
+                        final r = await showTimePicker(context: ctx, initialTime: parse(f));
+                        if (r != null) setS(() => f = fmt(r));
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TsOutlineButton(
+                      label: '${'ts_to'.tr()} $t',
+                      icon: Icons.schedule_rounded,
+                      onTap: () async {
+                        final r = await showTimePicker(context: ctx, initialTime: parse(t));
+                        if (r != null) setS(() => t = fmt(r));
+                      },
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(
+                    child: Text('ts_eod_boxes'.tr(),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BoColors.text)),
+                  ),
+                  TsStepper(value: n, min: 1, onChanged: (v) => setS(() => n = v)),
+                ]),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: priceCtl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: tsInputDecoration('ts_eod_price_hint'.tr()).copyWith(prefixText: '€ '),
+                ),
+                const SizedBox(height: 16),
+                BoPrimaryButton(label: 'save'.tr(), onPressed: () => Navigator.pop(ctx, true)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final p = double.tryParse(priceCtl.text.replaceAll(',', '.')) ?? 0;
+    priceCtl.dispose();
+    if (ok == true) {
+      await TasteService.instance.updateMyKitchen({
+        'endOfDayBox': {...box, 'enabled': true, 'from': f, 'to': t, 'boxes': n, 'price': p},
+      });
+    }
+  }
+
+  Future<void> _sharePoster(BuildContext context) async {
+    // Poppins has no Arabic glyphs: print the poster text in English for Arabic.
+    final ar = context.locale.languageCode == 'ar';
+    final line = ar ? 'Order online · pick up here' : 'ts_poster_line'.tr();
+    final scan = ar ? 'Scan to see our menu' : 'ts_poster_scan'.tr();
+    try {
+      final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Poppins-Bold.ttf'));
+      final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/Poppins-Regular.ttf'));
+      const green = PdfColor.fromInt(0xFF173B2F);
+      const terracotta = PdfColor.fromInt(0xFFD9845B);
+      final doc = pw.Document();
+      doc.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        build: (_) => pw.Container(
+          color: const PdfColor.fromInt(0xFFF7F2E2),
+          padding: const pw.EdgeInsets.all(48),
+          child: pw.Column(
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: [
+              pw.Text('Odlua', style: pw.TextStyle(font: bold, fontSize: 22, color: terracotta)),
+              pw.SizedBox(height: 18),
+              pw.Text(kitchen.name,
+                  textAlign: pw.TextAlign.center, style: pw.TextStyle(font: bold, fontSize: 40, color: green)),
+              pw.SizedBox(height: 10),
+              pw.Text(line,
+                  textAlign: pw.TextAlign.center, style: pw.TextStyle(font: regular, fontSize: 18, color: green)),
+              pw.SizedBox(height: 36),
+              pw.Container(
+                padding: const pw.EdgeInsets.all(20),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.white,
+                  borderRadius: pw.BorderRadius.circular(20),
+                ),
+                child: pw.BarcodeWidget(
+                  barcode: pw.Barcode.qrCode(),
+                  data: _link,
+                  width: 280,
+                  height: 280,
+                  color: green,
+                ),
+              ),
+              pw.SizedBox(height: 28),
+              pw.Text(scan,
+                  textAlign: pw.TextAlign.center, style: pw.TextStyle(font: bold, fontSize: 20, color: green)),
+              pw.SizedBox(height: 8),
+              pw.Text(_link, style: pw.TextStyle(font: regular, fontSize: 12, color: green)),
+            ],
+          ),
+        ),
+      ));
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/odlua_qr_poster.pdf';
+      await File(path).writeAsBytes(await doc.save());
+      await Share.shareXFiles([XFile(path, mimeType: 'application/pdf')], subject: kitchen.name);
+    } catch (_) {
+      if (context.mounted) boSnack(context, 'ts_action_failed'.tr());
+    }
+  }
+}

@@ -18,6 +18,9 @@ class UserModel {
   String? organizationName;
   bool hideAddressTitle;
   String? businessType; // 'home_chef', 'bakery', 'cultural_restaurant', 'sharing'
+  // Read-only (set by the business onboarding); not written back by toMap().
+  String? businessPillar;
+  bool businessApproved;
   String? businessName;
   String? cuisine;
   String? operatingSchedule;
@@ -45,6 +48,8 @@ class UserModel {
     this.organizationName,
     this.hideAddressTitle = false,
     this.businessType,
+    this.businessPillar,
+    this.businessApproved = false,
     this.businessName,
     this.cuisine,
     this.operatingSchedule,
@@ -75,6 +80,8 @@ class UserModel {
       organizationName: json['organizationName'] as String?,
       hideAddressTitle: json['hideAddressTitle'] ?? false,
       businessType: json['businessType'] as String?,
+      businessPillar: json['businessPillar'] as String?,
+      businessApproved: json['businessApproved'] == true,
       businessName: json['businessName'] as String?,
       cuisine: json['cuisine'] as String?,
       operatingSchedule: json['operatingSchedule'] as String?,

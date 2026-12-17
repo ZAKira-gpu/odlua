@@ -23,6 +23,8 @@ import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_application_service.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
+import 'package:odlua/layout/taste/kitchen_page.dart';
+import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -62,7 +64,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
     });
     _dishSub = _db
         .collection('dishes')
-        .where('chefId', isEqualTo: _uid)
+        .where('chefID', isEqualTo: _uid)
         .snapshots()
         .listen((s) {
       if (mounted) setState(() => _dishCount = s.docs.length);
@@ -113,6 +115,9 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
         'businessApproved': true,
         'businessApplicationSynced': true,
         'acceptingOrders': false,
+        'storeStatus': 'paused',
+        'followHours': true,
+        'businessApprovedAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       if (mounted) {
@@ -517,7 +522,11 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => ChefProfileScreen(chefId: _uid)),
+                MaterialPageRoute(
+                  builder: (_) => isTasteBusiness(_user)
+                      ? KitchenPage(kitchenId: _uid)
+                      : ChefProfileScreen(chefId: _uid),
+                ),
               );
             },
           ),

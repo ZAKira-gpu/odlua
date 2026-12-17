@@ -15,6 +15,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/dishes/dishes_screen/dishes_screens.dart';
 import 'package:odlua/layout/seller/chef_dashboard/chef_dashboard_screen.dart';
+import 'package:odlua/layout/taste/seller/taste_dashboard_screen.dart';
+import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/activity/user_activity_screen.dart';
 import 'package:odlua/layout/profile/profile_screen.dart';
 import 'package:odlua/utils/cubit/states.dart';
@@ -78,11 +80,22 @@ class OdluaCubit extends Cubit<OdluaStates> {
 
   bool get isSeller => userModel?.isChef == true;
 
+  /// Approved restaurant / bakery: uses the Taste dashboard.
+  bool get isTasteSeller {
+    final u = userModel;
+    if (u == null || !u.businessApproved) return false;
+    return u.businessPillar == 'taste' || kTasteBusinessTypes.contains(u.businessType);
+  }
+
   List<Widget> get screens => [
         const HomeScreen(),
         const DishesScreen(),
         const AddDishesScreen(),
-        isSeller ? const ChefDashboardScreen() : const UserActivityScreen(),
+        isTasteSeller
+            ? const TasteDashboardScreen()
+            : isSeller
+                ? const ChefDashboardScreen()
+                : const UserActivityScreen(),
         const ProfileScreen(),
       ];
 

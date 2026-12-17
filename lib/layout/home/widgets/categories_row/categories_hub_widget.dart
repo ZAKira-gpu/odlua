@@ -11,6 +11,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/layout/dishes/dishes_screen/dishes_screens.dart';
+import 'package:odlua/layout/taste/taste_page.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 
@@ -18,6 +19,10 @@ class CategoriesHubWidget extends StatelessWidget {
   const CategoriesHubWidget({super.key});
 
   void _openCategory(BuildContext context, String category) {
+    if (category == 'taste') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const TastePage()));
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
