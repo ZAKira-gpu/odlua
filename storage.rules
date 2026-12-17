@@ -5,6 +5,9 @@ service firebase.storage {
     // Business verification documents (IDs, registrations):
     // only the owner can upload/read. The Odlua team reads them via console.
     match /business_documents/{userId}/{file} {
+      // Odlua team reviews documents from the admin dashboard.
+      allow read: if request.auth != null &&
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
       // Reads (incl. getDownloadURL) have no request.resource, so the size
       // check must only apply to writes, or every read is denied.
       allow read, delete: if request.auth != null && request.auth.uid == userId;

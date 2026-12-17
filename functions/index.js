@@ -2772,3 +2772,125 @@ exports.onChatOrderCompletedSync = onDocumentUpdated(
       return null;
     },
 );
+
+// ═══════════════════════════════════════════════════════════════
+// 🛡️ Admin dashboard support (odlua-admin.web.app)
+// ═══════════════════════════════════════════════════════════════
+
+const APPLICATION_TEXT = {
+  approved: {
+    en: ["You're approved 🎉", "Your business is live on Odlua. Open the app to get started."],
+    de: ["Du bist freigeschaltet 🎉", "Dein Geschäft ist jetzt auf Odlua. Öffne die App, um loszulegen."],
+    fr: ["Vous êtes approuvé 🎉", "Votre commerce est sur Odlua. Ouvrez l'app pour commencer."],
+    ar: ["تمت الموافقة 🎉", "نشاطك متاح الآن على Odlua. افتح التطبيق للبدء."],
+  },
+  rejected: {
+    en: ["About your application", "We need a few changes. Open the app to see what to fix."],
+    de: ["Zu deiner Anfrage", "Wir brauchen ein paar Änderungen. Öffne die App für Details."],
+    fr: ["À propos de votre demande", "Quelques changements sont nécessaires. Ouvrez l'app pour les détails."],
+    ar: ["بخصوص طلبك", "نحتاج بعض التعديلات. افتح التطبيق لمعرفة التفاصيل."],
+  },
+};
+
+/**
+ * When the Odlua team approves / rejects an application:
+ *  - approved: publish the business on the user's profile (same fields the
+ *    app writes as a fallback) so the seller dashboard appears right away.
+ *  - both: push notification in the user's language.
+ */
+exports.onBusinessApplicationDecision = onDocumentUpdated(
+    "business_applications/{uid}",
+    async (event) => {
+      const before = event.data.before.data() || { };
+      const after = event.data.after.data() || { };
+      const status = after.status;
+      if (before.status === status) return;
+      if (status !== "approved" && status !== "rejected") return;
+
+      const uid = event.params.uid;
+      const db = admin.firestore();
+      const userRef = db.doc(`users/${uid}`);
+      const userSnap = await userRef.get();
+      const user = userSnap.data() || { };
+
+      if (status === "approved" && user.businessApplicationSynced !== true) {
+        const days = Array.isArray(after.openDays) ? after.openDays : [];
+        const cuisines = Array.isArray(after.cuisines) ? after.cuisines : [];
+        await userRef.set({
+          isChef: true,
+          isSeller: true,
+          businessPillar: after.pillar || "taste",
+          businessType: after.businessType || "cultural_restaurant",
+          businessName: after.businessName || "",
+          chefName: after.businessName || "",
+          cuisine: cuisines[0] || null,
+          cuisines,
+          pickupAddress: after.address || null,
+          offersPickup: after.pickup !== false,
+          offersDelivery: after.delivery === true,
+          deliveryRadiusKm: after.deliveryRadiusKm || 5,
+          deliveryFee: after.deliveryFee || 0,
+          minOrder: after.minOrder || 0,
+          openDays: days,
+          openFrom: after.openFrom || "",
+          openTo: after.openTo || "",
+          operatingSchedule: days.join(", "),
+          acceptedPayments: after.payments || [],
+          isVerified: true,
+          businessApproved: true,
+          businessApplicationSynced: true,
+          acceptingOrders: false,
+          storeStatus: "paused",
+          followHours: true,
+          businessApprovedAt: admin.firestore.FieldValue.serverTimestamp(),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        logger.info(`Business approved and published for ${uid}`);
+      }
+
+      const token = user.fcmToken;
+      if (!token) {
+        logger.info(`No FCM token for ${uid}; skipping decision push.`);
+        return;
+      }
+      const lang = String(user.language || user.languageCode || "de").slice(0, 2);
+      const texts = APPLICATION_TEXT[status];
+      const [title, body] = texts[lang] || texts.de;
+      try {
+        await admin.messaging().send({
+          token,
+          notification: { title, body },
+          data: { type: "business_application", status },
+          android: { priority: "high" },
+        });
+      } catch (e) {
+        logger.warn(`Decision push failed for ${uid}: ${e.message}`);
+      }
+    },
+);
+
+/**
+ * Block / unblock sign-in when an admin sets users/{uid}.isBlocked.
+ * The dashboard writes isBlocked + blockedBy (admin uid); the change is
+ * applied only if blockedBy is on the admins list.
+ */
+exports.onUserBlockedChange = onDocumentUpdated("users/{uid}", async (event) => {
+  const before = event.data.before.data() || {};
+  const after = event.data.after.data() || {};
+  if (!!before.isBlocked === !!after.isBlocked) return;
+  const uid = event.params.uid;
+  const by = String(after.blockedBy || "");
+  const isAdmin = by && (await admin.firestore().doc(`admins/${by}`).get()).exists;
+  if (!isAdmin) {
+    logger.warn(`isBlocked changed on ${uid} without a valid admin; ignored.`);
+    return;
+  }
+  const disabled = !!after.isBlocked;
+  try {
+    await admin.auth().updateUser(uid, { disabled });
+    if (disabled) await admin.auth().revokeRefreshTokens(uid);
+    logger.info(`User ${uid} ${disabled ? "blocked" : "unblocked"} by ${by}`);
+  } catch (e) {
+    if (e.code !== "auth/user-not-found") throw e;
+  }
+});

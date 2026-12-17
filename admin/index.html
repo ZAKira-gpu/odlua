@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Odlua Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Sign in -->
+  <section id="login" class="center hidden">
+    <form id="loginForm" class="card login">
+      <h1>Odlua <span>Admin</span></h1>
+      <p class="muted">Team access only.</p>
+      <label>Email<input type="email" id="email" required autocomplete="username" /></label>
+      <label>Password<input type="password" id="password" required autocomplete="current-password" /></label>
+      <button class="btn primary" type="submit">Sign in</button>
+      <p id="loginError" class="error"></p>
+    </form>
+  </section>
+
+  <!-- No access -->
+  <section id="denied" class="center hidden">
+    <div class="card login">
+      <h1>No access</h1>
+      <p class="muted">This account (<b id="deniedEmail"></b>) isn't on the Odlua team list.</p>
+      <button class="btn" id="deniedOut">Sign out</button>
+    </div>
+  </section>
+
+  <!-- App -->
+  <div id="app" class="hidden">
+    <aside>
+      <div class="brand">Odlua <span>Admin</span></div>
+      <nav id="nav">
+        <a data-view="overview">📊 Overview</a>
+        <a data-view="applications">📝 Applications <b id="pendingBadge" class="badge hidden"></b></a>
+        <a data-view="sellers">🏪 Sellers</a>
+        <a data-view="users">👤 Users</a>
+        <a data-view="orders">🧾 Orders</a>
+        <a data-view="dishes">🍲 Dishes</a>
+        <a data-view="reports">🚩 Reports</a>
+        <a data-view="settings">⚙️ App settings</a>
+        <a data-view="log">🕑 Activity log</a>
+      </nav>
+      <div class="me"><span id="meEmail"></span><button class="link" id="signOut">Sign out</button></div>
+    </aside>
+    <main>
+      <header><h2 id="title"></h2><div id="toolbar"></div></header>
+      <div id="view"></div>
+    </main>
+  </div>
+
+  <!-- Drawer for details -->
+  <div id="drawerBg" class="hidden"></div>
+  <aside id="drawer" class="hidden"><button class="close" id="drawerClose">✕</button><div id="drawerBody"></div></aside>
+
+  <div id="toast"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
