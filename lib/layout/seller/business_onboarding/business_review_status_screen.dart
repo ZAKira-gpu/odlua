@@ -1,12 +1,12 @@
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────
 // Screen: BusinessReviewStatusScreen
 // Description: Shown after "Send for review".
-//   â€¢ under_review â†’ "We'll reply within 48 hours" + page-readiness checklist
-//   â€¢ approved     â†’ "<Name> is approved âœ“" + test order, QR poster, open page
-//   â€¢ rejected     â†’ reason + edit & resend
+//   • under_review → "We'll reply within 48 hours" + page-readiness checklist
+//   • approved     → "<Name> is approved ✓" + test order, QR poster, open page
+//   • rejected     → reason + edit & resend
 // Approval is done by the Odlua team by setting
 // business_applications/{uid}.status = "approved" (console / admin).
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────
 
 import 'dart:async';
 
@@ -18,12 +18,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_application_service.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
 import 'package:odlua/layout/taste/kitchen_page.dart';
+import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
@@ -131,7 +131,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
     }
   }
 
-  // â”€â”€ Checklist actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Checklist actions ──────────────────────────────────────
   Future<void> _uploadImage(String field) async {
     final x = await ImagePicker().pickImage(
       source: ImageSource.gallery,
@@ -224,7 +224,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
         {'socialLinks': values, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
   }
 
-  // â”€â”€ Build â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Build ──────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -265,7 +265,26 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
         ),
       );
 
-  // â”€â”€ Under review â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  /// Opens the Taste "Add a dish" screen. While under review the public
+  /// profile isn't synced yet, so the kitchen is built from the application.
+  void _openAddDish() {
+    final a = _appData ?? const <String, dynamic>{};
+    final kitchen = TasteKitchen.fromMap(_uid, {
+      ..._user,
+      if (a['businessName'] != null) 'businessName': a['businessName'],
+      if (a['businessType'] != null) 'businessType': a['businessType'],
+      if (a['cuisines'] is List) 'cuisines': a['cuisines'],
+      if (a['address'] is Map) 'pickupAddress': a['address'],
+      if (a['pickup'] != null) 'offersPickup': a['pickup'],
+      if (a['delivery'] != null) 'offersDelivery': a['delivery'],
+    });
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => TasteAddDishScreen(kitchen: kitchen)),
+    );
+  }
+
+  // ── Under review ───────────────────────────────────────────
   Widget _underReview() {
     final items = <_CheckItem>[
       _CheckItem('bo_check_logo'.tr(), null, (_user['image'] ?? '').toString().isNotEmpty,
@@ -278,7 +297,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
         'bo_check_dishes'.tr(),
         'bo_check_dishes_count'.tr(args: ['${_dishCount.clamp(0, 3)}']),
         _dishCount >= 3,
-        () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddDishesScreen())),
+        _openAddDish,
       ),
       _CheckItem('bo_check_social'.tr(), 'bo_optional'.tr(),
           ((_user['socialLinks'] as Map?) ?? {}).isNotEmpty, _editSocial),
@@ -306,7 +325,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('â³ ${'bo_under_review'.tr()}',
+                    Text('⏳ ${'bo_under_review'.tr()}',
                         style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
@@ -407,7 +426,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
     );
   }
 
-  // â”€â”€ Rejected â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Rejected ───────────────────────────────────────────────
   Widget _rejected() {
     final reason = (_appData?['rejectionReason'] ?? '').toString();
     return Column(
@@ -451,7 +470,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
     );
   }
 
-  // â”€â”€ Approved â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Approved ───────────────────────────────────────────────
   Widget _approved() {
     final name = _businessName.isEmpty ? 'Odlua' : _businessName;
     final initial = name.characters.first.toUpperCase();
@@ -470,7 +489,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
             children: [
               const Center(
-                child: Text('âœ¦  âœ¦  âœ¦',
+                child: Text('✦  ✦  ✦',
                     style: TextStyle(color: Color(0xFFF4B14C), fontSize: 12, letterSpacing: 4)),
               ),
               const SizedBox(height: 10),
@@ -504,9 +523,9 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13, color: BoColors.muted, height: 1.4)),
               const SizedBox(height: 22),
-              _actionTile('ðŸ§ª', 'bo_test_order'.tr(), 'bo_test_order_sub'.tr(), _openTestOrder),
+              _actionTile('🧪', 'bo_test_order'.tr(), 'bo_test_order_sub'.tr(), _openTestOrder),
               const SizedBox(height: 10),
-              _actionTile('ðŸ”–', 'bo_qr_poster'.tr(), 'bo_qr_poster_sub'.tr(), _openQrPoster),
+              _actionTile('🔖', 'bo_qr_poster'.tr(), 'bo_qr_poster_sub'.tr(), _openQrPoster),
             ],
           ),
         ),
@@ -630,7 +649,7 @@ class _CheckItem {
   _CheckItem(this.title, this.subtitle, this.done, this.onTap);
 }
 
-/// Local practice order â€” nothing is saved, nobody pays.
+/// Local practice order — nothing is saved, nobody pays.
 class _TestOrderScreen extends StatefulWidget {
   const _TestOrderScreen();
 
@@ -686,7 +705,7 @@ class _TestOrderScreenState extends State<_TestOrderScreen> {
                       color: BoColors.shareTint,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text('ðŸ§ª ${'bo_test_banner'.tr()}',
+                    child: Text('🧪 ${'bo_test_banner'.tr()}',
                         style: const TextStyle(fontSize: 12.5, color: BoColors.text)),
                   ),
                   const SizedBox(height: 14),
@@ -715,12 +734,12 @@ class _TestOrderScreenState extends State<_TestOrderScreen> {
                           ],
                         ),
                         const Divider(height: 22),
-                        _line('2 Ã— Couscous', 'â‚¬ 24.00'),
-                        _line('1 Ã— Mint tea', 'â‚¬ 3.50'),
+                        _line('2 × Couscous', '€ 24.00'),
+                        _line('1 × Mint tea', '€ 3.50'),
                         const Divider(height: 22),
-                        _line('bo_test_total'.tr(), 'â‚¬ 27.50', bold: true),
+                        _line('bo_test_total'.tr(), '€ 27.50', bold: true),
                         const SizedBox(height: 6),
-                        Text('${'bo_pickup'.tr()} Â· 19:30',
+                        Text('${'bo_pickup'.tr()} · 19:30',
                             style: const TextStyle(fontSize: 12, color: BoColors.muted)),
                       ],
                     ),

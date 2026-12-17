@@ -1,8 +1,8 @@
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────
 // Screen: Add / edit a dish (Taste seller). Photos, name, price, unit,
 // menu section, allergens (required) and optional details.
 // Writes `dishes` docs compatible with the rest of the app.
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -166,7 +166,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
           TextField(
             controller: extra,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: 'ts_size_extra'.tr(), prefixText: '+â‚¬ '),
+            decoration: InputDecoration(labelText: 'ts_size_extra'.tr(), prefixText: '+€ '),
           ),
         ]),
         actions: [
@@ -280,18 +280,22 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                       GestureDetector(
                         onTap: _addPhoto,
                         child: TsDashedBox(
-                          color: BoColors.terracotta,
+                          color: BoColors.tasteBorder,
                           padding: EdgeInsets.zero,
-                          child: SizedBox(
+                          child: Container(
                             width: 96,
                             height: 96,
+                            decoration: BoxDecoration(
+                              color: BoColors.card,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.add_a_photo_outlined, color: BoColors.terracotta),
+                                const Icon(Icons.photo_camera_outlined, size: 20, color: BoColors.text),
                                 const SizedBox(height: 4),
                                 Text('ts_add_photo'.tr(),
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BoColors.terracotta)),
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: BoColors.text)),
                               ],
                             ),
                           ),
@@ -316,99 +320,132 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
-                _label('ts_dish_name'.tr()),
-                TextField(controller: _name, maxLength: 60, decoration: tsInputDecoration('ts_dish_name_hint'.tr())),
                 const SizedBox(height: 12),
+                _box(
+                  'ts_dish_name'.tr(),
+                  TextField(
+                    controller: _name,
+                    maxLength: 60,
+                    style: _valueStyle,
+                    decoration: _bare('ts_dish_name_hint'.tr()),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _label('ts_price'.tr()),
+                      child: _box(
+                        'ts_price'.tr(),
                         TextField(
                           controller: _price,
+                          style: _valueStyle,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
                           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                          decoration: tsInputDecoration('0.00').copyWith(prefixText: 'â‚¬ '),
+                          decoration: _bare('0.00').copyWith(
+                            prefixText: '€',
+                            prefixStyle: _valueStyle,
+                          ),
                         ),
-                      ]),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        _label('ts_per'.tr()),
-                        DropdownButtonFormField<String>(
-                          initialValue: _soldAs,
-                          decoration: tsInputDecoration(''),
-                          dropdownColor: BoColors.card,
-                          items: [
-                            for (final u in kSoldAsUnits)
-                              DropdownMenuItem(value: u, child: Text('ts_unit_$u'.tr())),
-                          ],
-                          onChanged: (v) => setState(() => _soldAs = v ?? 'portion'),
-                        ),
-                      ]),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _label('ts_menu_section'.tr()),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final s in _sections)
-                      BoChip(label: sectionLabel(s), selected: _section == s, onTap: () => setState(() => _section = s)),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(children: [
-                  Expanded(child: _label('ts_allergens'.tr())),
-                  TsPill(label: 'ts_required'.tr(), bg: BoColors.tasteTint, fg: BoColors.terracotta),
-                ]),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    BoChip(
-                      label: 'contains_no_allergens'.tr(),
-                      selected: _allergensSet && _allergens.isEmpty,
-                      showCheck: true,
-                      onTap: () => setState(() {
-                        _allergens = {};
-                        _allergensSet = true;
-                      }),
-                    ),
-                    BoChip(
-                      label: _allergens.isEmpty
-                          ? 'select_allergens'.tr()
-                          : '${_allergens.map(allergenLabel).join(', ')} âœŽ',
-                      selected: _allergens.isNotEmpty,
-                      onTap: _pickAllergens,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                InkWell(
-                  onTap: () => setState(() => _more = !_more),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('ts_more_details'.tr(),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: BoColors.text)),
-                          Text('ts_more_details_sub'.tr(), style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
-                        ]),
                       ),
-                      Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: BoColors.text),
-                    ]),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _box(
+                        'ts_per'.tr(),
+                        DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _soldAs,
+                            isDense: true,
+                            isExpanded: true,
+                            dropdownColor: BoColors.card,
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: BoColors.text),
+                            style: _valueStyle,
+                            items: [
+                              for (final u in kSoldAsUnits)
+                                DropdownMenuItem(value: u, child: Text('ts_unit_$u'.tr())),
+                            ],
+                            onChanged: (v) => setState(() => _soldAs = v ?? 'portion'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _box(
+                  'ts_menu_section'.tr(),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final s in _sections)
+                          BoChip(
+                              label: sectionLabel(s),
+                              selected: _section == s,
+                              onTap: () => setState(() => _section = s)),
+                      ],
+                    ),
                   ),
                 ),
+                const SizedBox(height: 10),
+                _box(
+                  '${'ts_allergens'.tr()} (${'ts_required'.tr().toLowerCase()})',
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        BoChip(
+                          label: 'contains_no_allergens'.tr(),
+                          selected: _allergensSet && _allergens.isEmpty,
+                          onTap: () => setState(() {
+                            _allergens = {};
+                            _allergensSet = true;
+                          }),
+                        ),
+                        BoChip(
+                          label: _allergens.isEmpty
+                              ? 'select_allergens'.tr()
+                              : '${_allergens.map(allergenLabel).join(', ')} ✎',
+                          selected: _allergens.isNotEmpty,
+                          onTap: _pickAllergens,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                BoCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  onTap: () => setState(() => _more = !_more),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(children: [
+                          TextSpan(
+                            text: 'ts_more_details'.tr(),
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w800, color: BoColors.text),
+                          ),
+                          TextSpan(
+                            text: '  ${'ts_more_details_sub'.tr()}',
+                            style: const TextStyle(fontSize: 12.5, color: BoColors.muted),
+                          ),
+                        ]),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Icon(_more ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                        color: BoColors.text),
+                  ]),
+                ),
                 if (_more) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 14),
                   _label('ts_description'.tr()),
                   TextField(
                       controller: _desc, maxLines: 3, maxLength: 300, decoration: tsInputDecoration('ts_description_hint'.tr())),
@@ -455,8 +492,8 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
             ),
           ),
           Container(
-            color: BoColors.card,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            color: BoColors.bg,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: SafeArea(
               top: false,
               child: BoPrimaryButton(
@@ -470,6 +507,31 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
       ),
     );
   }
+
+  static const _valueStyle =
+      TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BoColors.text);
+
+  InputDecoration _bare(String hint) => InputDecoration(
+        isDense: true,
+        border: InputBorder.none,
+        counterText: '',
+        contentPadding: const EdgeInsets.only(top: 2),
+        hintText: hint,
+        hintStyle: _valueStyle.copyWith(color: BoColors.muted.withValues(alpha: 0.5), fontWeight: FontWeight.w600),
+      );
+
+  /// Rounded card with a small label on top (as in the design).
+  Widget _box(String label, Widget child) => BoCard(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
+            const SizedBox(height: 2),
+            child,
+          ],
+        ),
+      );
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
