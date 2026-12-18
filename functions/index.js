@@ -3018,6 +3018,22 @@ exports.onBusinessApplicationDecision = onDocumentUpdated(
         logger.info(`Business approved and published for ${uid}`);
       }
 
+      // Declined after being approved: take the seller dashboard away so a
+      // later approval publishes the page again.
+      if (status === "rejected" && (user.businessApproved === true || before.status === "approved")) {
+        await userRef.set({
+          isChef: false,
+          isSeller: false,
+          isVerified: false,
+          businessApproved: false,
+          businessApplicationSynced: false,
+          acceptingOrders: false,
+          storeStatus: "paused",
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        }, { merge: true });
+        logger.info(`Business approval revoked for ${uid}`);
+      }
+
       const lang = String(user.language || user.languageCode || "de").slice(0, 2);
       const texts = APPLICATION_TEXT[status];
       const [title, body] = texts[lang] || texts.de;

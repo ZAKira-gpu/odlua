@@ -279,9 +279,9 @@ async function openApplication(d) {
       <textarea id="reason" rows="3" style="width:100%" placeholder="Reason (shown to the business if you reject)">${esc(a.rejectionReason || '')}</textarea>
       <div class="row-gap">
         <button class="btn primary" id="approveBtn" ${a.status === 'approved' ? 'disabled' : ''}>✓ Approve</button>
-        <button class="btn danger" id="rejectBtn" ${a.status === 'rejected' ? 'disabled' : ''}>Reject</button>
+        <button class="btn danger" id="rejectBtn" ${a.status === 'rejected' ? 'disabled' : ''}>${a.status === 'approved' ? 'Decline (remove seller)' : 'Reject'}</button>
       </div>
-      <p class="muted" style="font-size:13px">The business gets a push notification. Approving publishes their page (store starts paused).</p>
+      <p class="muted" style="font-size:13px">The business gets a push notification. Approving publishes their page (store starts paused). Declining an approved business removes its seller dashboard; you can approve again any time.</p>
     </div>`);
   $('drawerBody').querySelectorAll('[data-path]').forEach((b) => (b.onclick = () => run(b, async () => {
     const url = b.dataset.path ? await getDownloadURL(ref(storage, b.dataset.path)) : b.dataset.url;
@@ -289,7 +289,8 @@ async function openApplication(d) {
   })));
   const decide = (status) => async (e) => {
     const reason = $('reason').value.trim();
-    if (status === 'rejected' && !reason && !confirm('Reject without a reason? The business will see a generic message.')) return;
+    if (status === 'rejected' && a.status === 'approved' && !confirm(`Decline ${a.businessName}? Their seller dashboard is removed until you approve again.`)) return;
+    if (status === 'rejected' && a.status !== 'approved' && !reason && !confirm('Reject without a reason? The business will see a generic message.')) return;
     if (status === 'approved' && !confirm(`Approve ${a.businessName}?`)) return;
     const ok = await run(e.target, async () => {
       await updateDoc(doc(db, 'business_applications', d.id), {
@@ -328,7 +329,8 @@ async function viewSellers() {
 }
 function sellerButtons(id, u) {
   return `<button class="btn sm" data-act="verify" data-id="${id}" data-v="${u.isVerified ? 0 : 1}">${u.isVerified ? 'Unverify' : 'Verify'}</button>
-    <button class="btn sm ${u.storeStatus === 'paused' ? '' : 'warn'}" data-act="pause" data-id="${id}" data-v="${u.storeStatus === 'paused' ? 'open' : 'paused'}">${u.storeStatus === 'paused' ? 'Reopen store' : 'Pause store'}</button>`;
+    <button class="btn sm ${u.storeStatus === 'paused' ? '' : 'warn'}" data-act="pause" data-id="${id}" data-v="${u.storeStatus === 'paused' ? 'open' : 'paused'}">${u.storeStatus === 'paused' ? 'Reopen store' : 'Pause store'}</button>
+    <button class="btn sm danger" data-act="decline" data-id="${id}" data-name="${esc(u.businessName || u.name || '')}">Decline</button>`;
 }
 function wireSellerButtons(root) {
   root.addEventListener('click', async (e) => {
@@ -348,6 +350,20 @@ function wireSellerButtons(root) {
         await updateDoc(doc(db, 'users', id), { storeStatus: v, acceptingOrders: v === 'open', updatedAt: serverTimestamp() });
         await logAction(v === 'paused' ? 'pause_store' : 'reopen_store', id);
       }, v === 'paused' ? 'Store paused' : 'Store reopened')) route();
+    }
+    if (b.dataset.act === 'decline') {
+      const reason = prompt(`Decline ${b.dataset.name || 'this seller'}?\n\nTheir seller dashboard is removed and they get a notification. You can approve them again later from Applications.\n\nReason (shown to the business, optional):`, '');
+      if (reason === null) return;
+      if (await run(b, async () => {
+        await updateDoc(doc(db, 'business_applications', id), {
+          status: 'rejected',
+          rejectionReason: reason.trim(),
+          reviewedAt: serverTimestamp(),
+          reviewedBy: auth.currentUser.uid,
+          updatedAt: serverTimestamp(),
+        });
+        await logAction('reject_application', id, { business: b.dataset.name, reason: reason.trim(), from: 'sellers' });
+      }, 'Declined')) route();
     }
   });
 }
