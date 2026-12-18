@@ -12,8 +12,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:odlua/layout/authentication/login/login.dart';
-import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dart';
+import 'package:odlua/layout/taste/ask_sheet.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/dishes/dish_details_screen.dart';
 import 'package:odlua/layout/dishes/dishes_screen/widgets/compact_dish_card.dart';
@@ -26,7 +25,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/models/chef_story_model.dart';
 import 'package:odlua/utils/models/dish_model.dart';
-import 'package:odlua/utils/services/chat_repository.dart';
 import 'package:odlua/utils/services/moderation_service.dart';
 import 'package:odlua/utils/services/thanks_service.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
@@ -1441,25 +1439,8 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                             ),
                             child: IconButton(
                               icon: Icon(Iconsax.message, color: mainColor, size: 22),
-                              onPressed: () {
-                                final currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
-                                if (currentUserId.isEmpty) {
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
-                                  return;
-                                }
-                                final chatId = ChatRepository().generateChatId(currentUserId, widget.chefId);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ChatConversationScreen(
-                                      chatId: chatId,
-                                      recipientId: widget.chefId,
-                                      recipientName: chefName,
-                                      recipientImage: avatarUrl,
-                                    ),
-                                  ),
-                                );
-                              },
+                              onPressed: () => showAskSheet(context,
+                                  sellerId: widget.chefId, name: chefName, image: avatarUrl),
                             ),
                           ),
                         ),
@@ -1627,25 +1608,8 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    final currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
-                    if (currentUserId.isEmpty) {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
-                      return;
-                    }
-                    final chatId = ChatRepository().generateChatId(currentUserId, widget.chefId);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ChatConversationScreen(
-                          chatId: chatId,
-                          recipientId: widget.chefId,
-                          recipientName: firstName,
-                          recipientImage: avatarUrl,
-                        ),
-                      ),
-                    );
-                  },
+                  onPressed: () => showAskSheet(context,
+                      sellerId: widget.chefId, name: firstName, image: avatarUrl),
                   icon: const Icon(Iconsax.message, size: 18),
                   label: Text(
                     '${'chat_with'.tr()} $firstName',

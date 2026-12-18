@@ -2387,5 +2387,15 @@
   "bo_edit_profile_sub": "Name, photos, address, hours, delivery",
   "bo_profile_saved": "Profile saved",
   "bo_payments": "Accepted payments",
-  "bo_prep_time": "Preparation time"
+  "bo_prep_time": "Preparation time",
+  "ask_title": "Ask {}",
+  "ask_call": "Call",
+  "ask_no_phone": "This seller has no public phone number",
+  "ask_chat": "Chat",
+  "ask_chat_sub": "Send a message in the app",
+  "ask_call_failed": "Couldn't start the call",
+  "bo_public_phone": "Phone for customers (optional)",
+  "bo_public_phone_note": "Shown on your page under \"Ask\". Leave empty to receive chats only.",
+  "ask_call_sub": "Phone call to the seller",
+  "bo_public_phone_hint": "Shown when customers tap \"Ask\". Leave empty to allow chat only."
 }

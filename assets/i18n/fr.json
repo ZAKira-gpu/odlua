@@ -2387,5 +2387,15 @@
   "bo_edit_profile_sub": "Nom, photos, adresse, horaires, livraison",
   "bo_profile_saved": "Profil enregistré",
   "bo_payments": "Paiements acceptés",
-  "bo_prep_time": "Temps de préparation"
+  "bo_prep_time": "Temps de préparation",
+  "ask_title": "Contacter {}",
+  "ask_call": "Appeler",
+  "ask_no_phone": "Pas de numéro public",
+  "ask_chat": "Discuter",
+  "ask_chat_sub": "Envoyer un message dans l'app",
+  "ask_call_failed": "Impossible de lancer l'appel",
+  "bo_public_phone": "Téléphone pour les clients (facultatif)",
+  "bo_public_phone_note": "Affiché sur votre page sous « Demander ». Laissez vide pour le chat uniquement.",
+  "ask_call_sub": "Appeler le vendeur",
+  "bo_public_phone_hint": "Affiché quand un client touche « Demander ». Vide = chat uniquement."
 }

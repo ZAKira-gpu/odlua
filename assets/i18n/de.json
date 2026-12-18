@@ -2387,5 +2387,15 @@
   "bo_edit_profile_sub": "Name, Fotos, Adresse, Zeiten, Lieferung",
   "bo_profile_saved": "Profil gespeichert",
   "bo_payments": "Akzeptierte Zahlungen",
-  "bo_prep_time": "Zubereitungszeit"
+  "bo_prep_time": "Zubereitungszeit",
+  "ask_title": "{} fragen",
+  "ask_call": "Anrufen",
+  "ask_no_phone": "Keine öffentliche Telefonnummer",
+  "ask_chat": "Chat",
+  "ask_chat_sub": "Nachricht in der App senden",
+  "ask_call_failed": "Anruf konnte nicht gestartet werden",
+  "bo_public_phone": "Telefon für Kunden (optional)",
+  "bo_public_phone_note": "Wird auf deiner Seite unter „Fragen\" angezeigt. Leer lassen für nur Chat.",
+  "ask_call_sub": "Den Verkäufer anrufen",
+  "bo_public_phone_hint": "Wird bei „Fragen“ angezeigt. Leer lassen = nur Chat."
 }

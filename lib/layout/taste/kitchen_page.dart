@@ -5,18 +5,15 @@
 // ─────────────────────────────────────────
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:odlua/layout/authentication/login/login.dart';
-import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
+import 'package:odlua/layout/taste/ask_sheet.dart';
 import 'package:odlua/layout/taste/dish_sheet.dart';
 import 'package:odlua/layout/taste/taste_cart_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
 import 'package:odlua/layout/taste/taste_widgets.dart';
 import 'package:odlua/utils/location/location_services.dart';
-import 'package:odlua/utils/services/chat_repository.dart';
 import 'package:share_plus/share_plus.dart';
 
 const kRestaurantSections = ['starters', 'mains', 'desserts', 'soft_drinks'];
@@ -58,26 +55,6 @@ class _KitchenPageState extends State<KitchenPage> {
   double? _distance(TasteKitchen k) {
     final p = LocationService().currentPosition;
     return k.distanceFrom((p?['latitude'] as num?)?.toDouble(), (p?['longitude'] as num?)?.toDouble());
-  }
-
-  void _openChat(TasteKitchen k) {
-    final me = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (me.isEmpty) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
-      return;
-    }
-    if (me == k.id) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChatConversationScreen(
-          chatId: ChatRepository().generateChatId(me, k.id),
-          recipientId: k.id,
-          recipientName: k.name,
-          recipientImage: k.image,
-        ),
-      ),
-    );
   }
 
   Future<void> _openDish(TasteKitchen k, TasteDish d) async {
@@ -270,7 +247,7 @@ class _KitchenPageState extends State<KitchenPage> {
                   ]),
                   icon: Icons.delivery_dining_outlined,
                 ),
-              TsOutlineButton(label: 'ts_ask'.tr(), icon: Icons.chat_bubble_outline_rounded, onTap: () => _openChat(k)),
+              TsOutlineButton(label: 'ts_ask'.tr(), icon: Icons.chat_bubble_outline_rounded, onTap: () => showAskSheet(context, sellerId: k.id, name: k.name, image: k.image)),
             ],
           ),
           const SizedBox(height: 6),

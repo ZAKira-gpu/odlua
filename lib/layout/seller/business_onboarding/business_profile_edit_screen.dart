@@ -46,6 +46,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
   final _fee = TextEditingController();
   final _minOrder = TextEditingController();
   final _prep = TextEditingController();
+  final _publicPhone = TextEditingController();
 
   bool _loading = true;
   bool _saving = false;
@@ -69,7 +70,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _bio, _radius, _fee, _minOrder, _prep]) {
+    for (final c in [_name, _bio, _radius, _fee, _minOrder, _prep, _publicPhone]) {
       c.dispose();
     }
     super.dispose();
@@ -88,6 +89,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       final d = (await _db.collection('users').doc(_uid).get()).data() ?? {};
       _name.text = (d['businessName'] ?? d['chefName'] ?? '').toString();
       _bio.text = (d['bio'] ?? '').toString();
+      _publicPhone.text = (d['publicPhone'] ?? '').toString();
       _image = (d['image'] ?? d['profileImage'] ?? '').toString();
       _cover = (d['cover'] ?? '').toString();
       final addr = d['pickupAddress'];
@@ -161,6 +163,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
         'businessName': name,
         'chefName': name,
         'bio': _bio.text.trim(),
+        'publicPhone': _publicPhone.text.trim(),
         if (_address != null) 'pickupAddress': _address!.toFirestore(),
         'cuisines': _cuisines,
         'cuisine': _cuisines.first,
@@ -240,6 +243,8 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
                         const SizedBox(height: 10),
                         _textCard('bo_check_about'.tr(), _bio,
                             maxLines: 4, maxLength: 400, hint: 'bo_about_hint'.tr()),
+                        const SizedBox(height: 10),
+                        _phoneCard(),
                         const SizedBox(height: 10),
                         _addressCard(),
                         const SizedBox(height: 10),
@@ -347,6 +352,30 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
               counterText: maxLines > 1 ? null : '',
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _phoneCard() {
+    return BoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _label('bo_public_phone'.tr()),
+          TextField(
+            controller: _publicPhone,
+            keyboardType: TextInputType.phone,
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]'))],
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: BoColors.text),
+            decoration: const InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              hintText: '+49 170 …',
+            ),
+          ),
+          Text('bo_public_phone_hint'.tr(),
+              style: const TextStyle(fontSize: 11, color: BoColors.muted)),
         ],
       ),
     );
