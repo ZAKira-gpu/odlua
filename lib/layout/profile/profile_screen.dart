@@ -190,10 +190,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               final count = liveThanks > docThanks
                                   ? liveThanks
                                   : docThanks;
+                              final place = [userData?['postalCode'], userData?['city']]
+                                  .where((e) => e != null && e.toString().trim().isNotEmpty)
+                                  .join(' ');
                               return Text(
                                 '❤️ ${'thanks_count'.tr(args: [
                                       count.toString()
-                                    ])} · ${userData?['postalCode'] ?? '60385'} ${userData?['city'] ?? 'Frankfurt'}',
+                                    ])}${place.isNotEmpty ? ' · $place' : ''}',
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,

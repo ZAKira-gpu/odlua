@@ -341,6 +341,7 @@ class _OrderCard extends StatelessWidget {
 Future<void> showStoreStatusSheet(BuildContext context, TasteKitchen k) {
   return showModalBottomSheet(
     context: context,
+    isScrollControlled: true,
     backgroundColor: BoColors.bg,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     builder: (ctx) {
@@ -376,7 +377,7 @@ Future<void> showStoreStatusSheet(BuildContext context, TasteKitchen k) {
                 ),
               );
           return SafeArea(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

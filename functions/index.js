@@ -3024,18 +3024,54 @@ exports.onBusinessApplicationDecision = onDocumentUpdated(
 
       await sendDecisionEmail(uid, user, after, status, lang);
 
-      const token = user.fcmToken;
-      if (!token) {
+      const tokens = [...new Set([
+        user.fcmToken,
+        ...(Array.isArray(user.fcmTokens) ? user.fcmTokens : []),
+      ].filter((t) => typeof t === "string" && t.length > 0))];
+      if (tokens.length === 0) {
         logger.info(`No FCM token for ${uid}; skipping decision push.`);
         return;
       }
       try {
-        await admin.messaging().send({
-          token,
+        const res = await admin.messaging().sendEachForMulticast({
+          tokens,
           notification: { title, body },
-          data: { type: "business_application", status },
-          android: { priority: "high" },
+          data: {
+            type: "business_application",
+            status,
+            title,
+            body,
+            click_action: "FLUTTER_NOTIFICATION_CLICK",
+          },
+          android: {
+            priority: "high",
+            notification: {
+              channelId: "odlua_channel",
+              sound: "default",
+              clickAction: "FLUTTER_NOTIFICATION_CLICK",
+              icon: "ic_notification",
+              color: "#173B2F",
+              tag: "business_application",
+            },
+          },
+          apns: {
+            headers: { "apns-priority": "10", "apns-push-type": "alert" },
+            payload: { aps: { alert: { title, body }, sound: "default" } },
+          },
         });
+        const dead = [];
+        res.responses.forEach((r, i) => {
+          if (!r.success) {
+            logger.warn(`Decision push to token ${i} failed: ${r.error && r.error.code}`);
+            const code = r.error && r.error.code;
+            if (code === "messaging/registration-token-not-registered" ||
+                code === "messaging/invalid-registration-token") dead.push(tokens[i]);
+          }
+        });
+        logger.info(`Decision push for ${uid}: ${res.successCount}/${tokens.length} delivered`);
+        if (dead.length) {
+          await userRef.update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+        }
       } catch (e) {
         logger.warn(`Decision push failed for ${uid}: ${e.message}`);
       }

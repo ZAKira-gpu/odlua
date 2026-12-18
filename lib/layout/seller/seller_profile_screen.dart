@@ -19,6 +19,10 @@ import 'package:odlua/layout/dishes/dish_details_screen.dart';
 import 'package:odlua/layout/dishes/dishes_screen/widgets/compact_dish_card.dart';
 import 'package:odlua/layout/home/models/mock_hub_data.dart';
 import 'package:odlua/layout/stories/story_viewer_screen.dart';
+import 'package:odlua/layout/taste/kitchen_page.dart';
+import 'package:odlua/layout/taste/taste_models.dart';
+import 'package:odlua/layout/taste/taste_service.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/models/chef_story_model.dart';
 import 'package:odlua/utils/models/dish_model.dart';
@@ -49,6 +53,8 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
   bool _isBioExpanded = false;
   Dish? _selectedDish;
   String? _error;
+  List<_SellerReview> _reviews = [];
+  double _avgRating = 0;
 
   late TabController _tabController;
 
@@ -60,6 +66,63 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
     _loadChefData();
     _loadChefDishes();
     _loadChefStories();
+    _loadReviews();
+  }
+
+  /// Real reviews for this seller (newest first, max 30).
+  Future<void> _loadReviews() async {
+    final id = widget.chefId.trim();
+    if (id.isEmpty || id.startsWith('example_') || MockHubData.findById(id) != null) return;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('reviews')
+          .where('chefId', isEqualTo: id)
+          .limit(60)
+          .get();
+      final list = <_SellerReview>[];
+      final needNames = <String>{};
+      for (final d in snap.docs) {
+        final m = d.data();
+        final r = (m['rating'] as num?)?.toDouble() ?? 0;
+        if (r <= 0) continue;
+        final ts = m['createdAt'];
+        final uid = (m['userID'] ?? m['customerId'] ?? '').toString();
+        final name = (m['reviewerName'] ?? m['customerName'] ?? '').toString();
+        if (name.isEmpty && uid.isNotEmpty) needNames.add(uid);
+        list.add(_SellerReview(
+          uid: uid,
+          name: name,
+          rating: r,
+          comment: (m['comment'] ?? '').toString().trim(),
+          at: ts is Timestamp ? ts.toDate() : null,
+        ));
+      }
+      list.sort((a, b) => (b.at ?? DateTime(2000)).compareTo(a.at ?? DateTime(2000)));
+      final names = <String, String>{};
+      for (final uid in needNames.take(15)) {
+        try {
+          final u = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+          final n = (u.data()?['name'] ?? u.data()?['firstName'] ?? '').toString().trim();
+          if (n.isNotEmpty) names[uid] = n;
+        } catch (_) {}
+      }
+      for (final r in list) {
+        if (r.name.isEmpty) r.name = names[r.uid] ?? '';
+        final parts = r.name.trim().split(RegExp(r'\s+'));
+        if (parts.length > 1 && parts.last.isNotEmpty) {
+          r.name = '${parts.first} ${parts.last[0].toUpperCase()}.';
+        }
+      }
+      final avg = list.isEmpty ? 0.0 : list.map((r) => r.rating).reduce((a, b) => a + b) / list.length;
+      if (mounted) {
+        setState(() {
+          _reviews = list;
+          _avgRating = avg;
+        });
+      }
+    } catch (e) {
+      DebugHelper.log('Error loading reviews: $e');
+    }
   }
 
   @override
@@ -444,7 +507,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                           const SizedBox(width: 10),
                           Flexible(
                             child: Text(
-                              'Pickup time: ${_chefData?['nextAvailable'] ?? 'Today, 17:00'}',
+                              _sheetPickupText(),
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -456,9 +519,9 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                         children: [
                           Icon(Iconsax.card_pos, size: 18, color: Colors.grey.shade700),
                           const SizedBox(width: 10),
-                          const Flexible(
+                          Flexible(
                             child: Text(
-                              'Payment: Cash on pickup (or Card)',
+                              _sheetPaymentText(),
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -477,7 +540,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Total Amount', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                          Text('sp_total'.tr(), style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
                           Text(
                             '€${total.toStringAsFixed(2)}',
                             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF111827)),
@@ -544,7 +607,10 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
         'totalPrice': total,
         'currency': dish.currency,
         'status': 'pending',
-        'pickupTime': _chefData?['nextAvailable'] ?? 'Today, 17:00',
+        'pickupTime': (_chefData?['nextAvailable'] ??
+                TasteKitchen.fromMap(widget.chefId, _chefData ?? const {}).nextOpenLabel() ??
+                '')
+            .toString(),
         'paymentMethod': 'cash',
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -626,9 +692,16 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
       );
     }
 
-    final chefName = _chefData?['businessName'] ?? _chefData?['chefName'] ?? _chefData?['name'] ?? 'Chef';
+    final chefName = (_chefData?['businessName'] ?? _chefData?['chefName'] ?? _chefData?['name'] ?? '').toString();
     final businessType = (_chefData?['businessType'] ?? '').toString().toLowerCase();
     final isCommercialBusiness = _isCommercialType(_chefData);
+
+    // Approved restaurants / bakeries have a live Taste kitchen page.
+    if (_chefData != null &&
+        _chefData!['businessApproved'] == true &&
+        isTasteBusiness(_chefData!)) {
+      return KitchenPage(kitchenId: widget.chefId);
+    }
 
     final hasOnlyShareDishes = _dishes.isNotEmpty &&
         _dishes.every((d) => d.isSharing || d.category.toLowerCase() == 'share' || d.price == 0);
@@ -759,17 +832,60 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
       );
     }
 
-    final cuisine = _chefData?['cuisine'] ?? 'Authentic';
-    final avatarUrl = _chefData?['image'] ?? '';
-    final coverUrl = _chefData?['cover'] ?? (_dishes.isNotEmpty ? _dishes.first.mainImageUrl : '');
-    final bio = _chefData?['bio'] ?? 'Traditional dishes made with love and authentic spices.';
-    final rating = (_chefData?['rating'] is num) ? (_chefData?['rating'] as num).toDouble() : 4.8;
-    final reviewsCount = (_chefData?['reviewsCount'] is num) ? (_chefData?['reviewsCount'] as num).toInt() : 52;
-    final nextAvailable = _chefData?['nextAvailable'] ?? 'Today, 17:00';
-    final operatingDays = _chefData?['operatingSchedule'] ?? 'Mon, Tue, Wed, Thu, Fri, Sat';
-    final pickupMinutes = _chefData?['pickupMinutes'] ?? '10-15 min';
-
-    final isRestaurant = businessType == 'cultural_restaurant';
+    final kitchen = TasteKitchen.fromMap(widget.chefId, _chefData ?? const {});
+    final cuisine = kitchen.cuisines.map((c) => c.tr()).join(', ');
+    final avatarUrl = (_chefData?['image'] ?? _chefData?['profileImage'] ?? '').toString();
+    final coverUrl = (_chefData?['cover'] ?? (_dishes.isNotEmpty ? _dishes.first.mainImageUrl : '')).toString();
+    final bio = (_chefData?['bio'] ?? '').toString().trim();
+    final storedRating = (_chefData?['rating'] is num) ? (_chefData?['rating'] as num).toDouble() : 0.0;
+    final storedCount = (_chefData?['reviewsCount'] ?? _chefData?['reviewCount']) is num
+        ? ((_chefData?['reviewsCount'] ?? _chefData?['reviewCount']) as num).toInt()
+        : 0;
+    final reviewsCount = _reviews.isNotEmpty ? _reviews.length : storedCount;
+    final rating = _reviews.isNotEmpty ? _avgRating : storedRating;
+    final ordersCount = ((_chefData?['completedOrders'] ?? _chefData?['totalOrders']) as num?)?.toInt() ?? 0;
+    final isVerified = _chefData?['isVerified'] == true || _chefData?['businessApproved'] == true;
+    String joinedYear = '';
+    final joinedRaw = _chefData?['businessApprovedAt'] ?? _chefData?['chefSince'] ?? _chefData?['createdAt'];
+    if (joinedRaw is Timestamp) {
+      joinedYear = joinedRaw.toDate().year.toString();
+    } else if (joinedRaw is String) {
+      joinedYear = DateTime.tryParse(joinedRaw)?.year.toString() ?? '';
+    }
+    final hoursText = kitchen.hasHours
+        ? '${kitchen.openDays.map((d) => 'bo_day_${d.toLowerCase()}'.tr()).join(', ')} · ${kitchen.openFrom}–${kitchen.openTo}'
+        : (_chefData?['operatingSchedule'] ?? '').toString();
+    final nextOpen = kitchen.nextOpenLabel();
+    final String? availabilityTitle = kitchen.hasHours
+        ? (kitchen.isOpenNow
+            ? 'sp_open_now'.tr()
+            : (nextOpen != null ? 'sp_next_open'.tr(args: [nextOpen]) : 'sp_closed'.tr()))
+        : null;
+    final payments = kitchen.payments.map((p) => 'bo_pay_$p'.tr()).join(', ');
+    final languages = ((_chefData?['spokenLanguages'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .where((e) => e.isNotEmpty)
+        .join(', ');
+    final locationText = distanceStr.isNotEmpty
+        ? (dist >= 0 ? 'sp_away'.tr(args: [distanceStr]) : distanceStr)
+        : kitchen.addressLine;
+    final pickupText = kitchen.offersPickup ? 'sp_minutes'.tr(args: ['${kitchen.prepMinutes}']) : '';
+    final typeKey = const {
+      'cultural_restaurant': 'bo_type_restaurant',
+      'bakery': 'bo_type_bakery',
+      'home_chef': 'bo_type_home_chef',
+      'farm': 'bo_type_farm',
+      'beekeeper': 'bo_type_beekeeper',
+      'producer': 'bo_type_producer',
+      'shop': 'bo_type_shop',
+    }[businessType];
+    final typeLabel = typeKey?.tr() ?? '';
+    final infoTiles = <Widget>[
+      if (pickupText.isNotEmpty) _buildInfoItem(Iconsax.bag_2, 'sp_pickup'.tr(), pickupText),
+      if (payments.isNotEmpty) _buildInfoItem(Iconsax.card_pos, 'sp_payment'.tr(), payments),
+      if (locationText.isNotEmpty) _buildInfoItem(Iconsax.location, 'sp_location'.tr(), locationText),
+      if (languages.isNotEmpty) _buildInfoItem(Iconsax.global, 'sp_languages'.tr(), languages),
+    ];
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -798,20 +914,28 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                   ),
                 ),
                 actions: [
-                  Container(
-                    margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
-                    decoration: const BoxDecoration(color: Colors.white70, shape: BoxShape.circle),
-                    child: IconButton(
-                      icon: const Icon(Icons.favorite_border, color: Colors.black87, size: 20),
-                      onPressed: () {},
+                  if (!_isOwnProfile)
+                    StreamBuilder<bool>(
+                      stream: TasteService.instance.watchFavorite(widget.chefId),
+                      builder: (context, fs) {
+                        final fav = fs.data ?? false;
+                        return Container(
+                          margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
+                          decoration: const BoxDecoration(color: Colors.white70, shape: BoxShape.circle),
+                          child: IconButton(
+                            icon: Icon(fav ? Icons.favorite : Icons.favorite_border,
+                                color: fav ? Colors.red : Colors.black87, size: 20),
+                            onPressed: () => TasteService.instance.toggleFavorite(widget.chefId, fav),
+                          ),
+                        );
+                      },
                     ),
-                  ),
                   Container(
                     margin: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
                     decoration: const BoxDecoration(color: Colors.white70, shape: BoxShape.circle),
                     child: IconButton(
                       icon: const Icon(Icons.share_outlined, color: Colors.black87, size: 20),
-                      onPressed: () {},
+                      onPressed: () => Share.share('$chefName · Odlua\nhttps://odlua.com/?chef=${widget.chefId}'),
                     ),
                   ),
                   Container(
@@ -894,7 +1018,8 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                               ),
                             ),
                             const Spacer(),
-                            // Rating pill
+                            // Rating pill (only with real reviews)
+                            if (reviewsCount > 0 && rating > 0)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
@@ -948,7 +1073,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                const Icon(Icons.verified, color: Color(0xFF10B981), size: 20),
+                                if (isVerified) const Icon(Icons.verified, color: Color(0xFF10B981), size: 20),
                               ],
                             ),
                             const SizedBox(height: 6),
@@ -956,19 +1081,23 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                             // Subtitle: Business Type & Cuisine
                             Row(
                               children: [
+                                if (typeLabel.isNotEmpty)
                                 Flexible(
                                   child: Text(
-                                    isRestaurant ? 'Cultural Restaurant' : 'Home Chef',
+                                    typeLabel,
                                     style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
+                                if (typeLabel.isNotEmpty && cuisine.isNotEmpty) ...[
                                 const SizedBox(width: 6),
                                 Container(width: 4, height: 4, decoration: BoxDecoration(color: Colors.grey.shade400, shape: BoxShape.circle)),
                                 const SizedBox(width: 6),
+                                ],
+                                if (cuisine.isNotEmpty)
                                 Flexible(
                                   child: Text(
-                                    '$cuisine Cuisine',
+                                    cuisine,
                                     style: TextStyle(fontSize: 13.5, color: mainColor, fontWeight: FontWeight.w700),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -977,40 +1106,47 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                             ),
                             const SizedBox(height: 12),
 
-                            // Distance & Orders
+                            // Distance, orders, joined (real values only)
                             Wrap(
                               spacing: 12,
                               runSpacing: 4,
                               children: [
+                                if (locationText.isNotEmpty)
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const Icon(Iconsax.location, size: 16, color: Colors.grey),
                                     const SizedBox(width: 4),
-                                    Text('$distanceStr away', style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
+                                    Text(locationText, style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
                                   ],
                                 ),
-                                const Row(
+                                Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Iconsax.bag_2, size: 16, color: Colors.grey),
-                                    SizedBox(width: 4),
-                                    Text('123 orders', style: TextStyle(fontSize: 12.5, color: Colors.black87)),
+                                    const Icon(Iconsax.bag_2, size: 16, color: Colors.grey),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      ordersCount > 0 ? 'sp_orders'.tr(args: ['$ordersCount']) : 'sp_new_seller'.tr(),
+                                      style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+                                    ),
                                   ],
                                 ),
-                                const Row(
+                                if (joinedYear.isNotEmpty)
+                                Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Iconsax.calendar, size: 16, color: Colors.grey),
-                                    SizedBox(width: 4),
-                                    Text('Joined 2023', style: TextStyle(fontSize: 12.5, color: Colors.black87)),
+                                    const Icon(Iconsax.calendar, size: 16, color: Colors.grey),
+                                    const SizedBox(width: 4),
+                                    Text('sp_joined'.tr(args: [joinedYear]),
+                                        style: const TextStyle(fontSize: 12.5, color: Colors.black87)),
                                   ],
                                 ),
                               ],
                             ),
                             const SizedBox(height: 16),
 
-                            // Next Available Schedule Card
+                            // Opening hours card (from the seller's real hours)
+                            if (availabilityTitle != null || hoursText.isNotEmpty) ...[
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                               decoration: BoxDecoration(
@@ -1026,19 +1162,22 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
+                                        if (availabilityTitle != null)
                                         Text(
-                                          'Next available: $nextAvailable',
+                                          availabilityTitle,
                                           style: const TextStyle(
                                             fontSize: 13.5,
                                             fontWeight: FontWeight.w800,
                                             color: Color(0xFF92400E),
                                           ),
                                         ),
+                                        if (hoursText.isNotEmpty) ...[
                                         const SizedBox(height: 2),
                                         Text(
-                                          'Usually cooks: $operatingDays',
+                                          hoursText,
                                           style: TextStyle(fontSize: 12, color: Colors.amber.shade900),
                                         ),
+                                        ],
                                       ],
                                     ),
                                   ),
@@ -1046,8 +1185,10 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                               ),
                             ),
                             const SizedBox(height: 14),
+                            ],
 
                             // Bio / Description
+                            if (bio.isNotEmpty)
                             GestureDetector(
                               onTap: () => setState(() => _isBioExpanded = !_isBioExpanded),
                               child: Text(
@@ -1073,23 +1214,8 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                       // ─────────────────────────────────────────
                       // 4. MENU TABS
                       // ─────────────────────────────────────────
-                      TabBar(
-                        controller: _tabController,
-                        isScrollable: true,
-                        indicatorColor: mainColor,
-                        indicatorWeight: 3,
-                        labelColor: mainColor,
-                        unselectedLabelColor: Colors.grey.shade500,
-                        labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                        tabs: [
-                          const Tab(text: "Today's Menu"),
-                          const Tab(text: "About"),
-                          Tab(text: "Reviews ($reviewsCount)"),
-                          const Tab(text: "Photos"),
-                          const Tab(text: "Info"),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
+                      // (Menu tabs removed: they were not connected to any content.)
+                      const SizedBox(height: 8),
 
                       // ─────────────────────────────────────────
                       // 5. TODAY'S DISHES (HORIZONTAL CAROUSEL)
@@ -1108,14 +1234,14 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                                 child: Icon(Iconsax.cake, color: mainColor, size: 18),
                               ),
                               const SizedBox(width: 8),
-                              const Text(
-                                "Today's Dishes",
-                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF111827)),
+                              Text(
+                                'sp_todays_dishes'.tr(),
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF111827)),
                               ),
                             ],
                           ),
                           Text(
-                            '${_dishes.length} available',
+                            'sp_available'.tr(args: ['${_dishes.length}']),
                             style: TextStyle(fontSize: 13, color: Colors.grey.shade500, fontWeight: FontWeight.w600),
                           ),
                         ],
@@ -1128,7 +1254,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                               ? Container(
                                   padding: const EdgeInsets.all(24),
                                   alignment: Alignment.center,
-                                  child: Text('No dishes available today.', style: TextStyle(color: Colors.grey.shade500)),
+                                  child: Text('sp_no_dishes'.tr(), style: TextStyle(color: Colors.grey.shade500)),
                                 )
                               : SizedBox(
                                   height: 240,
@@ -1148,6 +1274,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                       // ─────────────────────────────────────────
                       // 6. OPERATIONAL INFO TILES (GRID)
                       // ─────────────────────────────────────────
+                      if (infoTiles.isNotEmpty) ...[
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -1157,69 +1284,54 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                         ),
                         child: Column(
                           children: [
-                            Row(
-                              children: [
-                                Expanded(child: _buildInfoItem(Iconsax.bag_2, 'Pickup', pickupMinutes)),
-                                Container(width: 1, height: 36, color: Colors.grey.shade300),
-                                Expanded(child: _buildInfoItem(Iconsax.card_pos, 'Payment', 'Cash, Card, Odlua')),
-                              ],
-                            ),
-                            const Divider(height: 24),
-                            Row(
-                              children: [
-                                Expanded(child: _buildInfoItem(Iconsax.location, 'Location', '$distanceStr away')),
-                                Container(width: 1, height: 36, color: Colors.grey.shade300),
-                                Expanded(child: _buildInfoItem(Iconsax.global, 'Languages', 'العربية, Français')),
-                              ],
-                            ),
+                            for (var i = 0; i < infoTiles.length; i += 2) ...[
+                              if (i > 0) const Divider(height: 24),
+                              Row(
+                                children: [
+                                  Expanded(child: infoTiles[i]),
+                                  if (i + 1 < infoTiles.length) ...[
+                                    Container(width: 1, height: 36, color: Colors.grey.shade300),
+                                    const SizedBox(width: 10),
+                                    Expanded(child: infoTiles[i + 1]),
+                                  ] else
+                                    const Spacer(),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
                       const SizedBox(height: 24),
+                      ],
 
-                      // ─────────────────────────────────────────
-                      // 7. COMMUNITY REVIEWS ("WHAT PEOPLE SAY")
-                      // ─────────────────────────────────────────
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'What people say',
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF111827)),
-                          ),
-                          Text(
-                            'See all reviews',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: mainColor),
-                          ),
-                        ],
+                      // Real community reviews
+                      if (_reviews.isNotEmpty) ...[
+                      Text(
+                        'sp_reviews'.tr(),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF111827)),
                       ),
                       const SizedBox(height: 12),
 
                       SizedBox(
                         height: 130,
-                        child: ListView(
+                        child: ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          children: [
-                            _buildReviewCard(
-                              name: 'Sofia M.',
-                              time: '2 days ago',
-                              comment: 'The best Chakhchoukha I have ever had! Tastes like home. Thank you Fatima ❤️',
-                            ),
-                            const SizedBox(width: 12),
-                            _buildReviewCard(
-                              name: 'Lina K.',
-                              time: '1 week ago',
-                              comment: 'Everything was delicious and fresh. Rechta was amazing!',
-                            ),
-                            const SizedBox(width: 12),
-                            _buildReviewCard(
-                              name: 'Karim B.',
-                              time: '2 weeks ago',
-                              comment: 'Very kind and generous. Highly recommended authentic cuisine!',
-                            ),
-                          ],
+                          itemCount: _reviews.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 12),
+                          itemBuilder: (context, i) {
+                            final r = _reviews[i];
+                            return _buildReviewCard(
+                              name: r.name.isNotEmpty ? r.name : 'sp_customer'.tr(),
+                              time: r.at != null
+                                  ? DateFormat.yMMMd(context.locale.toString()).format(r.at!)
+                                  : '',
+                              comment: r.comment,
+                              stars: r.rating.round().clamp(1, 5),
+                            );
+                          },
                         ),
                       ),
+                      ],
 
                       // Bottom spacing for sticky action bar
                       const SizedBox(height: 110),
@@ -1294,7 +1406,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
                             child: Text(
-                              _isOwnProfile ? 'Add Food' : 'Order / Reserve',
+                              _isOwnProfile ? 'sp_add_food'.tr() : 'sp_order_reserve'.tr(),
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1678,7 +1790,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          "Today's Story",
+                          'sp_today_story'.tr(),
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: mainColor),
                         ),
                       ),
@@ -1688,7 +1800,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    story.caption.isNotEmpty ? story.caption : 'Check out what we prepared in our kitchen today!',
+                    story.caption,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 13, color: Color(0xFF374151), height: 1.3),
@@ -1882,7 +1994,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
     );
   }
 
-  Widget _buildReviewCard({required String name, required String time, required String comment}) {
+  Widget _buildReviewCard({required String name, required String time, required String comment, int stars = 5}) {
     return Container(
       width: 240,
       padding: const EdgeInsets.all(12),
@@ -1909,8 +2021,12 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
           ),
           const SizedBox(height: 6),
           Row(
-            children: List.generate(5, (_) => const Icon(Icons.star_rounded, size: 14, color: Color(0xFF10B981))),
+            children: List.generate(
+                5,
+                (i) => Icon(Icons.star_rounded,
+                    size: 14, color: i < stars ? const Color(0xFF10B981) : Colors.grey.shade300)),
           ),
+          if (comment.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
             comment,
@@ -1918,6 +2034,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12, color: Colors.grey.shade700, height: 1.3),
           ),
+          ],
         ],
       ),
     );
@@ -2001,6 +2118,18 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
     );
   }
 
+  String _sheetPickupText() {
+    final next = _chefData?['nextAvailable']?.toString() ??
+        TasteKitchen.fromMap(widget.chefId, _chefData ?? const {}).nextOpenLabel();
+    return next == null || next.isEmpty ? 'sp_pickup_arrange'.tr() : 'sp_pickup_time'.tr(args: [next]);
+  }
+
+  String _sheetPaymentText() {
+    final p = TasteKitchen.fromMap(widget.chefId, _chefData ?? const {}).payments;
+    final list = (p.isEmpty ? const ['cash'] : p).map((e) => 'bo_pay_$e'.tr()).join(', ');
+    return 'sp_payment_line'.tr(args: [list]);
+  }
+
   static bool _isCommercialType(Map<String, dynamic>? data) {
     final businessType = (data?['businessType'] ?? '').toString().toLowerCase();
     return const {
@@ -2042,4 +2171,13 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
       ),
     );
   }
+}
+
+class _SellerReview {
+  final String uid;
+  String name;
+  final double rating;
+  final String comment;
+  final DateTime? at;
+  _SellerReview({required this.uid, required this.name, required this.rating, required this.comment, required this.at});
 }
