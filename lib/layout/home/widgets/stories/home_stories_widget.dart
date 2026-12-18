@@ -39,7 +39,13 @@ class HomeStoriesWidget extends StatelessWidget {
     return const Color(0xFF6E9A5A); // Discover sage accent
   }
 
-  List<ChefStory> _buildDefaultVideoStories() {
+  /// Story videos exist in EN / DE / FR / AR; other languages fall back to EN.
+  static String _videoLang(BuildContext context) {
+    final code = context.locale.languageCode.toLowerCase();
+    return const {'de', 'fr', 'ar'}.contains(code) ? code.toUpperCase() : 'EN';
+  }
+
+  List<ChefStory> _buildDefaultVideoStories(String lang) {
     final now = Timestamp.now();
     final expires = Timestamp.fromDate(
       DateTime.now().add(const Duration(days: 365)),
@@ -52,7 +58,7 @@ class HomeStoriesWidget extends StatelessWidget {
         chefAvatar: 'assets/illustrations/category_row/hub_share_photo.jpg',
         cuisine: 'hub_share'.tr(),
         category: 'share',
-        mediaUrl: 'assets/videos/odlua-Story-Share-Mimo-v4.mp4',
+        mediaUrl: 'assets/videos/odlua-Story-Share-Mimo-$lang.mp4',
         caption: 'story_mimo_caption'.tr(),
         createdAt: now,
         expiresAt: expires,
@@ -64,7 +70,7 @@ class HomeStoriesWidget extends StatelessWidget {
         chefAvatar: 'assets/illustrations/category_row/hub_taste_photo.jpg',
         cuisine: 'tab_taste'.tr(),
         category: 'taste',
-        mediaUrl: 'assets/videos/odlua-Story-Taste-Tara-v2.mp4',
+        mediaUrl: 'assets/videos/odlua-Story-Taste-Tara-$lang.mp4',
         caption: 'story_tara_caption'.tr(),
         createdAt: now,
         expiresAt: expires,
@@ -76,7 +82,7 @@ class HomeStoriesWidget extends StatelessWidget {
         chefAvatar: 'assets/illustrations/category_row/hub_discover_photo.jpg',
         cuisine: 'tab_discover'.tr(),
         category: 'discover',
-        mediaUrl: 'assets/videos/odlua-Story-Discover-Fenn-v1.mp4',
+        mediaUrl: 'assets/videos/odlua-Story-Discover-Fenn-$lang.mp4',
         caption: 'story_fenn_caption'.tr(),
         createdAt: now,
         expiresAt: expires,
@@ -92,6 +98,7 @@ class HomeStoriesWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lang = _videoLang(context);
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('chef_stories')
@@ -108,7 +115,7 @@ class HomeStoriesWidget extends StatelessWidget {
             : <ChefStory>[];
 
         final displayStories =
-            liveStories.isNotEmpty ? liveStories : _buildDefaultVideoStories();
+            liveStories.isNotEmpty ? liveStories : _buildDefaultVideoStories(lang);
         final horizontalPad = compact ? 16.0 : AppSpacing.screenMarginLarge;
         final avatarRadius = compact ? 23.0 : 30.0;
         final listHeight = compact ? 88.0 : 108.0;
