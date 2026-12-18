@@ -2382,5 +2382,10 @@
   "sp_total": "Total",
   "sp_pickup_time": "Pickup: {}",
   "sp_pickup_arrange": "Pickup time: arrange in chat",
-  "sp_payment_line": "Payment: {}"
+  "sp_payment_line": "Payment: {}",
+  "bo_edit_profile": "Edit business profile",
+  "bo_edit_profile_sub": "Name, photos, address, hours, delivery",
+  "bo_profile_saved": "Profile saved",
+  "bo_payments": "Accepted payments",
+  "bo_prep_time": "Preparation time"
 }

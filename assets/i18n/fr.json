@@ -2382,5 +2382,10 @@
   "sp_total": "Total",
   "sp_pickup_time": "Retrait : {}",
   "sp_pickup_arrange": "Heure de retrait : à convenir par chat",
-  "sp_payment_line": "Paiement : {}"
+  "sp_payment_line": "Paiement : {}",
+  "bo_edit_profile": "Modifier le profil",
+  "bo_edit_profile_sub": "Nom, photos, adresse, horaires, livraison",
+  "bo_profile_saved": "Profil enregistré",
+  "bo_payments": "Paiements acceptés",
+  "bo_prep_time": "Temps de préparation"
 }

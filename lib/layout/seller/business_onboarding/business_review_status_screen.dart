@@ -21,6 +21,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_application_service.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow.dart';
+import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
 import 'package:odlua/layout/taste/kitchen_page.dart';
 import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
@@ -523,6 +524,11 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13, color: BoColors.muted, height: 1.4)),
               const SizedBox(height: 22),
+              _actionTile('✏️', 'bo_edit_profile'.tr(), 'bo_edit_profile_sub'.tr(), () {
+                Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const BusinessProfileEditScreen()));
+              }),
+              const SizedBox(height: 10),
               _actionTile('🧪', 'bo_test_order'.tr(), 'bo_test_order_sub'.tr(), _openTestOrder),
               const SizedBox(height: 10),
               _actionTile('🔖', 'bo_qr_poster'.tr(), 'bo_qr_poster_sub'.tr(), _openQrPoster),

@@ -2382,5 +2382,10 @@
   "sp_total": "Gesamt",
   "sp_pickup_time": "Abholung: {}",
   "sp_pickup_arrange": "Abholzeit: im Chat absprechen",
-  "sp_payment_line": "Zahlung: {}"
+  "sp_payment_line": "Zahlung: {}",
+  "bo_edit_profile": "Geschäftsprofil bearbeiten",
+  "bo_edit_profile_sub": "Name, Fotos, Adresse, Zeiten, Lieferung",
+  "bo_profile_saved": "Profil gespeichert",
+  "bo_payments": "Akzeptierte Zahlungen",
+  "bo_prep_time": "Zubereitungszeit"
 }

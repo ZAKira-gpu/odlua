@@ -2381,5 +2381,10 @@
   "sp_total": "المجموع",
   "sp_pickup_time": "الاستلام: {}",
   "sp_pickup_arrange": "وقت الاستلام: يُتفق عليه في المحادثة",
-  "sp_payment_line": "الدفع: {}"
+  "sp_payment_line": "الدفع: {}",
+  "bo_edit_profile": "تعديل ملف النشاط",
+  "bo_edit_profile_sub": "الاسم، الصور، العنوان، المواعيد، التوصيل",
+  "bo_profile_saved": "تم حفظ الملف",
+  "bo_payments": "طرق الدفع المقبولة",
+  "bo_prep_time": "وقت التحضير"
 }
