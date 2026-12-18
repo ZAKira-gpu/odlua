@@ -18,7 +18,7 @@ import 'package:odlua/layout/dishes/dish_details_screen.dart';
 import 'package:odlua/layout/dishes/dishes_screen/widgets/compact_dish_card.dart';
 import 'package:odlua/layout/home/models/mock_hub_data.dart';
 import 'package:odlua/layout/stories/story_viewer_screen.dart';
-import 'package:odlua/layout/taste/kitchen_page.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
 import 'package:share_plus/share_plus.dart';
@@ -694,11 +694,9 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
     final businessType = (_chefData?['businessType'] ?? '').toString().toLowerCase();
     final isCommercialBusiness = _isCommercialType(_chefData);
 
-    // Approved restaurants / bakeries have a live Taste kitchen page.
-    if (_chefData != null &&
-        _chefData!['businessApproved'] == true &&
-        isTasteBusiness(_chefData!)) {
-      return KitchenPage(kitchenId: widget.chefId);
+    // Approved business sellers get the unified seller page.
+    if (_chefData != null && _chefData!['businessApproved'] == true) {
+      return SellerPage(sellerId: widget.chefId);
     }
 
     final hasOnlyShareDishes = _dishes.isNotEmpty &&

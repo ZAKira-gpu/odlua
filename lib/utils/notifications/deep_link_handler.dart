@@ -10,6 +10,7 @@ import 'package:odlua/layout/seller/chef_dashboard/chef_dashboard_screen.dart';
 import 'package:odlua/layout/client_orders/client_orders_screen.dart';
 import 'package:odlua/layout/notifications/notifications_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_review_status_screen.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/chat_controller.dart';
 
@@ -72,6 +73,11 @@ class DeepLinkHandler {
         case 'business_application':
           navigator.push(MaterialPageRoute(
               builder: (_) => const BusinessReviewStatusScreen()));
+          return true;
+        case 'seller_story':
+          final sellerId = (data['sellerId'] ?? '').toString();
+          if (sellerId.isEmpty) return _navigateToNotifications(navigator, data);
+          navigator.push(MaterialPageRoute(builder: (_) => SellerPage(sellerId: sellerId)));
           return true;
         case 'general':
         case 'promo':

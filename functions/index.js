@@ -3119,3 +3119,100 @@ exports.onUserBlockedChange = onDocumentUpdated("users/{uid}", async (event) => 
     if (e.code !== "auth/user-not-found") throw e;
   }
 });
+
+// ── Follow: push followers about new stories / special cooking days ──
+const FOLLOW_TEXT = {
+  story: {
+    en: ["{name} posted a new story", "See what's cooking this week."],
+    de: ["{name} hat eine neue Story", "Schau, was diese Woche gekocht wird."],
+    fr: ["{name} a publié une story", "Découvrez ce qui mijote cette semaine."],
+    ar: ["{name} نشر قصة جديدة", "شاهد ما يُطبخ هذا الأسبوع."],
+  },
+  special: {
+    en: ["Special cooking day at {name}", "{note}"],
+    de: ["Besonderer Kochtag bei {name}", "{note}"],
+    fr: ["Jour spécial chez {name}", "{note}"],
+    ar: ["يوم طبخ خاص لدى {name}", "{note}"],
+  },
+};
+
+async function pushFollowers(sellerId, kind, note) {
+  const db = admin.firestore();
+  const seller = (await db.doc(`users/${sellerId}`).get()).data() || {};
+  const name = seller.businessName || seller.chefName || seller.name || "Odlua";
+  const follows = await db.collection("follows").where("sellerId", "==", sellerId).limit(500).get();
+  if (follows.empty) return;
+  let sent = 0;
+  for (const f of follows.docs) {
+    const uid = f.data().followerId;
+    if (!uid || uid === sellerId) continue;
+    const userRef = db.doc(`users/${uid}`);
+    const user = (await userRef.get()).data() || {};
+    const tokens = [...new Set([
+      user.fcmToken,
+      ...(Array.isArray(user.fcmTokens) ? user.fcmTokens : []),
+    ].filter((t) => typeof t === "string" && t.length > 0))];
+    if (!tokens.length) continue;
+    const lang = String(user.language || user.languageCode || "de").slice(0, 2);
+    const t = FOLLOW_TEXT[kind][lang] || FOLLOW_TEXT[kind].de;
+    const title = t[0].replace("{name}", name);
+    const body = t[1].replace("{note}", note || "").replace("{name}", name) || title;
+    try {
+      const res = await admin.messaging().sendEachForMulticast({
+        tokens,
+        notification: { title, body },
+        data: {
+          type: "seller_story",
+          sellerId,
+          title,
+          body,
+          click_action: "FLUTTER_NOTIFICATION_CLICK",
+        },
+        android: {
+          priority: "high",
+          notification: {
+            channelId: "odlua_channel",
+            sound: "default",
+            clickAction: "FLUTTER_NOTIFICATION_CLICK",
+            icon: "ic_notification",
+            color: "#173B2F",
+            tag: `seller_${sellerId}`,
+          },
+        },
+        apns: {
+          headers: { "apns-priority": "10", "apns-push-type": "alert" },
+          payload: { aps: { alert: { title, body }, sound: "default" } },
+        },
+      });
+      sent += res.successCount;
+      const dead = [];
+      res.responses.forEach((r, i) => {
+        const code = r.error && r.error.code;
+        if (code === "messaging/registration-token-not-registered" ||
+            code === "messaging/invalid-registration-token") dead.push(tokens[i]);
+      });
+      if (dead.length) await userRef.update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+    } catch (e) {
+      logger.warn(`Follower push to ${uid} failed: ${e.message}`);
+    }
+  }
+  logger.info(`Follower push (${kind}) for ${sellerId}: ${sent} delivered`);
+}
+
+exports.onChefStoryCreated = onDocumentCreated("chef_stories/{id}", async (event) => {
+  const s = (event.data && event.data.data()) || {};
+  const chefId = String(s.chefId || "");
+  if (!chefId) return;
+  await pushFollowers(chefId, "story", "");
+});
+
+exports.onSellerSpecialDayChanged = onDocumentUpdated("users/{uid}", async (event) => {
+  const before = event.data.before.data() || {};
+  const after = event.data.after.data() || {};
+  if (after.businessApproved !== true) return;
+  const day = String(after.specialDay || "");
+  const note = String(after.specialNote || "").trim();
+  if (!day && !note) return;
+  if (day === String(before.specialDay || "") && note === String(before.specialNote || "").trim()) return;
+  await pushFollowers(event.params.uid, "special", note);
+});

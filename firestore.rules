@@ -190,6 +190,16 @@ service cloud.firestore {
       allow write: if request.auth != null && request.resource.data.userId == request.auth.uid;
     }
     
+    // Follows: {followerUid}_{sellerId}. Followers get pushes for new
+    // stories / special cooking days (Cloud Functions read with admin SDK).
+    match /follows/{followId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.followerId == request.auth.uid
+        && followId == request.auth.uid + '_' + request.resource.data.sellerId;
+      allow delete: if request.auth != null && resource.data.followerId == request.auth.uid;
+    }
+
     // Reviews collection
     match /reviews/{reviewId} {
       allow read: if request.auth != null;

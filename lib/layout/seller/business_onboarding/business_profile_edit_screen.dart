@@ -10,9 +10,12 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
+import 'package:video_player/video_player.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/location/widgets/location_selector_widget.dart';
@@ -48,6 +51,33 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
   final _prep = TextEditingController();
   final _publicPhone = TextEditingController();
 
+  // Personal page (seller-profile template).
+  final _personName = TextEditingController();
+  final _roots = TextEditingController();
+  final _quote = TextEditingController();
+  final _aboutWho = TextEditingController();
+  final _aboutRecipes = TextEditingController();
+  final _aboutMatters = TextEditingController();
+  final _specialNote = TextEditingController();
+  final _signatureStory = TextEditingController();
+  final _company = TextEditingController();
+  final _legalAddress = TextEditingController();
+  final _captions = List.generate(3, (_) => TextEditingController());
+  final _socials = {
+    'instagram': TextEditingController(),
+    'facebook': TextEditingController(),
+    'tiktok': TextEditingController(),
+    'website': TextEditingController(),
+  };
+  String _portrait = '';
+  final List<String> _photos = ['', '', ''];
+  String _specialDay = '';
+  String _voiceUrl = '';
+  int _voiceSeconds = 0;
+  String _signatureDishId = '';
+  List<String> _languages = [];
+  List<(String, String)> _dishes = [];
+
   bool _loading = true;
   bool _saving = false;
   String? _uploading; // 'image' | 'cover'
@@ -70,7 +100,12 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _bio, _radius, _fee, _minOrder, _prep, _publicPhone]) {
+    for (final c in [
+      _name, _bio, _radius, _fee, _minOrder, _prep, _publicPhone,
+      _personName, _roots, _quote, _aboutWho, _aboutRecipes, _aboutMatters,
+      _specialNote, _signatureStory, _company, _legalAddress,
+      ..._captions, ..._socials.values,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -111,6 +146,48 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       _openTo = (d['openTo'] ?? '20:00').toString();
       final p = _strList(d['acceptedPayments']);
       if (p.isNotEmpty) _payments = p;
+
+      String s(String k) => (d[k] ?? '').toString();
+      _portrait = s('portrait');
+      _personName.text = s('personName');
+      _roots.text = s('roots');
+      _quote.text = s('quote');
+      _aboutWho.text = s('aboutWho');
+      _aboutRecipes.text = s('aboutRecipes');
+      _aboutMatters.text = s('aboutMatters');
+      _specialDay = s('specialDay');
+      _specialNote.text = s('specialNote');
+      _voiceUrl = s('voiceUrl');
+      _voiceSeconds = (d['voiceSeconds'] is num) ? (d['voiceSeconds'] as num).toInt() : 0;
+      _signatureDishId = s('signatureDishId');
+      _signatureStory.text = s('signatureStory');
+      _company.text = s('legalCompany');
+      _legalAddress.text = s('legalAddress');
+      _languages = _strList(d['spokenLanguages']);
+      final kp = d['kitchenPhotos'];
+      if (kp is List) {
+        for (var i = 0; i < kp.length && i < 3; i++) {
+          final e = kp[i];
+          if (e is Map) {
+            _photos[i] = (e['url'] ?? '').toString();
+            _captions[i].text = (e['caption'] ?? '').toString();
+          }
+        }
+      }
+      final so = d['socialLinks'];
+      if (so is Map) {
+        _socials.forEach((k, c) => c.text = (so[k] ?? '').toString());
+      }
+      try {
+        final ds = await _db.collection('dishes').where('chefID', isEqualTo: _uid).get();
+        _dishes = ds.docs
+            .map((x) => (x.id, (x.data()['name'] ?? '').toString()))
+            .where((x) => x.$2.isNotEmpty)
+            .toList();
+      } catch (_) {}
+      if (_signatureDishId.isNotEmpty && !_dishes.any((x) => x.$1 == _signatureDishId)) {
+        _signatureDishId = '';
+      }
     } catch (e) {
       DebugHelper.logError('Load business profile failed: $e');
     }
@@ -151,6 +228,102 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
     }
   }
 
+  /// Uploads a picked image to business_media and returns its URL
+  /// (saved to the profile with the rest on "Save").
+  Future<String?> _pickAndUpload(String key) async {
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 85);
+    if (x == null) return null;
+    setState(() => _uploading = key);
+    try {
+      final bytes = await x.readAsBytes();
+      final ref = FirebaseStorage.instance
+          .ref()
+          .child('business_media')
+          .child(_uid)
+          .child('${key}_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+      return await ref.getDownloadURL();
+    } catch (e) {
+      DebugHelper.logError('Upload $key failed: $e');
+      if (mounted) boSnack(context, 'bo_err_upload'.tr());
+      return null;
+    } finally {
+      if (mounted) setState(() => _uploading = null);
+    }
+  }
+
+  Future<void> _pickVoice() async {
+    final r = await FilePicker.pickFiles(type: FileType.audio, withData: true);
+    final f = r?.files.single;
+    final bytes = f?.bytes;
+    if (f == null || bytes == null) return;
+    if (bytes.length > 15 * 1024 * 1024) {
+      if (mounted) boSnack(context, 'bo_err_upload'.tr());
+      return;
+    }
+    setState(() => _uploading = 'voice');
+    try {
+      final ext = (f.extension ?? 'm4a').toLowerCase();
+      final ref = FirebaseStorage.instance
+          .ref()
+          .child('business_media')
+          .child(_uid)
+          .child('voice_${DateTime.now().millisecondsSinceEpoch}.$ext');
+      await ref.putData(bytes, SettableMetadata(contentType: ext == 'mp3' ? 'audio/mpeg' : 'audio/$ext'));
+      final url = await ref.getDownloadURL();
+      var secs = 0;
+      try {
+        final c = VideoPlayerController.networkUrl(Uri.parse(url));
+        await c.initialize();
+        secs = c.value.duration.inSeconds;
+        await c.dispose();
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          _voiceUrl = url;
+          _voiceSeconds = secs;
+        });
+        boSnack(context, 'slr_edit_voice_set'.tr(), error: false);
+      }
+    } catch (e) {
+      DebugHelper.logError('Upload voice failed: $e');
+      if (mounted) boSnack(context, 'bo_err_upload'.tr());
+    } finally {
+      if (mounted) setState(() => _uploading = null);
+    }
+  }
+
+  Map<String, dynamic> _personalFields() {
+    final photos = <Map<String, String>>[
+      for (var i = 0; i < 3; i++)
+        if (_photos[i].isNotEmpty) {'url': _photos[i], 'caption': _captions[i].text.trim()},
+    ];
+    final socials = <String, String>{
+      for (final e in _socials.entries)
+        if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim(),
+    };
+    return {
+      'portrait': _portrait,
+      'personName': _personName.text.trim(),
+      'roots': _roots.text.trim(),
+      'quote': _quote.text.trim(),
+      'aboutWho': _aboutWho.text.trim(),
+      'aboutRecipes': _aboutRecipes.text.trim(),
+      'aboutMatters': _aboutMatters.text.trim(),
+      'kitchenPhotos': photos,
+      'specialDay': _openDays.contains(_specialDay) ? _specialDay : '',
+      'specialNote': _specialNote.text.trim(),
+      'voiceUrl': _voiceUrl,
+      'voiceSeconds': _voiceSeconds,
+      'signatureDishId': _signatureDishId,
+      'signatureStory': _signatureStory.text.trim(),
+      'spokenLanguages': _languages,
+      'socialLinks': socials,
+      'legalCompany': _company.text.trim(),
+      'legalAddress': _legalAddress.text.trim(),
+    };
+  }
+
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty || (!_pickup && !_delivery) || _openDays.isEmpty || _cuisines.isEmpty) {
@@ -178,6 +351,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
         'openTo': _openTo,
         'operatingSchedule': _openDays.join(', '),
         'acceptedPayments': _payments,
+        ..._personalFields(),
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       if (!mounted) return;
@@ -255,6 +429,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
                         _hoursCard(),
                         const SizedBox(height: 10),
                         _paymentsCard(),
+                        ..._personalSection(),
                       ],
                     ),
             ),
@@ -539,6 +714,221 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
         ],
       ),
     );
+  }
+
+  // ── Personal page ──────────────────────────────────────────
+  Widget _field(TextEditingController c, String hint, {int maxLines = 1, int? maxLength, TextInputType? type}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: TextField(
+        controller: c,
+        maxLines: maxLines,
+        minLines: 1,
+        maxLength: maxLength,
+        keyboardType: type,
+        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: BoColors.text),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: hint,
+          hintStyle: const TextStyle(fontSize: 13.5, color: BoColors.muted, fontWeight: FontWeight.w400),
+          counterText: '',
+        ),
+      ),
+    );
+  }
+
+  Widget _photoBox(String url, String key, VoidCallback onTap, {double w = 86, double h = 96}) {
+    return GestureDetector(
+      onTap: _uploading == null ? onTap : null,
+      child: SizedBox(
+        width: w,
+        height: h,
+        child: ClipPath(
+          clipper: const OShapeClipper(),
+          child: Container(
+            color: BoColors.tasteTint,
+            alignment: Alignment.center,
+            child: _uploading == key
+                ? const CircularProgressIndicator(color: BoColors.green)
+                : (url.isNotEmpty
+                    ? Image.network(url, fit: BoxFit.cover, width: w, height: h)
+                    : const Icon(Icons.add_a_photo_outlined, color: BoColors.green)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _personalSection() {
+    const gap = SizedBox(height: 10);
+    return [
+      const SizedBox(height: 22),
+      Text('slr_edit_personal'.tr(),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BoColors.text)),
+      const SizedBox(height: 2),
+      Text('slr_edit_personal_sub'.tr(), style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
+      gap,
+      // Portrait + name + roots + quote
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_portrait'.tr()),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _photoBox(_portrait, 'portrait', () async {
+              final u = await _pickAndUpload('portrait');
+              if (u != null && mounted) setState(() => _portrait = u);
+            }, w: 96, h: 110),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(children: [
+                _field(_personName, 'slr_edit_person'.tr(), maxLength: 30),
+                _field(_roots, 'slr_edit_roots'.tr(), maxLength: 60),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          _field(_quote, 'slr_edit_quote'.tr(), maxLines: 3, maxLength: 160),
+        ]),
+      ),
+      gap,
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_about'.tr()),
+          _field(_aboutWho, 'slr_q_who'.tr(), maxLines: 3, maxLength: 240),
+          _field(_aboutRecipes, 'slr_q_recipes'.tr(), maxLines: 3, maxLength: 240),
+          _field(_aboutMatters, 'slr_q_matters'.tr(), maxLines: 3, maxLength: 240),
+        ]),
+      ),
+      gap,
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_photos'.tr()),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(end: i < 2 ? 8 : 0),
+                    child: Column(children: [
+                      _photoBox(_photos[i], 'kitchen$i', () async {
+                        final u = await _pickAndUpload('kitchen$i');
+                        if (u != null && mounted) setState(() => _photos[i] = u);
+                      }),
+                      if (_photos[i].isNotEmpty)
+                        TextButton(
+                          onPressed: () => setState(() => _photos[i] = ''),
+                          child: Text('slr_edit_remove'.tr(), style: const TextStyle(fontSize: 11)),
+                        ),
+                      _field(_captions[i], 'slr_edit_caption'.tr(), maxLength: 30),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        ]),
+      ),
+      gap,
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_special'.tr()),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            BoChip(
+              label: 'slr_edit_special_none'.tr(),
+              selected: !_openDays.contains(_specialDay),
+              onTap: () => setState(() => _specialDay = ''),
+            ),
+            for (final d in _days.where(_openDays.contains))
+              BoChip(
+                label: 'bo_day_${d.toLowerCase()}'.tr(),
+                selected: _specialDay == d,
+                onTap: () => setState(() => _specialDay = d),
+              ),
+          ]),
+          const SizedBox(height: 8),
+          _field(_specialNote, 'slr_edit_special_note'.tr(), maxLines: 2, maxLength: 120),
+        ]),
+      ),
+      gap,
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_voice'.tr()),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _uploading == null ? _pickVoice : null,
+                icon: _uploading == 'voice'
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Icon(_voiceUrl.isEmpty ? Icons.mic_none_rounded : Icons.check_circle_outline_rounded),
+                label: Text(_voiceUrl.isEmpty
+                    ? 'slr_edit_voice_pick'.tr()
+                    : '${'slr_edit_voice_set'.tr()}${_voiceSeconds > 0 ? ' · ${_voiceSeconds}s' : ''}'),
+              ),
+            ),
+            if (_voiceUrl.isNotEmpty)
+              TextButton(
+                onPressed: () => setState(() {
+                  _voiceUrl = '';
+                  _voiceSeconds = 0;
+                }),
+                child: Text('slr_edit_remove'.tr()),
+              ),
+          ]),
+        ]),
+      ),
+      gap,
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_signature'.tr()),
+          DropdownButton<String>(
+            isExpanded: true,
+            value: _signatureDishId,
+            underline: const SizedBox.shrink(),
+            items: [
+              DropdownMenuItem(value: '', child: Text('slr_edit_signature_auto'.tr())),
+              for (final d in _dishes) DropdownMenuItem(value: d.$1, child: Text(d.$2, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => setState(() => _signatureDishId = v ?? ''),
+          ),
+          _field(_signatureStory, 'slr_edit_signature_story'.tr(), maxLines: 3, maxLength: 240),
+        ]),
+      ),
+      gap,
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_languages'.tr()),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: kSellerLanguages.entries.map((e) {
+              final sel = _languages.contains(e.key);
+              return BoChip(
+                label: e.value,
+                selected: sel,
+                onTap: () => setState(() => sel ? _languages.remove(e.key) : _languages.add(e.key)),
+              );
+            }).toList(),
+          ),
+        ]),
+      ),
+      gap,
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_socials'.tr()),
+          _field(_socials['instagram']!, 'Instagram (@…)', type: TextInputType.url),
+          _field(_socials['facebook']!, 'Facebook', type: TextInputType.url),
+          _field(_socials['tiktok']!, 'TikTok (@…)', type: TextInputType.url),
+          _field(_socials['website']!, 'slr_website'.tr(), type: TextInputType.url),
+        ]),
+      ),
+      gap,
+      BoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _label('slr_edit_legal'.tr()),
+          _field(_company, 'slr_edit_company'.tr(), maxLength: 80),
+          _field(_legalAddress, 'slr_edit_legal_address'.tr(), maxLines: 2, maxLength: 160),
+        ]),
+      ),
+    ];
   }
 
   Widget _paymentsCard() {
