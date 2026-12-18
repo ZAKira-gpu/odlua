@@ -2792,6 +2792,176 @@ const APPLICATION_TEXT = {
   },
 };
 
+const EMAIL_TEXT = {
+  approved: {
+    en: {
+      subject: "Your business is approved on Odlua 🎉",
+      hi: "Hi {name},",
+      lines: [
+        "Great news: <b>{biz}</b> has been approved by the Odlua team.",
+        "Open the Odlua app — your seller dashboard is ready. Add your dishes, " +
+          "check your opening hours, then open your store when you're ready to take orders.",
+      ],
+      bye: "Welcome aboard,<br>The Odlua team",
+    },
+    de: {
+      subject: "Dein Geschäft ist auf Odlua freigeschaltet 🎉",
+      hi: "Hallo {name},",
+      lines: [
+        "Gute Nachrichten: <b>{biz}</b> wurde vom Odlua-Team freigeschaltet.",
+        "Öffne die Odlua-App – dein Verkäufer-Dashboard ist bereit. Füge deine Gerichte hinzu, " +
+          "prüfe deine Öffnungszeiten und öffne deinen Shop, wenn du Bestellungen annehmen möchtest.",
+      ],
+      bye: "Willkommen an Bord,<br>Dein Odlua-Team",
+    },
+    fr: {
+      subject: "Votre commerce est approuvé sur Odlua 🎉",
+      hi: "Bonjour {name},",
+      lines: [
+        "Bonne nouvelle : <b>{biz}</b> a été approuvé par l'équipe Odlua.",
+        "Ouvrez l'app Odlua — votre tableau de bord vendeur est prêt. Ajoutez vos plats, " +
+          "vérifiez vos horaires, puis ouvrez votre boutique quand vous êtes prêt à recevoir des commandes.",
+      ],
+      bye: "Bienvenue,<br>L'équipe Odlua",
+    },
+    ar: {
+      subject: "تمت الموافقة على نشاطك في Odlua 🎉",
+      hi: "مرحباً {name}،",
+      lines: [
+        "خبر سار: تمت موافقة فريق Odlua على <b>{biz}</b>.",
+        "افتح تطبيق Odlua — لوحة البائع جاهزة. أضف أطباقك وتحقق من ساعات العمل، " +
+          "ثم افتح متجرك عندما تكون مستعداً لاستقبال الطلبات.",
+      ],
+      bye: "أهلاً بك،<br>فريق Odlua",
+    },
+  },
+  rejected: {
+    en: {
+      subject: "About your Odlua application",
+      hi: "Hi {name},",
+      lines: [
+        "Thanks for applying with <b>{biz}</b>. Before we can approve it, we need a few changes.",
+        "<b>What to fix:</b> {reason}",
+        "Open the Odlua app, update your application and send it again — we'll review it quickly.",
+      ],
+      bye: "Thanks,<br>The Odlua team",
+    },
+    de: {
+      subject: "Zu deiner Odlua-Anfrage",
+      hi: "Hallo {name},",
+      lines: [
+        "Danke für deine Anfrage mit <b>{biz}</b>. Bevor wir sie freischalten, brauchen wir ein paar Änderungen.",
+        "<b>Was zu ändern ist:</b> {reason}",
+        "Öffne die Odlua-App, aktualisiere deine Anfrage und sende sie erneut – wir prüfen sie schnell.",
+      ],
+      bye: "Danke,<br>Dein Odlua-Team",
+    },
+    fr: {
+      subject: "À propos de votre demande Odlua",
+      hi: "Bonjour {name},",
+      lines: [
+        "Merci pour votre demande avec <b>{biz}</b>. Avant de l'approuver, quelques changements sont nécessaires.",
+        "<b>À corriger :</b> {reason}",
+        "Ouvrez l'app Odlua, mettez à jour votre demande et renvoyez-la — nous la vérifierons rapidement.",
+      ],
+      bye: "Merci,<br>L'équipe Odlua",
+    },
+    ar: {
+      subject: "بخصوص طلبك في Odlua",
+      hi: "مرحباً {name}،",
+      lines: [
+        "شكراً لتقديم طلب <b>{biz}</b>. قبل الموافقة نحتاج إلى بعض التعديلات.",
+        "<b>المطلوب تعديله:</b> {reason}",
+        "افتح تطبيق Odlua، حدّث طلبك وأرسله مجدداً — سنراجعه بسرعة.",
+      ],
+      bye: "شكراً،<br>فريق Odlua",
+    },
+  },
+};
+
+const escapeHtml = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;",
+}[c]));
+
+let mailTransport = null;
+/**
+ * Gmail SMTP transport. Needs MAIL_USER and MAIL_PASS (a Gmail App Password)
+ * in functions/.env (git-ignored). Returns null if not configured.
+ * @return {object|null}
+ */
+function getMailTransport() {
+  if (mailTransport) return mailTransport;
+  const user = process.env.MAIL_USER;
+  const pass = process.env.MAIL_PASS;
+  if (!user || !pass) return null;
+  const nodemailer = require("nodemailer");
+  mailTransport = nodemailer.createTransport({
+    service: "gmail",
+    auth: { user, pass: pass.replace(/\s+/g, "") },
+  });
+  return mailTransport;
+}
+
+/**
+ * Emails the applicant about the approve / reject decision.
+ * @param {string} uid
+ * @param {object} user users/{uid} data
+ * @param {object} app business_applications/{uid} data
+ * @param {string} status approved | rejected
+ * @param {string} lang en | de | fr | ar
+ */
+async function sendDecisionEmail(uid, user, app, status, lang) {
+  const transport = getMailTransport();
+  if (!transport) {
+    logger.warn("MAIL_USER / MAIL_PASS not set; skipping decision email.");
+    return;
+  }
+  let to = String(user.email || app.email || "").trim();
+  if (!to) {
+    try {
+      to = (await admin.auth().getUser(uid)).email || "";
+    } catch (_) {
+      to = "";
+    }
+  }
+  if (!to) {
+    logger.info(`No email for ${uid}; skipping decision email.`);
+    return;
+  }
+  const t = EMAIL_TEXT[status][lang] || EMAIL_TEXT[status].de;
+  const vars = {
+    name: escapeHtml(user.name || user.firstName || user.username || app.businessName || ""),
+    biz: escapeHtml(app.businessName || "Odlua"),
+    reason: escapeHtml(app.rejectionReason || "—"),
+  };
+  const fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
+  const rtl = lang === "ar";
+  const html = `<!doctype html><html dir="${rtl ? "rtl" : "ltr"}"><body style="margin:0;background:#F6F0E4;font-family:Arial,Helvetica,sans-serif;color:#1B3A2D">
+<table width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
+<table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFDF8;border-radius:16px;overflow:hidden">
+<tr><td style="background:#1B3A2D;color:#F6F0E4;padding:20px 28px;font-size:24px;font-weight:bold">Odlua</td></tr>
+<tr><td style="padding:28px;font-size:15px;line-height:1.6;text-align:${rtl ? "right" : "left"}">
+<p style="margin:0 0 14px">${fill(t.hi)}</p>
+${t.lines.map((l) => `<p style="margin:0 0 14px">${fill(l)}</p>`).join("")}
+<p style="margin:22px 0 0">${t.bye}</p>
+</td></tr></table></td></tr></table></body></html>`;
+  const text = [t.hi, ...t.lines, t.bye]
+      .map((l) => fill(l).replace(/<br>/g, "\n").replace(/<[^>]+>/g, ""))
+      .join("\n\n");
+  try {
+    await transport.sendMail({
+      from: `"Odlua" <${process.env.MAIL_USER}>`,
+      to,
+      subject: fill(t.subject),
+      text,
+      html,
+    });
+    logger.info(`Decision email (${status}) sent to ${uid}`);
+  } catch (e) {
+    logger.warn(`Decision email failed for ${uid}: ${e.message}`);
+  }
+}
+
 /**
  * When the Odlua team approves / rejects an application:
  *  - approved: publish the business on the user's profile (same fields the
@@ -2848,14 +3018,17 @@ exports.onBusinessApplicationDecision = onDocumentUpdated(
         logger.info(`Business approved and published for ${uid}`);
       }
 
+      const lang = String(user.language || user.languageCode || "de").slice(0, 2);
+      const texts = APPLICATION_TEXT[status];
+      const [title, body] = texts[lang] || texts.de;
+
+      await sendDecisionEmail(uid, user, after, status, lang);
+
       const token = user.fcmToken;
       if (!token) {
         logger.info(`No FCM token for ${uid}; skipping decision push.`);
         return;
       }
-      const lang = String(user.language || user.languageCode || "de").slice(0, 2);
-      const texts = APPLICATION_TEXT[status];
-      const [title, body] = texts[lang] || texts.de;
       try {
         await admin.messaging().send({
           token,

@@ -9,6 +9,7 @@ import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dar
 import 'package:odlua/layout/seller/chef_dashboard/chef_dashboard_screen.dart';
 import 'package:odlua/layout/client_orders/client_orders_screen.dart';
 import 'package:odlua/layout/notifications/notifications_screen.dart';
+import 'package:odlua/layout/seller/business_onboarding/business_review_status_screen.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/chat_controller.dart';
 
@@ -68,6 +69,10 @@ class DeepLinkHandler {
         case 'order_completed':
         case 'order_cancelled':
           return _navigateToOrders(navigator, data);
+        case 'business_application':
+          navigator.push(MaterialPageRoute(
+              builder: (_) => const BusinessReviewStatusScreen()));
+          return true;
         case 'general':
         case 'promo':
         case 'marketing':

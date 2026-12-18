@@ -38,6 +38,42 @@ class OdluaCubit extends Cubit<OdluaStates> {
   UserModel? userModel;
   int currentIndex = 0;
 
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userWatch;
+  String? _watchedUid;
+
+  /// Keeps role fields live, so approving a business in the admin dashboard
+  /// switches the app to the seller dashboard without a restart.
+  void _watchUser(String uid) {
+    if (_watchedUid == uid && _userWatch != null) return;
+    _userWatch?.cancel();
+    _watchedUid = uid;
+    _userWatch = FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .snapshots()
+        .listen((s) {
+      final data = s.data();
+      if (data == null || FirebaseAuth.instance.currentUser?.uid != uid) return;
+      final old = userModel;
+      final next = UserModel.fromJson(data);
+      final roleChanged = old == null ||
+          old.isChef != next.isChef ||
+          old.businessApproved != next.businessApproved ||
+          old.businessPillar != next.businessPillar ||
+          old.businessType != next.businessType;
+      if (!roleChanged) return;
+      userModel = next;
+      CacheHelper.putBoolean(key: 'isChef', value: next.isChef);
+      emit(OdluaGetUserSuccessState());
+    }, onError: (e) => DebugHelper.logError('User watch failed: $e'));
+  }
+
+  @override
+  Future<void> close() {
+    _userWatch?.cancel();
+    return super.close();
+  }
+
   List<BottomNavigationBarItem> getBottomItems() {
     return [
       BottomNavigationBarItem(
@@ -156,6 +192,7 @@ class OdluaCubit extends Cubit<OdluaStates> {
               key: 'isChef', value: userModel?.isChef ?? false);
 
           emit(OdluaGetUserSuccessState());
+          _watchUser(user.uid);
         } else {
           emit(OdluaGetUserErrorState('User data not found'));
         }
