@@ -162,8 +162,8 @@ class _HubCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCompact = cardWidth < 106;
-    final photoHeight = cardHeight * 0.70;
-    final panelTop = cardHeight * 0.56;
+    final photoHeight = cardHeight * 0.66;
+    final panelTop = cardHeight * 0.52;
     final iconSize = isCompact ? 22.0 : 24.0;
 
     return GestureDetector(
@@ -304,16 +304,21 @@ class _HubCard extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(height: 2),
-                                    Text(
-                                      subtitle,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: isCompact ? 9.4 : 10.0,
-                                        fontWeight: FontWeight.w600,
-                                        color: textSecondary,
-                                        height: 1.15,
+                                    // Fixed 2-line slot so all three cards
+                                    // scale identically (no size mismatch).
+                                    SizedBox(
+                                      height: (isCompact ? 9.4 : 10.0) * 1.15 * 2 + 1,
+                                      child: Text(
+                                        subtitle,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: isCompact ? 9.4 : 10.0,
+                                          fontWeight: FontWeight.w600,
+                                          color: textSecondary,
+                                          height: 1.15,
+                                        ),
                                       ),
                                     ),
                                   ],
