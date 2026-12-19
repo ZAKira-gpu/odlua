@@ -5,6 +5,8 @@
 // All fields live on users/{sellerId}; empty fields hide their block.
 // ─────────────────────────────────────────
 
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +41,13 @@ class SpTint {
   static const taste = SpTint(Color(0xFFF7E6D8), Color(0xFFEFCBB2), Color(0xFFF6DCCB), Color(0xFFD9845B));
   static const discover = SpTint(Color(0xFFE7EDDD), Color(0xFFCCDBBE), Color(0xFFDCE7D1), Color(0xFF6E9A5A));
   static const share = SpTint(Color(0xFFFBEFD6), Color(0xFFF6D99E), Color(0xFFFBE6BC), Color(0xFFD9845B));
+
+  /// Crescent (half-circle) colour beside portraits — one per category, as on odlua.com.
+  Color get arc => identical(this, discover)
+      ? const Color(0xFF6E9A5A)
+      : identical(this, share)
+          ? const Color(0xFFF4B14C)
+          : const Color(0xFFD9845B);
 
   static SpTint of(String pillar) => switch (pillar) {
         'discover' => discover,
@@ -352,6 +361,95 @@ class OFrame extends StatelessWidget {
       ),
     );
   }
+}
+
+/// odlua.com portrait: category-tinted O-shape offset behind the photo,
+/// photo in the O shape, and the brand crescent hugging the top-start side.
+/// RTL mirrors the crescent automatically.
+class OPortrait extends StatelessWidget {
+  final double width;
+  final double height;
+  final Widget child;
+  final SpTint tint;
+  final Color? arcColor;
+  final double border;
+  final bool backShape;
+  const OPortrait({
+    super.key,
+    required this.width,
+    required this.height,
+    required this.child,
+    required this.tint,
+    this.arcColor,
+    this.border = 5,
+    this.backShape = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context).name == 'rtl';
+    final arcW = width * .86;
+    final arcH = arcW * 370 / 770;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (backShape)
+            Positioned.fill(
+              child: Transform.translate(
+                offset: Offset(rtl ? -width * .08 : width * .08, height * .07),
+                child: Transform.rotate(
+                  angle: (rtl ? -7 : 7) * math.pi / 180,
+                  child: ClipPath(clipper: const OShapeClipper(), child: ColoredBox(color: tint.shape)),
+                ),
+              ),
+            ),
+          Positioned.fill(child: OFrame(border: border, shadow: true, child: child)),
+          PositionedDirectional(
+            start: -width * .07,
+            top: -height * .13,
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.diagonal3Values(rtl ? -1 : 1, 1, 1),
+              child: CustomPaint(size: Size(arcW, arcH), painter: _CrescentPainter(arcColor ?? tint.arc)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Filled crescent traced from the odlua.com `#arc` symbol (normalised 0..1).
+class _CrescentPainter extends CustomPainter {
+  final Color color;
+  _CrescentPainter(this.color);
+
+  static const _pts = <double>[
+    0.9938, 0.2381, 0.9832, 0.2195, 0.9429, 0.1678, 0.9008, 0.1241, 0.8696, 0.0970, 0.8217, 0.0622,
+    0.7897, 0.0451, 0.7174, 0.0192, 0.6795, 0.0141, 0.6273, 0.0141, 0.5835, 0.0211, 0.5129, 0.0465,
+    0.4321, 0.0976, 0.3622, 0.1597, 0.2991, 0.2300, 0.2377, 0.3162, 0.1956, 0.3870, 0.1661, 0.4430,
+    0.1282, 0.5270, 0.0966, 0.6076, 0.0590, 0.7251, 0.0409, 0.7916, 0.0206, 0.8792, 0.0075, 0.9543,
+    0.0064, 0.9808, 0.0113, 0.9857, 0.0181, 0.9754, 0.0836, 0.8195, 0.1627, 0.6603, 0.1981, 0.5973,
+    0.3049, 0.4195, 0.3588, 0.3422, 0.3874, 0.3065, 0.4287, 0.2630, 0.4892, 0.2095, 0.5549, 0.1673,
+    0.6171, 0.1400, 0.6971, 0.1224, 0.7518, 0.1224, 0.8166, 0.1330, 0.8814, 0.1586, 0.9353, 0.1935,
+    0.9909, 0.2427, 0.9932, 0.2424,
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..moveTo(_pts[0] * size.width, _pts[1] * size.height);
+    for (var i = 2; i < _pts.length; i += 2) {
+      path.lineTo(_pts[i] * size.width, _pts[i + 1] * size.height);
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = color..isAntiAlias = true);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CrescentPainter old) => old.color != color;
 }
 
 class _OFramePainter extends CustomPainter {

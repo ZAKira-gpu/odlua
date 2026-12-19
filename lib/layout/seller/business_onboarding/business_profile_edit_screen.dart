@@ -70,6 +70,8 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
     'website': TextEditingController(),
   };
   String _portrait = '';
+  String _pillar = 'taste';
+  SpTint get _tint => SpTint.of(_pillar);
   final List<String> _photos = ['', '', ''];
   String _specialDay = '';
   String _voiceUrl = '';
@@ -148,6 +150,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       if (p.isNotEmpty) _payments = p;
 
       String s(String k) => (d[k] ?? '').toString();
+      _pillar = s('businessPillar').isNotEmpty ? s('businessPillar') : 'taste';
       _portrait = s('portrait');
       _personName.text = s('personName');
       _roots.text = s('roots');
@@ -387,54 +390,44 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: BoColors.bg,
-      body: SafeArea(
-        child: Column(
+      backgroundColor: SpColors.paper,
+      body: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(
-                children: [
-                  BoCircleButton(icon: Icons.close_rounded, onTap: () => Navigator.pop(context)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text('bo_edit_profile'.tr(),
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w800, color: BoColors.text)),
-                  ),
-                ],
-              ),
-            ),
+            _editHeader(),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator(color: BoColors.green))
                   : ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                       children: [
                         _mediaCard(),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _textCard('bo_business_name'.tr(), _name, maxLength: 60),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _textCard('bo_check_about'.tr(), _bio,
                             maxLines: 4, maxLength: 400, hint: 'bo_about_hint'.tr()),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _phoneCard(),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _addressCard(),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _cuisineCard(),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _workCard(),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _hoursCard(),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _paymentsCard(),
                         ..._personalSection(),
                       ],
                     ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            Container(
+              decoration: const BoxDecoration(
+                color: SpColors.paper,
+                border: Border(top: BorderSide(color: SpColors.line)),
+              ),
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 10 + MediaQuery.of(context).padding.bottom),
               child: BoPrimaryButton(
                 label: 'save'.tr(),
                 loading: _saving,
@@ -443,13 +436,88 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
             ),
           ],
         ),
+    );
+  }
+
+  /// Category-tinted header with blob, close button and title (odlua.com style).
+  Widget _editHeader() {
+    final t = _tint;
+    return Container(
+      color: t.bg,
+      child: Stack(
+        clipBehavior: Clip.hardEdge,
+        children: [
+          PositionedDirectional(
+            end: -70,
+            top: -40,
+            child: Transform.rotate(
+              angle: 0.14,
+              child: ClipPath(
+                clipper: const OShapeClipper(),
+                child: Container(width: 200, height: 170, color: t.shape),
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+              child: Row(
+                children: [
+                  BoCircleButton(icon: Icons.close_rounded, onTap: () => Navigator.pop(context)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            margin: const EdgeInsetsDirectional.only(end: 6),
+                            decoration: BoxDecoration(color: t.dot, shape: BoxShape.circle),
+                          ),
+                          Text(
+                            switch (_pillar) {
+                              'discover' => 'tab_discover'.tr(),
+                              'share' => 'hub_share'.tr(),
+                              _ => 'tab_taste'.tr(),
+                            },
+                            style: const TextStyle(
+                                fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .4, color: SpColors.green),
+                          ),
+                        ]),
+                        const SizedBox(height: 2),
+                        Text('bo_edit_profile'.tr(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: SpColors.green)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Text(t, style: const TextStyle(fontSize: 11.5, color: BoColors.muted)),
+        child: Row(children: [
+          Container(
+            width: 6,
+            height: 6,
+            margin: const EdgeInsetsDirectional.only(end: 6),
+            decoration: const BoxDecoration(color: SpColors.saffron, shape: BoxShape.circle),
+          ),
+          Flexible(
+            child: Text(t,
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: SpColors.green)),
+          ),
+        ]),
       );
 
   Widget _mediaCard() {
@@ -460,34 +528,42 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
             onTap: _uploading == null ? () => _uploadImage('image') : null,
             child: Column(
               children: [
-                CircleAvatar(
-                  radius: 34,
-                  backgroundColor: BoColors.tasteTint,
-                  backgroundImage: _image.isNotEmpty ? NetworkImage(_image) : null,
-                  child: _uploading == 'image'
-                      ? const CircularProgressIndicator(color: BoColors.green)
-                      : (_image.isEmpty
-                          ? const Icon(Icons.add_a_photo_outlined, color: BoColors.green)
-                          : null),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6, top: 10),
+                  child: OPortrait(
+                    width: 78,
+                    height: 88,
+                    border: 3,
+                    tint: _tint,
+                    child: Container(
+                      color: _tint.shape,
+                      alignment: Alignment.center,
+                      child: _uploading == 'image'
+                          ? const CircularProgressIndicator(color: BoColors.green)
+                          : (_image.isNotEmpty
+                              ? Image.network(_image, cacheWidth: 400, fit: BoxFit.cover, width: 78, height: 88)
+                              : const Icon(Icons.add_a_photo_outlined, color: BoColors.green)),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text('bo_check_logo'.tr(),
-                    style: const TextStyle(fontSize: 11.5, color: BoColors.muted)),
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: SpColors.text2)),
               ],
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 16),
           Expanded(
             child: GestureDetector(
               onTap: _uploading == null ? () => _uploadImage('cover') : null,
               child: Column(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      height: 68,
+                      height: 96,
                       width: double.infinity,
-                      color: BoColors.tasteTint,
+                      color: _tint.bg,
                       child: _uploading == 'cover'
                           ? const Center(child: CircularProgressIndicator(color: BoColors.green))
                           : (_cover.isNotEmpty
@@ -746,7 +822,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
         child: ClipPath(
           clipper: const OShapeClipper(),
           child: Container(
-            color: BoColors.tasteTint,
+            color: _tint.shape,
             alignment: Alignment.center,
             child: _uploading == key
                 ? const CircularProgressIndicator(color: BoColors.green)
@@ -760,23 +836,45 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
   }
 
   List<Widget> _personalSection() {
-    const gap = SizedBox(height: 10);
+    const gap = SizedBox(height: 12);
     return [
       const SizedBox(height: 22),
       Text('slr_edit_personal'.tr(),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BoColors.text)),
-      const SizedBox(height: 2),
-      Text('slr_edit_personal_sub'.tr(), style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: SpColors.green)),
+      const SizedBox(height: 4),
+      Text('slr_edit_personal_sub'.tr(), style: const TextStyle(fontSize: 13, height: 1.4, color: SpColors.text2)),
       gap,
       // Portrait + name + roots + quote
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _label('slr_edit_portrait'.tr()),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _photoBox(_portrait, 'portrait', () async {
-              final u = await _pickAndUpload('portrait');
-              if (u != null && mounted) setState(() => _portrait = u);
-            }, w: 96, h: 110),
+            GestureDetector(
+              onTap: _uploading == null
+                  ? () async {
+                      final u = await _pickAndUpload('portrait');
+                      if (u != null && mounted) setState(() => _portrait = u);
+                    }
+                  : null,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8, top: 14, end: 6),
+                child: OPortrait(
+                  width: 96,
+                  height: 110,
+                  border: 4,
+                  tint: _tint,
+                  child: Container(
+                    color: _tint.shape,
+                    alignment: Alignment.center,
+                    child: _uploading == 'portrait'
+                        ? const CircularProgressIndicator(color: BoColors.green)
+                        : (_portrait.isNotEmpty
+                            ? Image.network(_portrait, cacheWidth: 400, fit: BoxFit.cover, width: 96, height: 110)
+                            : const Icon(Icons.add_a_photo_outlined, color: BoColors.green)),
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(children: [

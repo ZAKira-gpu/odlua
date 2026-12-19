@@ -471,26 +471,11 @@ class _SellerPageState extends State<SellerPage> {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              if (hasStories)
-                Positioned(
-                  left: -10,
-                  top: -10,
-                  child: Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.diagonal3Values(_rtl ? -1 : 1, 1, 1),
-                    child: CustomPaint(
-                      size: const Size(170, 192),
-                      painter: _ArcPainter(unseen ? SpColors.saffron : SpColors.line),
-                    ),
-                  ),
-                ),
-              SizedBox(
+              OPortrait(
                 width: 150,
                 height: 172,
-                child: OFrame(
-                  border: 5,
-                  shadow: true,
-                  child: url.isNotEmpty
+                tint: t,
+                child: url.isNotEmpty
                       ? TsImage(url: url)
                       : Container(
                           color: t.shape,
@@ -498,7 +483,6 @@ class _SellerPageState extends State<SellerPage> {
                           child: Text(initial,
                               style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w900, color: SpColors.green)),
                         ),
-                ),
               ),
               if (unseen)
                 Positioned(
@@ -1510,25 +1494,6 @@ class _SellerPageState extends State<SellerPage> {
       ),
     );
   }
-}
-
-/// Saffron arc around the portrait (top-start side).
-class _ArcPainter extends CustomPainter {
-  final Color color;
-  _ArcPainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(Rect.fromLTWH(2, 2, size.width - 4, size.height - 4), math.pi * .85, math.pi * .85, false, p);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ArcPainter old) => old.color != color;
 }
 
 /// Soft wave between the tinted header and the paper body.

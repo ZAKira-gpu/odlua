@@ -14,8 +14,8 @@ abstract final class BoColors {
   static const greenLight = Color(0xFF265E4B);
   static const terracotta = Color(0xFFD9845B);
   static const sage = Color(0xFF6E9A5A);
-  static const border = Color(0xFFE6DFC9);
-  static const muted = Color(0xFF6B7A72);
+  static const border = Color(0xFFEDE3C8);
+  static const muted = Color(0xFF3F544B);
   static const text = Color(0xFF173B2F);
   static const tasteTint = Color(0xFFF7E6D8);
   static const tasteBorder = Color(0xFFEBC8B0);
@@ -117,9 +117,9 @@ class BoCircleButton extends StatelessWidget {
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: SizedBox(
-          width: 38,
-          height: 38,
-          child: Icon(icon, size: 20, color: BoColors.text),
+          width: 44,
+          height: 44,
+          child: Icon(icon, size: 21, color: BoColors.text),
         ),
       ),
     );
@@ -144,14 +144,14 @@ class BoPrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 54,
+      height: 48,
       child: ElevatedButton(
         onPressed: loading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
           disabledBackgroundColor: color.withValues(alpha: 0.45),
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         ),
         child: loading
             ? const SizedBox(
@@ -165,8 +165,8 @@ class BoPrimaryButton extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFF7F2E2),
                 ),
               ),
       ),
@@ -185,7 +185,7 @@ class BoCard extends StatelessWidget {
   const BoCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.color = BoColors.card,
     this.borderColor = BoColors.border,
@@ -197,7 +197,7 @@ class BoCard extends StatelessWidget {
     return Material(
       color: color,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
         side: BorderSide(color: borderColor, width: borderWidth),
       ),
       clipBehavior: Clip.antiAlias,
@@ -229,18 +229,18 @@ class BoChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
           color: selected ? BoColors.green : BoColors.card,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(color: selected ? BoColors.green : BoColors.border),
         ),
         child: Text(
           showCheck && selected ? '✓ $label' : label,
           style: TextStyle(
             fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : BoColors.text,
+            fontWeight: FontWeight.w700,
+            color: selected ? const Color(0xFFF7F2E2) : BoColors.text,
           ),
         ),
       ),
@@ -286,8 +286,8 @@ void boSnack(BuildContext context, String message, {bool error = true}) {
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: error ? Colors.red.shade600 : BoColors.green,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: error ? const Color(0xFFA4512C) : BoColors.green,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     );
 }
