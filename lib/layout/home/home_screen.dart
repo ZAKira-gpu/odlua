@@ -18,6 +18,7 @@ import 'package:odlua/layout/home/widgets/header/search_bar_widget.dart';
 import 'package:odlua/layout/home/widgets/home_content_sections.dart';
 import 'package:odlua/layout/home/widgets/stories/home_stories_widget.dart';
 import 'package:odlua/layout/home/widgets/stories/seller_stories_bar.dart';
+import 'package:odlua/utils/helpers/scroll_visibility.dart';
 import 'package:odlua/utils/services/order_sync_service.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
@@ -47,7 +48,25 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: backgroundColor,
       body: SafeArea(
-        child: RefreshIndicator(
+        child: Column(
+          children: [
+            // Top bar (header + search) hides on scroll down, returns on scroll up.
+            const HideOnScroll(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(height: AppSpacing.s4),
+                  HomeHeaderWidget(),
+                  SizedBox(height: AppSpacing.s6),
+                  HomeSearchBarWidget(),
+                  SizedBox(height: AppSpacing.s4),
+                ],
+              ),
+            ),
+            Expanded(
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: handleNavScroll,
+                child: RefreshIndicator(
           onRefresh: _refreshHome,
           color: mainColor,
           child: SingleChildScrollView(
@@ -56,10 +75,6 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: AppSpacing.s4),
-                const HomeHeaderWidget(),
-                const SizedBox(height: AppSpacing.s6),
-                const HomeSearchBarWidget(),
-                const SizedBox(height: AppSpacing.s6),
 
                 // 1. Promotional Impact Banner (panels)
                 const HomeBannerWidget(),
@@ -81,6 +96,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

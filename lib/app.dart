@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────
 
 import 'dart:async';
+import 'package:odlua/utils/helpers/scroll_visibility.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -529,6 +530,7 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
       );
       return;
     }
+    navBarsVisible.value = true;
     cubit.changeBottomNavBar(index);
   }
 
@@ -546,7 +548,9 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
 
         return Scaffold(
           body: cubit.screens[cubit.currentIndex],
-          bottomNavigationBar: Container(
+          bottomNavigationBar: HideOnScroll(
+            fromTop: false,
+            child: Container(
             decoration: BoxDecoration(
               color: barBgColor,
               border: Border(
@@ -620,6 +624,7 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
                 ),
               ),
             ),
+          ),
           ),
         );
       },

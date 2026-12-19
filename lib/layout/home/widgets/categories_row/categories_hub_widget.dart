@@ -48,7 +48,7 @@ class CategoriesHubWidget extends StatelessWidget {
           final textScale =
               MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.3);
           final cardHeight =
-              (cardWidth * 1.80 * (0.88 + 0.12 * textScale)).clamp(186.0, 236.0);
+              (cardWidth * 1.55 * (0.88 + 0.12 * textScale)).clamp(164.0, 206.0);
 
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,7 +164,7 @@ class _HubCard extends StatelessWidget {
     final isCompact = cardWidth < 106;
     final photoHeight = cardHeight * 0.70;
     final panelTop = cardHeight * 0.56;
-    final iconSize = isCompact ? 24.0 : 27.0;
+    final iconSize = isCompact ? 22.0 : 24.0;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -293,7 +293,7 @@ class _HubCard extends StatelessWidget {
                                             textAlign: TextAlign.center,
                                             maxLines: 1,
                                             style: TextStyle(
-                                              fontSize: isCompact ? 14.5 : 16.0,
+                                              fontSize: isCompact ? 13.5 : 15.0,
                                               fontWeight: FontWeight.w900,
                                               color: textPrimary,
                                               letterSpacing: -0.3,
@@ -310,7 +310,7 @@ class _HubCard extends StatelessWidget {
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: isCompact ? 9.8 : 10.6,
+                                        fontSize: isCompact ? 9.4 : 10.0,
                                         fontWeight: FontWeight.w600,
                                         color: textSecondary,
                                         height: 1.15,
