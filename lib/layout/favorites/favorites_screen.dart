@@ -386,8 +386,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
                   child: dish.imageUrls.isNotEmpty
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            dish.imageUrls[0],
+                          child: Image.network(dish.imageUrls[0], cacheWidth: 600,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) => Icon(
                               Icons.fastfood,

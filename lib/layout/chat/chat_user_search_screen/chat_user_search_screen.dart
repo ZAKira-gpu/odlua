@@ -459,7 +459,7 @@ class _ChatUserSearchScreenState extends State<ChatUserSearchScreen> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(26),
             child: user.photoUrl != null && user.photoUrl!.isNotEmpty
-                ? CachedNetworkImage(
+                ? CachedNetworkImage(memCacheWidth: 600, 
                     imageUrl: user.photoUrl!,
                     fit: BoxFit.cover,
                     placeholder: (_, __) => _buildAvatarPlaceholder(),

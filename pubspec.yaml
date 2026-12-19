@@ -1,5 +1,5 @@
 name: odlua
-description: Odlua â€“ Share homemade food with your community.
+description: Odlua Ã¢â‚¬â€œ Share homemade food with your community.
 
 publish_to: 'none'
 version: 2.1.5+23
@@ -8,13 +8,13 @@ environment:
   sdk: '>=3.1.5 <4.0.0'
 
 dependencies:
-  # â”€â”€ Core â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ Core Ã¢â€â‚¬Ã¢â€â‚¬
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
 
-  # â”€â”€ Firebase & Backend â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ Firebase & Backend Ã¢â€â‚¬Ã¢â€â‚¬
   firebase_core: ^3.11.0
   firebase_auth: ^5.4.2
   cloud_firestore: ^5.6.3
@@ -22,28 +22,24 @@ dependencies:
   firebase_remote_config: ^5.1.7
   firebase_messaging: ^15.2.10
 
-  # â”€â”€ State Management â”€â”€
-  bloc: ^8.1.4
+  # Ã¢â€â‚¬Ã¢â€â‚¬ State Management Ã¢â€â‚¬Ã¢â€â‚¬
   flutter_bloc: ^8.1.6
   get: ^4.6.6                       # Router & reactive state
-  get_storage: ^2.1.1               # Lightweight key-value store
-  provider: ^6.0.5
 
-  # â”€â”€ Networking & Data â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ Networking & Data Ã¢â€â‚¬Ã¢â€â‚¬
   http: ^1.3.0
   shared_preferences: ^2.5.3
   hive: ^2.2.3                      # Fast local NoSQL storage
-  path: ^1.9.1
   path_provider: ^2.1.5
   uuid: ^4.5.1
   connectivity_plus: ^6.1.3
 
-  # â”€â”€ Location & Maps â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ Location & Maps Ã¢â€â‚¬Ã¢â€â‚¬
   geolocator: ^14.0.2
   google_maps_flutter: ^2.12.3
   geocoding: ^4.0.0
 
-  # â”€â”€ UI Components â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ UI Components Ã¢â€â‚¬Ã¢â€â‚¬
   iconsax: ^0.0.8
   cupertino_icons: ^1.0.8
   cached_network_image: ^3.4.1
@@ -51,32 +47,28 @@ dependencies:
   lottie: ^3.3.1
   flutter_animate: ^4.5.2
   carousel_slider: ^5.0.0
-  readmore: ^3.0.0
-  flutter_rating_bar: ^4.0.1
-  capped_progress_indicator: ^0.0.2
   step_progress_indicator: ^1.0.2
   photo_view: ^0.15.0
   hexcolor: ^3.0.1
   video_player: ^2.10.1
   flutter_svg: ^2.0.10+1
 
-  # â”€â”€ Notifications â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ Notifications Ã¢â€â‚¬Ã¢â€â‚¬
   flutter_local_notifications: ^19.4.2
   timezone: ^0.10.1
 
-  # â”€â”€ Localization â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ Localization Ã¢â€â‚¬Ã¢â€â‚¬
   easy_localization: ^3.0.8
   intl: any
 
-  # â”€â”€ Forms & Input â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ Forms & Input Ã¢â€â‚¬Ã¢â€â‚¬
   intl_phone_field: ^3.2.0
   credit_card_validator: ^2.1.0
   image_picker: ^1.1.2
 
-  # â”€â”€ Utilities â”€â”€
+  # Ã¢â€â‚¬Ã¢â€â‚¬ Utilities Ã¢â€â‚¬Ã¢â€â‚¬
   url_launcher: ^6.3.2
   package_info_plus: ^8.3.1
-  permission_handler: ^12.0.1
   share_plus: ^10.1.3
   file_picker: ^11.0.3
   qr_flutter: ^4.1.0
@@ -102,7 +94,6 @@ flutter:
     - assets/i18n/
     - assets/logos/
     - assets/payment_methods/
-    - assets/images/onboarding/
     - assets/illustrations/category_row/
     - assets/illustrations/empty_states/
     - assets/illustrations/cuisines/

@@ -252,7 +252,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       );
     }
 
-    return CachedNetworkImage(
+    return CachedNetworkImage(memCacheWidth: 1080, 
       imageUrl: story.mediaUrl,
       fit: BoxFit.cover,
       placeholder: (_, __) => const Center(

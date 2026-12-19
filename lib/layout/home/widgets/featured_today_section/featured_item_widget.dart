@@ -47,10 +47,9 @@ class FeaturedItem extends StatelessWidget {
               ClipRRect(
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(20)),
-                child: Image.network(
-                  dish.imageUrls.isNotEmpty
+                child: Image.network(dish.imageUrls.isNotEmpty
                       ? dish.imageUrls[0]
-                      : 'https://via.placeholder.com/100x100',
+                      : 'https://via.placeholder.com/100x100', cacheWidth: 600,
                   height: 140,
                   width: double.infinity,
                   fit: BoxFit.cover,

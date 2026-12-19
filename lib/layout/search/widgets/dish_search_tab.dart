@@ -153,8 +153,7 @@ class _DishSearchTabState extends State<DishSearchTab> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: imageUrl.isNotEmpty
-                        ? Image.network(
-                            imageUrl,
+                        ? Image.network(imageUrl, cacheWidth: 600,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => _buildPlaceholder(),
                           )

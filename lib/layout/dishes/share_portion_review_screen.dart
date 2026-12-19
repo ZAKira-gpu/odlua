@@ -326,7 +326,7 @@ class _SharePortionReviewScreenState extends State<SharePortionReviewScreen> {
                               width: 68,
                               height: 68,
                               child: dish.mainImageUrl.isNotEmpty && !dish.mainImageUrl.contains('assets')
-                                  ? CachedNetworkImage(
+                                  ? CachedNetworkImage(memCacheWidth: 600, 
                                       imageUrl: dish.mainImageUrl,
                                       fit: BoxFit.cover,
                                       placeholder: (_, __) => _buildBowlPlaceholder(),

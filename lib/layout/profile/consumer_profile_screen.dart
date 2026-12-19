@@ -347,7 +347,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
                 ),
                 child: ClipOval(
                   child: (photoUrl != null && photoUrl.toString().isNotEmpty)
-                      ? CachedNetworkImage(
+                      ? CachedNetworkImage(memCacheWidth: 600, 
                           imageUrl: photoUrl,
                           fit: BoxFit.cover,
                           errorWidget: (context, url, error) => Container(

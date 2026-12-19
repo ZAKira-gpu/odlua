@@ -462,7 +462,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                 child: _selectedImage != null
                     ? Image.file(_selectedImage!, fit: BoxFit.cover)
                     : (currentPhotoUrl != null && currentPhotoUrl.isNotEmpty
-                        ? Image.network(currentPhotoUrl, fit: BoxFit.cover)
+                        ? Image.network(currentPhotoUrl, cacheWidth: 600, fit: BoxFit.cover)
                         : Container(
                             color: SpColors.cream,
                             child: Icon(

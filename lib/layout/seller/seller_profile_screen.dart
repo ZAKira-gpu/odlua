@@ -404,7 +404,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                     ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: dish.imageUrls.isNotEmpty
-                          ? CachedNetworkImage(
+                          ? CachedNetworkImage(memCacheWidth: 600, 
                               imageUrl: dish.imageUrls.first,
                               width: 64,
                               height: 64,
@@ -948,7 +948,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                     fit: StackFit.expand,
                     children: [
                       coverUrl.isNotEmpty
-                          ? CachedNetworkImage(
+                          ? CachedNetworkImage(memCacheWidth: 600, 
                               imageUrl: coverUrl,
                               fit: BoxFit.cover,
                             )
@@ -1777,7 +1777,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: story.mediaUrl.isNotEmpty
-                      ? CachedNetworkImage(
+                      ? CachedNetworkImage(memCacheWidth: 600, 
                           imageUrl: story.mediaUrl,
                           width: 80,
                           height: 70,
@@ -1830,7 +1830,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                   child: Opacity(
                     opacity: dish.isAlreadyShared ? 0.65 : 1.0,
                     child: dish.imageUrls.isNotEmpty
-                        ? CachedNetworkImage(
+                        ? CachedNetworkImage(memCacheWidth: 600, 
                             imageUrl: dish.imageUrls.first,
                             height: 110,
                             width: double.infinity,

@@ -18,7 +18,7 @@ class CategoriesRow extends StatelessWidget {
     final categories = [
       {
         "image":
-            'assets/illustrations/category_row/Give Gift Box Illustration.png',
+            'assets/illustrations/category_row/Give Gift Box Illustration.webp',
         "label": 'category_donate'.tr(),
         "filter": 'donate'
       },

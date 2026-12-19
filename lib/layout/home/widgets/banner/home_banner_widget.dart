@@ -22,37 +22,37 @@ const List<({Map<String, String> assets, String? category})> _kLocalizedPanels =
     [
   (
     assets: {
-      'en': 'assets/panels/odlua-panel-01-share-en.png',
-      'ar': 'assets/panels/odlua-panel-01-share-ar.png',
-      'de': 'assets/panels/odlua-panel-01-share-de.png',
-      'fr': 'assets/panels/odlua-panel-01-share-fr.png',
+      'en': 'assets/panels/odlua-panel-01-share-en.webp',
+      'ar': 'assets/panels/odlua-panel-01-share-ar.webp',
+      'de': 'assets/panels/odlua-panel-01-share-de.webp',
+      'fr': 'assets/panels/odlua-panel-01-share-fr.webp',
     },
     category: 'share',
   ),
   (
     assets: {
-      'en': 'assets/panels/odlua-panel-02-taste-en.png',
-      'ar': 'assets/panels/odlua-panel-02-taste-ar.png',
-      'de': 'assets/panels/odlua-panel-02-taste-de.png',
-      'fr': 'assets/panels/odlua-panel-02-taste-fr.png',
+      'en': 'assets/panels/odlua-panel-02-taste-en.webp',
+      'ar': 'assets/panels/odlua-panel-02-taste-ar.webp',
+      'de': 'assets/panels/odlua-panel-02-taste-de.webp',
+      'fr': 'assets/panels/odlua-panel-02-taste-fr.webp',
     },
     category: 'taste',
   ),
   (
     assets: {
-      'en': 'assets/panels/odlua-panel-03-discover-en.png',
-      'ar': 'assets/panels/odlua-panel-03-discover-ar.png',
-      'de': 'assets/panels/odlua-panel-03-discover-de.png',
-      'fr': 'assets/panels/odlua-panel-03-discover-fr.png',
+      'en': 'assets/panels/odlua-panel-03-discover-en.webp',
+      'ar': 'assets/panels/odlua-panel-03-discover-ar.webp',
+      'de': 'assets/panels/odlua-panel-03-discover-de.webp',
+      'fr': 'assets/panels/odlua-panel-03-discover-fr.webp',
     },
     category: 'discover',
   ),
   (
     assets: {
-      'en': 'assets/panels/odlua-panel-05-sellers-en.png',
-      'ar': 'assets/panels/odlua-panel-05-sellers-ar.png',
-      'de': 'assets/panels/odlua-panel-05-sellers-de.png',
-      'fr': 'assets/panels/odlua-panel-05-sellers-fr.png',
+      'en': 'assets/panels/odlua-panel-05-sellers-en.webp',
+      'ar': 'assets/panels/odlua-panel-05-sellers-ar.webp',
+      'de': 'assets/panels/odlua-panel-05-sellers-de.webp',
+      'fr': 'assets/panels/odlua-panel-05-sellers-fr.webp',
     },
     category: null,
   ),

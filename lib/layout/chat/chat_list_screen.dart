@@ -636,7 +636,7 @@ class _ChatListScreenState extends State<ChatListScreen>
           child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
             child: photoUrl != null && photoUrl.isNotEmpty
-                ? CachedNetworkImage(
+                ? CachedNetworkImage(memCacheWidth: 600, 
                     imageUrl: photoUrl,
                     fit: BoxFit.cover,
                     placeholder: (_, __) => _buildAvatarPlaceholder(),

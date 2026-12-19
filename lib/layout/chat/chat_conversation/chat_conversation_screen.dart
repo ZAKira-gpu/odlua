@@ -252,7 +252,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                       width: 44,
                       height: 44,
                       child: dishImage.isNotEmpty
-                          ? CachedNetworkImage(
+                          ? CachedNetworkImage(memCacheWidth: 600, 
                               imageUrl: dishImage,
                               fit: BoxFit.cover,
                               errorWidget: (_, __, ___) => Container(
@@ -793,7 +793,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(21),
         child: widget.recipientImage != null
-            ? CachedNetworkImage(
+            ? CachedNetworkImage(memCacheWidth: 600, 
                 imageUrl: widget.recipientImage!,
                 fit: BoxFit.cover,
                 placeholder: (_, __) => _buildAvatarPlaceholder(size: 18),
@@ -1403,7 +1403,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
       onTap: () => _openImageViewer(message.mediaUrls!),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: CachedNetworkImage(
+        child: CachedNetworkImage(memCacheWidth: 600, 
           imageUrl: message.mediaUrls!.first,
           width: 200,
           height: 150,

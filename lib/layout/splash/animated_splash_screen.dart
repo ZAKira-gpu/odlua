@@ -17,7 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:odlua/layout/splash/odlua_logo_paths.dart';
 import 'package:odlua/utils/helpers/cache_helper.dart';
 
-const String _kMapAsset = 'assets/splash/map-neighbourhood.png';
+const String _kMapAsset = 'assets/splash/map-neighbourhood.webp';
 const String _kPrefKey  = 'hasSeenFirstLaunchSplash';
 
 const BoxDecoration _kGlowDecoration = BoxDecoration(

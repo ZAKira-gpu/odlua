@@ -62,7 +62,7 @@ class TsImage extends StatelessWidget {
         );
     Widget img = url.isEmpty
         ? placeholder()
-        : CachedNetworkImage(
+        : CachedNetworkImage(memCacheWidth: 600, 
             imageUrl: url,
             width: width,
             height: height,
@@ -104,7 +104,7 @@ class TsAvatar extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         alignment: Alignment.center,
         child: image.isNotEmpty
-            ? CachedNetworkImage(
+            ? CachedNetworkImage(memCacheWidth: 600, 
                 imageUrl: image,
                 width: size,
                 height: size,

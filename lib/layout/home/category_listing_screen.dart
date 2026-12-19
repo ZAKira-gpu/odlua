@@ -30,6 +30,11 @@ class CategoryListingScreen extends StatefulWidget {
 }
 
 class _CategoryListingScreenState extends State<CategoryListingScreen> {
+  // Created once per screen instead of on every build.
+  late final Stream<QuerySnapshot> _chefsStream = FirebaseFirestore.instance
+      .collection('users')
+      .where('isChef', isEqualTo: true)
+      .snapshots();
   String _selectedCuisine = 'All';
 
   final List<Map<String, String>> _cuisineFilters = [
@@ -297,10 +302,7 @@ class _CategoryListingScreenState extends State<CategoryListingScreen> {
                 // 4. RESTAURANTS / ARTISANALS STREAM & MOCK FALLBACK
                 // ─────────────────────────────────────────
                 StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('users')
-                      .where('isChef', isEqualTo: true)
-                      .snapshots(),
+                  stream: _chefsStream,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Center(
@@ -444,7 +446,7 @@ class _CategoryListingScreenState extends State<CategoryListingScreen> {
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
                   child: coverUrl.isNotEmpty
-                      ? CachedNetworkImage(
+                      ? CachedNetworkImage(memCacheWidth: 600, 
                           imageUrl: coverUrl,
                           height: 140,
                           width: double.infinity,

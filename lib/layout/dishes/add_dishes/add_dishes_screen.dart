@@ -3219,8 +3219,7 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(16),
                                   child: kIsWeb
-                                      ? Image.network(
-                                          _selectedImages[index].path,
+                                      ? Image.network(_selectedImages[index].path, cacheWidth: 600,
                                           fit: BoxFit.cover,
                                         )
                                       : Image.file(

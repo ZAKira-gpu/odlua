@@ -771,7 +771,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           border: 4,
                           shadow: true,
                           child: photo.isNotEmpty
-                              ? CachedNetworkImage(
+                              ? CachedNetworkImage(memCacheWidth: 600, 
                                   imageUrl: photo,
                                   fit: BoxFit.cover,
                                   errorWidget: (_, __, ___) => initials(),

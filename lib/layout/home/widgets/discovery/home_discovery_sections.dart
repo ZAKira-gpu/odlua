@@ -215,7 +215,7 @@ class HomeDiscoverySections extends StatelessWidget {
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
                   child: coverUrl.isNotEmpty
-                      ? CachedNetworkImage(imageUrl: coverUrl, height: 100, width: double.infinity, fit: BoxFit.cover)
+                      ? CachedNetworkImage(memCacheWidth: 600, imageUrl: coverUrl, height: 100, width: double.infinity, fit: BoxFit.cover)
                       : Container(height: 100, color: const Color(0xFFF3F4F6), child: const Center(child: Icon(Icons.restaurant, color: Colors.grey))),
                 ),
                 Positioned(
@@ -424,7 +424,7 @@ class HomeDiscoverySections extends StatelessWidget {
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
                   child: dish.imageUrls.isNotEmpty
-                      ? CachedNetworkImage(imageUrl: dish.imageUrls.first, height: 95, width: double.infinity, fit: BoxFit.cover)
+                      ? CachedNetworkImage(memCacheWidth: 600, imageUrl: dish.imageUrls.first, height: 95, width: double.infinity, fit: BoxFit.cover)
                       : Container(height: 95, color: Colors.grey.shade200),
                 ),
                 Positioned(

@@ -780,7 +780,7 @@ class _EditDishScreenState extends State<EditDishScreen> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: CachedNetworkImage(
+                    child: CachedNetworkImage(memCacheWidth: 600, 
                       imageUrl: url,
                       fit: BoxFit.cover,
                       placeholder: (_, __) => Container(color: const Color(0xFFF7F2E2)),

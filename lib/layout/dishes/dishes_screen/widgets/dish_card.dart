@@ -136,8 +136,7 @@ class DishCard extends StatelessWidget {
                       Positioned.fill(
                         child: Hero(
                           tag: 'dish-image-${dish.id}',
-                          child: Image.network(
-                            dish.mainImageUrl,
+                          child: Image.network(dish.mainImageUrl, cacheWidth: 600,
                             fit: BoxFit.cover,
                             errorBuilder: (context, error, stackTrace) {
                               return Container(

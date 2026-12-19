@@ -558,7 +558,7 @@ class _HomeContentSectionsState extends State<HomeContentSections> {
                       opacity: isAlreadyShared ? 0.65 : 1.0,
                       child: dish.mainImageUrl.isNotEmpty &&
                               !dish.mainImageUrl.contains('assets')
-                          ? CachedNetworkImage(
+                          ? CachedNetworkImage(memCacheWidth: 600, 
                               imageUrl: dish.mainImageUrl,
                               fit: BoxFit.cover,
                               placeholder: (_, __) => _buildWarmBowlPlaceholder(),

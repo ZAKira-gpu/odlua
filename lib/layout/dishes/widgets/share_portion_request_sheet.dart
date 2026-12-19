@@ -258,7 +258,7 @@ class _SharePortionRequestSheetState extends State<SharePortionRequestSheet> {
                   width: 64,
                   height: 64,
                   child: dish.mainImageUrl.isNotEmpty
-                      ? CachedNetworkImage(
+                      ? CachedNetworkImage(memCacheWidth: 600, 
                           imageUrl: dish.mainImageUrl,
                           fit: BoxFit.cover,
                           placeholder: (_, __) => Container(color: creamColor),

@@ -256,8 +256,7 @@ class _FeaturedItemsWidgetState extends State<FeaturedItemsWidget> {
             ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(14)),
-              child: Image.network(
-                dish.mainImageUrl,
+              child: Image.network(dish.mainImageUrl, cacheWidth: 600,
                 height: 95,
                 width: double.infinity,
                 fit: BoxFit.cover,

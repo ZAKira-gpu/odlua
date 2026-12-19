@@ -136,8 +136,7 @@ class _ChefSearchTabState extends State<ChefSearchTab> {
                       ),
                       child: ClipOval(
                         child: profilePicture.isNotEmpty
-                            ? Image.network(
-                                profilePicture,
+                            ? Image.network(profilePicture, cacheWidth: 600,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => Icon(
                                   Iconsax.user,

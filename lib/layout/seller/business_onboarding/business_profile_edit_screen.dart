@@ -491,7 +491,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
                       child: _uploading == 'cover'
                           ? const Center(child: CircularProgressIndicator(color: BoColors.green))
                           : (_cover.isNotEmpty
-                              ? Image.network(_cover, fit: BoxFit.cover)
+                              ? Image.network(_cover, cacheWidth: 600, fit: BoxFit.cover)
                               : const Icon(Icons.add_photo_alternate_outlined,
                                   color: BoColors.green)),
                     ),
@@ -751,7 +751,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
             child: _uploading == key
                 ? const CircularProgressIndicator(color: BoColors.green)
                 : (url.isNotEmpty
-                    ? Image.network(url, fit: BoxFit.cover, width: w, height: h)
+                    ? Image.network(url, cacheWidth: 600, fit: BoxFit.cover, width: w, height: h)
                     : const Icon(Icons.add_a_photo_outlined, color: BoColors.green)),
           ),
         ),

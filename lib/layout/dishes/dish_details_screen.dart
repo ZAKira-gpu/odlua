@@ -534,7 +534,7 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
             enableInfiniteScroll: dish.imageUrls.length > 1,
             onPageChanged: (i, _) => setState(() => _currentImageIndex = i),
           ),
-          itemBuilder: (_, index, __) => CachedNetworkImage(
+          itemBuilder: (_, index, __) => CachedNetworkImage(memCacheWidth: 1080, 
             imageUrl: dish.imageUrls[index],
             width: double.infinity,
             height: 320,
