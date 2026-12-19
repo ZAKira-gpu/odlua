@@ -8,6 +8,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/location/location_services.dart';
@@ -234,7 +235,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 ),
               ],
             ),
-            backgroundColor: Colors.green.shade600,
+            backgroundColor: SpColors.verified,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -260,7 +261,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 ),
               ],
             ),
-            backgroundColor: Colors.red.shade600,
+            backgroundColor: SpColors.danger,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -311,7 +312,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 ),
               ],
             ),
-            backgroundColor: Colors.orange.shade700,
+            backgroundColor: SpColors.roots,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -392,7 +393,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 ),
               ],
             ),
-            backgroundColor: Colors.green.shade600,
+            backgroundColor: SpColors.verified,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -410,18 +411,18 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-        backgroundColor: Colors.grey.shade50,
+        backgroundColor: SpColors.cream,
         appBar: AppBar(
           elevation: 0,
-          backgroundColor: Colors.white,
+          backgroundColor: SpColors.paper,
           title: Text(
             'saved_addresses'.tr(),
             style: const TextStyle(
-              color: Colors.black87,
+              color: SpColors.verified,
               fontWeight: FontWeight.w600,
             ),
           ),
-          iconTheme: const IconThemeData(color: Colors.black87),
+          iconTheme: const IconThemeData(color: SpColors.verified),
         ),
         body: Center(
           child: Column(
@@ -436,7 +437,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
               Text(
                 'Loading addresses...',
                 style: TextStyle(
-                  color: Colors.grey.shade600,
+                  color: SpColors.text2,
                   fontSize: 14,
                 ),
               ),
@@ -448,18 +449,18 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
 
     if (_error != null) {
       return Scaffold(
-        backgroundColor: Colors.grey.shade50,
+        backgroundColor: SpColors.cream,
         appBar: AppBar(
           elevation: 0,
-          backgroundColor: Colors.white,
+          backgroundColor: SpColors.paper,
           title: Text(
             'saved_addresses'.tr(),
             style: const TextStyle(
-              color: Colors.black87,
+              color: SpColors.verified,
               fontWeight: FontWeight.w600,
             ),
           ),
-          iconTheme: const IconThemeData(color: Colors.black87),
+          iconTheme: const IconThemeData(color: SpColors.verified),
         ),
         body: Center(
           child: Padding(
@@ -470,13 +471,13 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: Color(0xFFF6DCCB),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.error_outline_rounded,
                     size: 64,
-                    color: Colors.red.shade400,
+                    color: SpColors.danger,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -485,7 +486,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    color: Colors.black87,
+                    color: SpColors.verified,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -494,7 +495,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                   'Something went wrong. Please try again.',
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey.shade600,
+                    color: SpColors.text2,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -527,18 +528,18 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: SpColors.cream,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: SpColors.paper,
         title: Text(
           'saved_addresses'.tr(),
           style: const TextStyle(
-            color: Colors.black87,
+            color: SpColors.verified,
             fontWeight: FontWeight.w600,
           ),
         ),
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme: const IconThemeData(color: SpColors.verified),
         actions: [
           Container(
             margin: const EdgeInsets.only(right: 8),
@@ -577,13 +578,13 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
             Container(
               padding: const EdgeInsets.all(32),
               decoration: BoxDecoration(
-                color: Colors.grey.shade100,
+                color: SpColors.cream,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.location_off_rounded,
                 size: 80,
-                color: Colors.grey.shade400,
+                color: Color(0xFF6B7A73),
               ),
             ),
             const SizedBox(height: 32),
@@ -592,7 +593,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
-                color: Colors.black87,
+                color: SpColors.verified,
               ),
               textAlign: TextAlign.center,
             ),
@@ -601,7 +602,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
               'Add your first address to get started',
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey.shade600,
+                color: SpColors.text2,
               ),
               textAlign: TextAlign.center,
             ),
@@ -646,7 +647,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black87,
+                  color: SpColors.verified,
                 ),
               ),
             ],
@@ -668,7 +669,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
               Icon(
                 Icons.bookmarks_rounded,
                 size: 20,
-                color: Colors.grey.shade700,
+                color: SpColors.text2,
               ),
               const SizedBox(width: 8),
               Text(
@@ -676,7 +677,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black87,
+                  color: SpColors.verified,
                 ),
               ),
               const Spacer(),
@@ -684,7 +685,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 '${_savedAddresses.length} ${_savedAddresses.length == 1 ? "address" : "addresses"}',
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey.shade600,
+                  color: SpColors.text2,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -714,7 +715,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
           label: Text('add_new_address'.tr()),
           style: OutlinedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            side: BorderSide(color: Colors.grey.shade300, width: 1.5),
+            side: BorderSide(color: SpColors.line, width: 1.5),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -733,18 +734,18 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SpColors.paper,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color:
-              isPrimary ? Theme.of(context).primaryColor : Colors.grey.shade200,
+              isPrimary ? Theme.of(context).primaryColor : SpColors.line,
           width: isPrimary ? 2 : 1,
         ),
         boxShadow: [
           BoxShadow(
             color: isPrimary
                 ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
-                : Colors.black.withValues(alpha: 0.05),
+                : SpColors.verified.withValues(alpha: 0.05),
             blurRadius: isPrimary ? 12 : 8,
             offset: const Offset(0, 4),
           ),
@@ -762,14 +763,14 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                   decoration: BoxDecoration(
                     color: isPrimary
                         ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
-                        : Colors.grey.shade100,
+                        : SpColors.cream,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     isPrimary ? Icons.home_rounded : Icons.location_on_rounded,
                     color: isPrimary
                         ? Theme.of(context).primaryColor
-                        : Colors.grey.shade600,
+                        : SpColors.text2,
                     size: 24,
                   ),
                 ),
@@ -822,7 +823,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                         style: const TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 17,
-                          color: Colors.black87,
+                          color: SpColors.verified,
                         ),
                       ),
                     ],
@@ -848,7 +849,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                         padding: const EdgeInsets.all(8),
                         child: Icon(
                           Icons.more_vert_rounded,
-                          color: Colors.grey.shade600,
+                          color: SpColors.text2,
                         ),
                       ),
                     ),
@@ -859,7 +860,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.grey.shade50,
+                color: SpColors.cream,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
@@ -880,7 +881,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                   ),
                   if (location.formattedAddress.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Divider(height: 1, color: Colors.grey.shade300),
+                    Divider(height: 1, color: SpColors.line),
                     const SizedBox(height: 8),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -888,7 +889,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                         Icon(
                           Icons.map_rounded,
                           size: 16,
-                          color: Colors.grey.shade500,
+                          color: Color(0xFF6B7A73),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -896,7 +897,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                             location.formattedAddress,
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey.shade600,
+                              color: SpColors.text2,
                               height: 1.4,
                             ),
                           ),
@@ -920,7 +921,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
   ) {
     return Container(
       decoration: const BoxDecoration(
-        color: Colors.white,
+        color: SpColors.paper,
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: SafeArea(
@@ -933,7 +934,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: SpColors.line,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -954,19 +955,19 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 onSetAsPrimary?.call();
               },
             ),
-            Divider(height: 1, color: Colors.grey.shade200),
+            Divider(height: 1, color: SpColors.line),
             ListTile(
               leading: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: Color(0xFFF6DCCB),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.delete_rounded, color: Colors.red.shade700),
+                child: Icon(Icons.delete_rounded, color: SpColors.danger),
               ),
               title: Text(
                 'delete'.tr(),
-                style: TextStyle(color: Colors.red.shade700),
+                style: TextStyle(color: SpColors.danger),
               ),
               subtitle: Text('remove_address_desc'.tr()),
               onTap: () {
@@ -989,7 +990,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            Icon(Icons.warning_rounded, color: Colors.orange.shade700),
+            Icon(Icons.warning_rounded, color: SpColors.roots),
             const SizedBox(width: 12),
             Text('confirm_delete'.tr()),
           ],
@@ -1002,7 +1003,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
             onPressed: () => Navigator.pop(context),
             child: Text(
               'cancel'.tr(),
-              style: TextStyle(color: Colors.grey.shade600),
+              style: TextStyle(color: SpColors.text2),
             ),
           ),
           ElevatedButton(
@@ -1011,7 +1012,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
               onDelete?.call();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade600,
+              backgroundColor: SpColors.danger,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -1026,14 +1027,14 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
   Widget _buildInfoRow(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: Colors.grey.shade600),
+        Icon(icon, size: 16, color: SpColors.text2),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey.shade700,
+              color: SpColors.text2,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -1053,7 +1054,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
         maxChildSize: 0.95,
         builder: (_, controller) => Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
+            color: SpColors.paper,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -1064,7 +1065,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: SpColors.line,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1099,7 +1100,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                             style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
-                              color: Colors.black87,
+                              color: SpColors.verified,
                               letterSpacing: 0.3,
                             ),
                           ),
@@ -1108,7 +1109,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                             'Use GPS or enter manually',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.grey.shade600,
+                              color: SpColors.text2,
                             ),
                           ),
                         ],
@@ -1116,12 +1117,12 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                     ),
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
+                        color: SpColors.cream,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: IconButton(
                         icon: Icon(Icons.close_rounded,
-                            color: Colors.grey.shade700),
+                            color: SpColors.text2),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ),
@@ -1129,7 +1130,7 @@ class _SavedAddressesScreenState extends State<SavedAddressesScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              Divider(height: 1, color: Colors.grey.shade200),
+              Divider(height: 1, color: SpColors.line),
 
               // Content with LocationSelectorWidget
               Expanded(

@@ -15,9 +15,9 @@ class NAppBarTheme{
     scrolledUnderElevation: 0,
     backgroundColor: Colors.transparent,
     surfaceTintColor: Colors.transparent,
-    iconTheme: IconThemeData(color: Colors.black, size: 24),
-    actionsIconTheme: IconThemeData(color: Colors.black, size: 24),
-    titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.black)
+    iconTheme: IconThemeData(color: Color(0xFF173B2F), size: 24),
+    actionsIconTheme: IconThemeData(color: Color(0xFF173B2F), size: 24),
+    titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF173B2F))
   );
 
   static const darkAppBarTheme = AppBarTheme(

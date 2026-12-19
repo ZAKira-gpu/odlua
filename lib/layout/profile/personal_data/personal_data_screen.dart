@@ -5,6 +5,7 @@
 // Contains: Avatar picker, form fields, Firestore update
 // ─────────────────────────────────────────
 
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -324,7 +325,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.green,
+        backgroundColor: SpColors.verified,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.all(16),
@@ -336,7 +337,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.red,
+        backgroundColor: SpColors.danger,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.all(16),
@@ -360,22 +361,22 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: SpColors.paper,
       appBar: AppBar(
         title: Text(
           'personal_data'.tr(),
           style: const TextStyle(
-            color: Colors.black,
+            color: SpColors.verified,
             fontWeight: FontWeight.w900,
             fontSize: 20,
             letterSpacing: -1,
           ),
         ),
         centerTitle: true,
-        backgroundColor: Colors.white,
+        backgroundColor: SpColors.paper,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: Colors.black),
+        iconTheme: const IconThemeData(color: SpColors.verified),
       ),
       body: _isLoading ? _buildLoadingState() : _buildContent(),
     );
@@ -394,7 +395,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           const Text(
             'Loading your data...',
             style: TextStyle(
-              color: Colors.grey,
+              color: Color(0xFF6B7A73),
               fontSize: 16,
               fontWeight: FontWeight.w500,
             ),
@@ -463,11 +464,11 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                     : (currentPhotoUrl != null && currentPhotoUrl.isNotEmpty
                         ? Image.network(currentPhotoUrl, fit: BoxFit.cover)
                         : Container(
-                            color: Colors.grey.shade50,
+                            color: SpColors.cream,
                             child: Icon(
                               Iconsax.user,
                               size: 60,
-                              color: Colors.grey.shade300,
+                              color: SpColors.line,
                             ),
                           )),
               ),
@@ -494,7 +495,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           style: const TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w800,
-            color: Colors.black87,
+            color: SpColors.verified,
           ),
           textAlign: TextAlign.center,
         ),
@@ -503,7 +504,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           _userData?['email'] ?? _currentUser?.email ?? 'No Email',
           style: TextStyle(
             fontSize: 15,
-            color: Colors.grey.shade600,
+            color: SpColors.text2,
             fontWeight: FontWeight.w500,
           ),
           textAlign: TextAlign.center,
@@ -668,13 +669,13 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
         _buildStatusItem(
           'Human Verification',
           _userData?['isHumanVerified'] == true ? 'Verified' : 'Not Verified',
-          _userData?['isHumanVerified'] == true ? Colors.green : Colors.orange,
+          _userData?['isHumanVerified'] == true ? SpColors.verified : SpColors.roots,
         ),
         const SizedBox(height: 16),
         _buildStatusItem(
           'Chef Verification',
           _userData?['chefVerified'] == true ? 'Verified' : 'Not Verified',
-          _userData?['chefVerified'] == true ? Colors.green : Colors.orange,
+          _userData?['chefVerified'] == true ? SpColors.verified : SpColors.roots,
         ),
         const SizedBox(height: 20),
         Row(
@@ -687,7 +688,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: Colors.black87,
+                  color: SpColors.verified,
                 ),
               ),
             ),
@@ -717,9 +718,9 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.s20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SpColors.paper,
         borderRadius: BorderRadius.circular(AppSpacing.radiusXL),
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: SpColors.cream),
         boxShadow: AppSpacing.softShadow,
       ),
       child: Column(
@@ -741,7 +742,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: Colors.black,
+                  color: SpColors.verified,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -763,7 +764,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: Colors.black87,
+            color: SpColors.verified,
           ),
         ),
         Container(
@@ -789,14 +790,14 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
     switch (status) {
       case 'active':
       case 'approved':
-        return Colors.green;
+        return SpColors.verified;
       case 'pending':
-        return Colors.orange;
+        return SpColors.roots;
       case 'rejected':
       case 'suspended':
-        return Colors.red;
+        return SpColors.danger;
       default:
-        return Colors.grey;
+        return Color(0xFF6B7A73);
     }
   }
 
@@ -822,7 +823,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: Colors.grey.shade800,
+            color: SpColors.text2,
             letterSpacing: -0.2,
           ),
         ),
@@ -838,10 +839,10 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: isSelected ? mainColor : Colors.grey.shade100,
+                  color: isSelected ? mainColor : SpColors.cream,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isSelected ? mainColor : Colors.grey.shade300,
+                    color: isSelected ? mainColor : SpColors.line,
                   ),
                 ),
                 child: Text(
@@ -849,7 +850,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isSelected ? Colors.white : Colors.grey.shade700,
+                    color: isSelected ? Colors.white : SpColors.text2,
                   ),
                 ),
               ),
@@ -887,7 +888,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: Colors.grey.shade800,
+            color: SpColors.text2,
             letterSpacing: -0.2,
           ),
         ),
@@ -899,25 +900,25 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Colors.black,
+            color: SpColors.verified,
           ),
           decoration: InputDecoration(
             hintText: 'Enter your $label',
-            hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+            hintStyle: TextStyle(color: Color(0xFF6B7A73), fontSize: 14),
             prefixIcon: Icon(icon, color: mainColor, size: 20),
             filled: true,
-            fillColor: Colors.grey.shade50,
+            fillColor: SpColors.cream,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.s16,
               vertical: AppSpacing.s16,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppSpacing.radiusL),
-              borderSide: BorderSide(color: Colors.grey.shade200),
+              borderSide: BorderSide(color: SpColors.line),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppSpacing.radiusL),
-              borderSide: BorderSide(color: Colors.grey.shade200),
+              borderSide: BorderSide(color: SpColors.line),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(AppSpacing.radiusL),
@@ -942,12 +943,12 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: SpColors.cream,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isVerified
               ? const Color(0xFF86EFAC)
-              : Colors.grey.shade300,
+              : SpColors.line,
         ),
       ),
       child: Row(
@@ -970,7 +971,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: Colors.black87,
+                          color: SpColors.verified,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1005,7 +1006,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                   phone.isNotEmpty ? phone : 'verify_phone_now'.tr(),
                   style: TextStyle(
                     fontSize: 13,
-                    color: Colors.grey.shade700,
+                    color: SpColors.text2,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

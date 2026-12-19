@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
@@ -112,7 +113,7 @@ class ContactSupportScreen extends StatelessWidget {
                 'contact_us_description'.tr(),
                 style: TextStyle(
                   fontSize: 16,
-                  color: Colors.grey.shade600,
+                  color: SpColors.text2,
                   height: 1.5,
                 ),
                 textAlign: TextAlign.center,
@@ -124,11 +125,11 @@ class ContactSupportScreen extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: SpColors.paper,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
+                      color: SpColors.verified.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -194,15 +195,15 @@ class ContactSupportScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
+                  color: SpColors.shareBg,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.orange.shade200),
+                  border: Border.all(color: Color(0xFFF6D99E)),
                 ),
                 child: Row(
                   children: [
                     Icon(
                       Icons.schedule,
-                      color: Colors.orange.shade700,
+                      color: SpColors.roots,
                       size: 20,
                     ),
                     const SizedBox(width: 12),
@@ -211,7 +212,7 @@ class ContactSupportScreen extends StatelessWidget {
                         'response_time_note'.tr(),
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.orange.shade800,
+                          color: SpColors.roots,
                         ),
                       ),
                     ),

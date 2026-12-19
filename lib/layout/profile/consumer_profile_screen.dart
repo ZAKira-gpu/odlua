@@ -7,6 +7,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:iconsax/iconsax.dart';
@@ -80,7 +81,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
+      backgroundColor: SpColors.cream,
       body: _loading
           ? _buildShimmer()
           : _error != null
@@ -94,22 +95,22 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
       child: Column(
         children: [
           Shimmer.fromColors(
-            baseColor: Colors.grey.shade200,
-            highlightColor: Colors.grey.shade50,
+            baseColor: SpColors.line,
+            highlightColor: SpColors.cream,
             child: Container(height: 280, color: Colors.white),
           ),
           const SizedBox(height: 20),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Shimmer.fromColors(
-              baseColor: Colors.grey.shade200,
-              highlightColor: Colors.grey.shade50,
+              baseColor: SpColors.line,
+              highlightColor: SpColors.cream,
               child: Column(
                 children: [
                   Container(
                     height: 72,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: SpColors.paper,
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
@@ -117,7 +118,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
                   Container(
                     height: 72,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: SpColors.paper,
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
@@ -150,16 +151,16 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
+                      color: Color(0xFFF6DCCB),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(Iconsax.warning_2,
-                        size: 36, color: Colors.red.shade300),
+                        size: 36, color: SpColors.danger),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     _error!,
-                    style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                    style: TextStyle(color: SpColors.text2, fontSize: 14),
                   ),
                 ],
               ),
@@ -240,7 +241,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
                             bio,
                             style: TextStyle(
                               fontSize: 14,
-                              color: Colors.grey[700],
+                              color: SpColors.text2,
                               height: 1.6,
                             ),
                           ),
@@ -289,7 +290,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
                           'consumer_profile.privacy_notice'.tr(),
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey[600],
+                            color: SpColors.text2,
                             height: 1.4,
                           ),
                         ),
@@ -314,7 +315,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
           colors: [
             mainColor,
             mainColorLight,
-            const Color(0xFF1A9E50),
+            SpColors.verified,
           ],
           stops: const [0.0, 0.55, 1.0],
         ),
@@ -330,7 +331,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.28),
+                    color: SpColors.verified.withValues(alpha: 0.28),
                     blurRadius: 24,
                     spreadRadius: 2,
                     offset: const Offset(0, 6),
@@ -419,11 +420,11 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SpColors.paper,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: SpColors.verified.withValues(alpha: 0.05),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -441,11 +442,11 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SpColors.paper,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: SpColors.verified.withValues(alpha: 0.05),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -471,7 +472,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
                   label,
                   style: TextStyle(
                     fontSize: 11,
-                    color: Colors.grey[500],
+                    color: SpColors.text2,
                     fontWeight: FontWeight.w500,
                     letterSpacing: 0.3,
                   ),
@@ -482,7 +483,7 @@ class _ConsumerProfileScreenState extends State<ConsumerProfileScreen> {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1A1A1A),
+                    color: SpColors.verified,
                   ),
                 ),
               ],

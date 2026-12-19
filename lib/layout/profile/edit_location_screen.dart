@@ -8,6 +8,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 
 import 'package:odlua/utils/location/widgets/location_selector_widget.dart';
@@ -58,7 +59,7 @@ class _EditLocationScreenState extends State<EditLocationScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: SpColors.danger),
         );
       }
     } finally {
@@ -95,7 +96,7 @@ class _EditLocationScreenState extends State<EditLocationScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.check_circle, color: Colors.green),
+                          const Icon(Icons.check_circle, color: SpColors.verified),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -113,7 +114,7 @@ class _EditLocationScreenState extends State<EditLocationScreen> {
                         '${_structuredAddress!.city}, ${_structuredAddress!.postalCode}',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey[600],
+                          color: SpColors.text2,
                         ),
                       ),
                     ],

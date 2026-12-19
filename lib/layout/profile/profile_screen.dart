@@ -26,10 +26,11 @@ import 'package:odlua/layout/seller/business_onboarding/business_application_ser
 import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
 import 'package:odlua/utils/services/thanks_service.dart';
-import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
+
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:odlua/utils/constants/image_strings.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -114,130 +115,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F8),
+      backgroundColor: SpColors.paper,
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          ? const Center(child: CircularProgressIndicator(color: SpColors.green))
+          : SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Center(
+                    _buildHeader(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                       child: Column(
-                        children: [
-                          // Avatar with soft peach background (Page 12 #1)
-                          Container(
-                            width: 80,
-                            height: 80,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFFF7E6D8),
-                            ),
-                            child: ClipOval(
-                              child: (userData?['photoURL'] != null &&
-                                      userData!['photoURL']!
-                                          .toString()
-                                          .isNotEmpty)
-                                  ? CachedNetworkImage(
-                                      imageUrl: userData!['photoURL']!,
-                                      fit: BoxFit.cover,
-                                      errorWidget: (context, url, error) =>
-                                          Center(
-                                        child: Text(
-                                          _getInitials(_displayName),
-                                          style: const TextStyle(
-                                            fontSize: 32,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF173B2F),
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  : Center(
-                                      child: Text(
-                                        _getInitials(_displayName),
-                                        style: const TextStyle(
-                                          fontSize: 32,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF173B2F),
-                                        ),
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          // Name
-                          Text(
-                            _displayName,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF1A1A1A),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          // Subtitle: Thanks + City (Screen 11, live via ThanksService)
-                          StreamBuilder<int>(
-                            stream: ThanksService.watchThanksCount(
-                                FirebaseAuth.instance.currentUser?.uid ?? ''),
-                            builder: (context, thanksSnap) {
-                              final docThanks =
-                                  (userData?['heartsCount'] as num?)?.toInt() ??
-                                      (userData?['thanksCount'] as num?)
-                                          ?.toInt() ??
-                                      0;
-                              final liveThanks = thanksSnap.data ?? docThanks;
-                              final count = liveThanks > docThanks
-                                  ? liveThanks
-                                  : docThanks;
-                              final place = [userData?['postalCode'], userData?['city']]
-                                  .where((e) => e != null && e.toString().trim().isNotEmpty)
-                                  .join(' ');
-                              return Text(
-                                '❤️ ${'thanks_count'.tr(args: [
-                                      count.toString()
-                                    ])}${place.isNotEmpty ? ' · $place' : ''}',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: textSecondary,
-                                ),
-                              );
-                            },
-                          ),
-                          // View Public Page Button
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              final uid = FirebaseAuth.instance.currentUser?.uid;
-                              if (uid != null && uid.isNotEmpty) {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => ChefProfileScreen(
-                                      chefId: uid,
-                                      isShareCook: !_isChef,
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                            icon: const Icon(Iconsax.shop, size: 16),
-                            label: Text('view_my_public_page'.tr()),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: mainColor,
-                              side: BorderSide(color: mainColor),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     // ─────────────────────────────────────────────────────────
                     // MY ACTIVITY (PDF Page 12 #2)
                     // ─────────────────────────────────────────────────────────
@@ -291,8 +181,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         return _buildCard(
                           icon: Icons.phone_android_rounded,
                           iconColor: isVerified
-                              ? const Color(0xFF15803D)
-                              : const Color(0xFFD97706),
+                              ? SpColors.verified
+                              : SpColors.roots,
                           title: 'phone_verification'.tr(),
                           subtitle: phone.isNotEmpty
                               ? phone
@@ -302,8 +192,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: isVerified
-                                  ? const Color(0xFFDCFCE7)
-                                  : const Color(0xFFFEF3C7),
+                                  ? SpColors.discChip
+                                  : SpColors.shareBg,
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
@@ -314,8 +204,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: isVerified
-                                    ? const Color(0xFF166534)
-                                    : const Color(0xFF92400E),
+                                    ? SpColors.green
+                                    : SpColors.roots,
                               ),
                             ),
                           ),
@@ -379,8 +269,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF173B2F),
-                            borderRadius: BorderRadius.circular(20),
+                            color: SpColors.green,
+                            borderRadius: BorderRadius.circular(24),
                             boxShadow: [
                               BoxShadow(
                                 color: const Color(0xFF173B2F).withValues(alpha: 0.18),
@@ -394,12 +284,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.12),
+                                  color: SpColors.saffron,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
                                   Icons.storefront_rounded,
-                                  color: Colors.white,
+                                  color: SpColors.green,
                                   size: 24,
                                 ),
                               ),
@@ -429,7 +319,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 16),
+                              const Icon(Icons.arrow_forward_rounded, color: SpColors.saffron, size: 20),
                             ],
                           ),
                         ),
@@ -483,16 +373,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     _buildCard(
                       icon: Iconsax.logout,
                       title: 'logout'.tr(),
-                      iconColor: Colors.red,
-                      titleColor: Colors.red,
+                      iconColor: SpColors.danger,
+                      titleColor: SpColors.danger,
                       onTap: _signOut,
                     ),
 
                     _buildCard(
                       icon: Iconsax.trash,
                       title: 'delete_account'.tr(),
-                      iconColor: Colors.red,
-                      titleColor: Colors.red,
+                      iconColor: SpColors.danger,
+                      titleColor: SpColors.danger,
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -509,7 +399,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         height: 28,
                         width: 28,
                         colorFilter: ColorFilter.mode(
-                          Colors.grey.shade400,
+                          SpColors.green.withValues(alpha: 0.35),
                           BlendMode.srcIn,
                         ),
                       ),
@@ -519,7 +409,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Text(
                         'app_version'.tr(),
                         style: TextStyle(
-                          color: Colors.grey.shade400,
+                          color: SpColors.text2,
                           fontSize: 12,
                         ),
                       ),
@@ -527,8 +417,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 16),
                   ],
                 ),
+                    ),
+                  ],
+                ),
               ),
-            ),
     );
   }
 
@@ -540,7 +432,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Colors.grey.shade500,
+            color: SpColors.text2,
             letterSpacing: 0.5,
           ),
         ),
@@ -563,7 +455,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _buildSocialIcon(
               icon: Iconsax.global,
               label: 'Website',
-              color: mainColor,
+              color: SpColors.green,
               url: 'https://odlua.com',
             ),
           ],
@@ -578,9 +470,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String url,
   }) {
     return Material(
-      color: Colors.white,
+      color: SpColors.cream,
       shape: const CircleBorder(),
-      elevation: 2,
+      elevation: 0,
       shadowColor: Colors.black.withValues(alpha: 0.08),
       child: InkWell(
         onTap: () => _launchExternalUrl(url),
@@ -606,9 +498,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required String url,
   }) {
     return Material(
-      color: Colors.white,
+      color: SpColors.cream,
       shape: const CircleBorder(),
-      elevation: 2,
+      elevation: 0,
       shadowColor: Colors.black.withValues(alpha: 0.08),
       child: InkWell(
         onTap: () => _launchExternalUrl(url),
@@ -645,7 +537,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showHelpAndContactModal(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: SpColors.paper,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -659,26 +551,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: SpColors.line,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
               const SizedBox(height: 16),
               Text(
                 'help_and_contact'.tr(),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: SpColors.green),
               ),
               const SizedBox(height: 16),
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: mainColor.withValues(alpha: 0.1),
+                    color: SpColors.cream,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Iconsax.message_question, color: mainColor),
+                  child: const Icon(Iconsax.message_question, color: SpColors.green),
                 ),
-                title: Text('profile_help_center'.tr(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                title: Text('profile_help_center'.tr(), style: const TextStyle(fontWeight: FontWeight.w700, color: SpColors.green)),
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -689,12 +581,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: mainColor.withValues(alpha: 0.1),
+                    color: SpColors.cream,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(Iconsax.call, color: mainColor),
+                  child: const Icon(Iconsax.call, color: SpColors.green),
                 ),
-                title: Text('profile_contact_support'.tr(), style: const TextStyle(fontWeight: FontWeight.w600)),
+                title: Text('profile_contact_support'.tr(), style: const TextStyle(fontWeight: FontWeight.w700, color: SpColors.green)),
                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -738,7 +630,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: SpColors.paper,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -753,7 +645,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: SpColors.line,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -761,7 +653,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 'terms_and_policies'.tr(),
                 style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: SpColors.green),
               ),
               const SizedBox(height: 12),
               ...items.map(
@@ -769,15 +661,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: mainColor.withValues(alpha: 0.1),
+                      color: SpColors.cream,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Iconsax.document_text,
-                        color: mainColor, size: 18),
+                    child: const Icon(Iconsax.document_text,
+                        color: SpColors.green, size: 18),
                   ),
                   title: Text(
                     item.title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontWeight: FontWeight.w700, color: SpColors.green),
                   ),
                   trailing: Icon(
                     Icons.open_in_new_rounded,
@@ -799,18 +691,175 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildSectionLabel(String label) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        label.toUpperCase(),
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: Colors.grey.shade500,
-          letterSpacing: 0.8,
-        ),
+      padding: const EdgeInsetsDirectional.only(start: 4, top: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            margin: const EdgeInsetsDirectional.only(end: 6),
+            decoration: BoxDecoration(color: SpColors.saffron, borderRadius: BorderRadius.circular(4)),
+          ),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: SpColors.green,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  // ── Brand header: tint background, blob, O-shaped photo ──
+  Widget _buildHeader() {
+    final photo = (userData?['photoURL'] ?? '').toString();
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final tint = _isChef && userData?['businessApproved'] == true
+        ? SpTint.of((userData?['businessPillar'] ?? 'taste').toString())
+        : SpTint.share;
+    Widget initials() => Container(
+          color: tint.shape,
+          alignment: Alignment.center,
+          child: Text(
+            _getInitials(_displayName),
+            style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: SpColors.green),
+          ),
+        );
+    return Container(
+      width: double.infinity,
+      color: tint.bg,
+      child: Stack(
+        clipBehavior: Clip.hardEdge,
+        children: [
+          PositionedDirectional(
+            end: -70,
+            top: -30,
+            child: Transform.rotate(
+              angle: 0.14,
+              child: Container(
+                width: 240,
+                height: 210,
+                decoration: BoxDecoration(
+                  color: tint.shape,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.elliptical(100, 118),
+                    topRight: Radius.elliptical(140, 100),
+                    bottomRight: Radius.elliptical(108, 110),
+                    bottomLeft: Radius.elliptical(132, 92),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 96,
+                        height: 110,
+                        child: OFrame(
+                          border: 4,
+                          shadow: true,
+                          child: photo.isNotEmpty
+                              ? CachedNetworkImage(
+                                  imageUrl: photo,
+                                  fit: BoxFit.cover,
+                                  errorWidget: (_, __, ___) => initials(),
+                                )
+                              : initials(),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _displayName,
+                              style: const TextStyle(
+                                fontSize: 24,
+                                height: 1.2,
+                                fontWeight: FontWeight.w900,
+                                color: SpColors.green,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            StreamBuilder<int>(
+                              stream: ThanksService.watchThanksCount(uid),
+                              builder: (context, thanksSnap) {
+                                final docThanks = (userData?['heartsCount'] as num?)?.toInt() ??
+                                    (userData?['thanksCount'] as num?)?.toInt() ??
+                                    0;
+                                final liveThanks = thanksSnap.data ?? docThanks;
+                                final count = liveThanks > docThanks ? liveThanks : docThanks;
+                                final place = [userData?['postalCode'], userData?['city']]
+                                    .where((e) => e != null && e.toString().trim().isNotEmpty)
+                                    .join(' ');
+                                return Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    _headerChip('❤️ ${'thanks_count'.tr(args: [count.toString()])}'),
+                                    if (place.isNotEmpty) _headerChip('📍 $place'),
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        if (uid.isEmpty) return;
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ChefProfileScreen(chefId: uid, isShareCook: !_isChef),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Iconsax.shop, size: 18),
+                      label: Text('view_my_public_page'.tr(),
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: SpColors.green,
+                        backgroundColor: SpColors.paper.withValues(alpha: 0.6),
+                        side: const BorderSide(color: SpColors.green, width: 2),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _headerChip(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(color: SpColors.paper, borderRadius: BorderRadius.circular(999)),
+        child: Text(text,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: SpColors.green)),
+      );
 
 
 
@@ -818,85 +867,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final currentLocale = context.locale;
     final languageName = _getLanguageDisplayName(currentLocale.languageCode);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showLanguageBottomSheet(context),
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade600.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Iconsax.language_circle,
-                    size: 18,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'profile_select_language'.tr(),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF1A1A1A),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        languageName,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: Colors.grey.shade400,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return _buildCard(
+      icon: Iconsax.language_circle,
+      title: 'profile_select_language'.tr(),
+      subtitle: languageName,
+      onTap: () => _showLanguageBottomSheet(context),
     );
   }
-
   void _showLanguageBottomSheet(BuildContext context) {
     final supportedLocales = context.supportedLocales;
     final currentLocale = context.locale;
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: SpColors.paper,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -914,7 +898,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
+                      color: SpColors.line,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -924,8 +908,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   'select_language'.tr(),
                   style: const TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1A1A1A),
+                    fontWeight: FontWeight.w900,
+                    color: SpColors.green,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -935,12 +919,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? mainColor.withValues(alpha: 0.1)
-                          : Colors.grey.shade50,
+                          ? SpColors.cream
+                          : SpColors.paper,
                       borderRadius: BorderRadius.circular(12),
                       border: isSelected
-                          ? Border.all(color: mainColor.withValues(alpha: 0.3))
-                          : null,
+                          ? Border.all(color: SpColors.green, width: 1.5)
+                          : Border.all(color: SpColors.line),
                     ),
                     child: ListTile(
                       onTap: () {
@@ -956,12 +940,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: TextStyle(
                           fontWeight:
                               isSelected ? FontWeight.w600 : FontWeight.w500,
-                          color: isSelected ? mainColor : Colors.black87,
+                          color: SpColors.green,
                         ),
                       ),
                       trailing: isSelected
-                          ? Icon(Iconsax.tick_circle5,
-                              color: mainColor, size: 22)
+                          ? const Icon(Iconsax.tick_circle5,
+                              color: SpColors.green, size: 22)
                           : null,
                     ),
                   );
@@ -1014,45 +998,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Widget? trailing,
     VoidCallback? onTap,
   }) {
+    final danger = titleColor != null;
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: SpColors.paper,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: SpColors.line),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(20),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                // Icon container
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    color: (iconColor ?? Colors.grey.shade600)
-                        .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
+                    color: danger ? const Color(0xFFF6DCCB) : SpColors.cream,
+                    borderRadius: BorderRadius.circular(22),
                   ),
-                  child: Icon(
-                    icon,
-                    size: 18,
-                    color: iconColor ?? Colors.grey.shade600,
-                  ),
+                  child: Icon(icon, size: 20, color: iconColor ?? SpColors.green),
                 ),
                 const SizedBox(width: 14),
-                // Text
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1060,20 +1032,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Text(
                         title,
                         style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: titleColor ?? const Color(0xFF1A1A1A),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: titleColor ?? SpColors.green,
                         ),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade500,
-                          ),
-                        ),
+                        Text(subtitle, style: const TextStyle(fontSize: 12.5, color: SpColors.text2)),
                       ],
                     ],
                   ),
@@ -1083,11 +1049,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   trailing,
                 ],
                 const SizedBox(width: 4),
-                // Arrow
                 Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: Colors.grey.shade400,
+                  Directionality.of(context).name == 'rtl'
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
+                  size: 22,
+                  color: danger ? titleColor : SpColors.text2,
                 ),
               ],
             ),
@@ -1096,5 +1063,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
 }

@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:iconsax/iconsax.dart';
@@ -106,7 +107,7 @@ class _CardsScreenState extends State<CardsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${'failed_set_default_card'.tr()}: ${e.toString()}'),
-          backgroundColor: Colors.red,
+          backgroundColor: SpColors.danger,
         ),
       );
     }
@@ -129,7 +130,7 @@ class _CardsScreenState extends State<CardsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('card_removed'.tr()),
-            backgroundColor: Colors.green,
+            backgroundColor: SpColors.verified,
           ),
         );
       }
@@ -138,7 +139,7 @@ class _CardsScreenState extends State<CardsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${'failed_remove_card'.tr()}: ${e.toString()}'),
-          backgroundColor: Colors.red,
+          backgroundColor: SpColors.danger,
         ),
       );
     }
@@ -167,7 +168,7 @@ class _CardsScreenState extends State<CardsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('card_added'.tr()),
-            backgroundColor: Colors.green,
+            backgroundColor: SpColors.verified,
           ),
         );
       }
@@ -176,7 +177,7 @@ class _CardsScreenState extends State<CardsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${'failed_add_card'.tr()}: ${e.toString()}'),
-          backgroundColor: Colors.red,
+          backgroundColor: SpColors.danger,
         ),
       );
     }
@@ -193,7 +194,7 @@ class _CardsScreenState extends State<CardsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: SpColors.paper,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -230,7 +231,7 @@ class _CardsScreenState extends State<CardsScreen> {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Colors.black87,
+                        color: SpColors.verified,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -238,7 +239,7 @@ class _CardsScreenState extends State<CardsScreen> {
                       value: brand,
                       decoration: InputDecoration(
                         filled: true,
-                        fillColor: Colors.grey.shade50,
+                        fillColor: SpColors.cream,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 14),
                         border: OutlineInputBorder(
@@ -269,7 +270,7 @@ class _CardsScreenState extends State<CardsScreen> {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Colors.black87,
+                        color: SpColors.verified,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -277,7 +278,7 @@ class _CardsScreenState extends State<CardsScreen> {
                       decoration: InputDecoration(
                         hintText: 'card_number_placeholder'.tr(),
                         filled: true,
-                        fillColor: Colors.grey.shade50,
+                        fillColor: SpColors.cream,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 14),
                         border: OutlineInputBorder(
@@ -321,7 +322,7 @@ class _CardsScreenState extends State<CardsScreen> {
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.black87,
+                                  color: SpColors.verified,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -329,7 +330,7 @@ class _CardsScreenState extends State<CardsScreen> {
                                 decoration: InputDecoration(
                                   hintText: 'expiry_date_placeholder'.tr(),
                                   filled: true,
-                                  fillColor: Colors.grey.shade50,
+                                  fillColor: SpColors.cream,
                                   contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 16, vertical: 14),
                                   border: OutlineInputBorder(
@@ -395,7 +396,7 @@ class _CardsScreenState extends State<CardsScreen> {
                                 style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: Colors.black87,
+                                  color: SpColors.verified,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -403,7 +404,7 @@ class _CardsScreenState extends State<CardsScreen> {
                                 decoration: InputDecoration(
                                   hintText: '123',
                                   filled: true,
-                                  fillColor: Colors.grey.shade50,
+                                  fillColor: SpColors.cream,
                                   contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 16, vertical: 14),
                                   border: OutlineInputBorder(
@@ -445,7 +446,7 @@ class _CardsScreenState extends State<CardsScreen> {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Colors.black87,
+                        color: SpColors.verified,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -453,7 +454,7 @@ class _CardsScreenState extends State<CardsScreen> {
                       decoration: InputDecoration(
                         hintText: 'cardholder_name_placeholder'.tr(),
                         filled: true,
-                        fillColor: Colors.grey.shade50,
+                        fillColor: SpColors.cream,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 14),
                         border: OutlineInputBorder(
@@ -551,7 +552,7 @@ class _CardsScreenState extends State<CardsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text('cancel'.tr(),
-                style: TextStyle(color: Colors.grey.shade700)),
+                style: TextStyle(color: SpColors.text2)),
           ),
           TextButton(
             onPressed: () {
@@ -559,7 +560,7 @@ class _CardsScreenState extends State<CardsScreen> {
               Navigator.pop(context);
             },
             child:
-                Text('delete'.tr(), style: const TextStyle(color: Colors.red)),
+                Text('delete'.tr(), style: const TextStyle(color: SpColors.danger)),
           ),
         ],
       ),
@@ -574,7 +575,7 @@ class _CardsScreenState extends State<CardsScreen> {
         title: Text('my_cards'.tr(),
             style: const TextStyle(fontWeight: FontWeight.w600)),
         centerTitle: true,
-        backgroundColor: Colors.white,
+        backgroundColor: SpColors.paper,
         elevation: 0.5,
         actions: [
           IconButton(
@@ -591,7 +592,7 @@ class _CardsScreenState extends State<CardsScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Icon(Iconsax.warning_2,
-                          size: 48, color: Colors.orange),
+                          size: 48, color: SpColors.roots),
                       const SizedBox(height: 16),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -599,7 +600,7 @@ class _CardsScreenState extends State<CardsScreen> {
                           _errorMessage!,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              color: Colors.grey.shade600, fontSize: 16),
+                              color: SpColors.text2, fontSize: 16),
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -627,7 +628,7 @@ class _CardsScreenState extends State<CardsScreen> {
                           Icon(
                             Iconsax.card,
                             size: 72,
-                            color: Colors.grey.shade400,
+                            color: Color(0xFF6B7A73),
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -635,7 +636,7 @@ class _CardsScreenState extends State<CardsScreen> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w500,
-                              color: Colors.grey.shade600,
+                              color: SpColors.text2,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -643,7 +644,7 @@ class _CardsScreenState extends State<CardsScreen> {
                             'add_your_first_card'.tr(),
                             style: TextStyle(
                               fontSize: 14,
-                              color: Colors.grey.shade500,
+                              color: Color(0xFF6B7A73),
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -685,7 +686,7 @@ class _CardsScreenState extends State<CardsScreen> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.1),
+                                color: SpColors.verified.withValues(alpha: 0.1),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),

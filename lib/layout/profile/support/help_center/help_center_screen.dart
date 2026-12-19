@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
@@ -56,11 +57,11 @@ class HelpCenterScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: SpColors.paper,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
+            color: SpColors.verified.withValues(alpha: 0.08),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -70,7 +71,7 @@ class HelpCenterScreen extends StatelessWidget {
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(top: 8, bottom: 12),
         iconColor: mainColor,
-        collapsedIconColor: Colors.grey,
+        collapsedIconColor: Color(0xFF6B7A73),
         title: Text(
           questionKey.tr(),
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
@@ -82,7 +83,7 @@ class HelpCenterScreen extends StatelessWidget {
               answerKey.tr(),
               style: const TextStyle(
                 fontSize: 14,
-                color: Colors.black87,
+                color: SpColors.verified,
                 height: 1.45,
               ),
             ),

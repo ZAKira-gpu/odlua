@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -97,7 +98,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('allergies_saved'.tr()),
-            backgroundColor: Colors.green,
+            backgroundColor: SpColors.verified,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             behavior: SnackBarBehavior.floating,
@@ -133,7 +134,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: SpColors.paper,
       appBar: AppBar(
         title: Text('allergy_tags_title'.tr(),
             style: const TextStyle(
@@ -141,9 +142,9 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
               fontSize: 20,
             )),
         centerTitle: true,
-        backgroundColor: Colors.white,
+        backgroundColor: SpColors.paper,
         elevation: 1,
-        foregroundColor: Colors.black87,
+        foregroundColor: SpColors.verified,
         actions: [
           // Always show save button to allow saving empty allergies list
           IconButton(
@@ -209,7 +210,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
                         'allergy_info_description'.tr(),
                         style: const TextStyle(
                           fontSize: 16,
-                          color: Colors.black87,
+                          color: SpColors.verified,
                           height: 1.5,
                         ),
                       ),
@@ -228,7 +229,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 20,
-                            color: Colors.black87,
+                            color: SpColors.verified,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -307,7 +308,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 22,
-                            color: Colors.black87,
+                            color: SpColors.verified,
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -343,10 +344,10 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
                     bottom: 24 + MediaQuery.of(context).padding.bottom,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: SpColors.paper,
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
+                        color: SpColors.verified.withValues(alpha: 0.1),
                         blurRadius: 25,
                         offset: const Offset(0, -10),
                       ),
@@ -405,7 +406,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
         color: isSelected ? AppColors.mainColor : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isSelected ? AppColors.mainColor : Colors.grey.shade300,
+          color: isSelected ? AppColors.mainColor : SpColors.line,
           width: 2,
         ),
         boxShadow: [
@@ -417,7 +418,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
             )
           else
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
+              color: SpColors.verified.withValues(alpha: 0.1),
               blurRadius: 15,
               offset: const Offset(0, 6),
             ),
@@ -438,7 +439,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
                     'allergen_$allergen'.tr(),
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? Colors.white : Colors.black87,
+                      color: isSelected ? Colors.white : SpColors.verified,
                       fontSize: 16,
                     ),
                     overflow: TextOverflow.ellipsis,
@@ -455,7 +456,7 @@ class _AllergyTagsScreenState extends State<AllergyTagsScreen> {
                         )
                       : Icon(
                           Icons.circle_outlined,
-                          color: Colors.grey.shade400,
+                          color: Color(0xFF6B7A73),
                           size: 24,
                           key: const ValueKey('not-selected'),
                         ),

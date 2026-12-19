@@ -8,6 +8,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:iconsax/iconsax.dart';
@@ -38,7 +39,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('delete_account_confirm_required'.tr()),
-          backgroundColor: Colors.red,
+          backgroundColor: SpColors.danger,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -50,7 +51,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('please_enter_password'.tr()),
-          backgroundColor: Colors.red,
+          backgroundColor: SpColors.danger,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -75,7 +76,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: SpColors.danger),
             child: Text('delete_account_confirm_button'.tr()),
           ),
         ],
@@ -144,7 +145,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('delete_account_success'.tr()),
-          backgroundColor: Colors.green,
+          backgroundColor: SpColors.verified,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -168,7 +169,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(errorMessage),
-            backgroundColor: Colors.red,
+            backgroundColor: SpColors.danger,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -179,7 +180,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('delete_account_error'.tr()),
-            backgroundColor: Colors.red,
+            backgroundColor: SpColors.danger,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -192,9 +193,9 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: SpColors.paper,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: SpColors.paper,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
@@ -206,7 +207,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF1A1A1A),
+            color: SpColors.verified,
           ),
         ),
       ),
@@ -222,13 +223,13 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: Color(0xFFF6DCCB),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Iconsax.warning_2,
                     size: 40,
-                    color: Colors.red.shade400,
+                    color: SpColors.danger,
                   ),
                 ),
               ),
@@ -241,7 +242,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF1A1A1A),
+                    color: SpColors.verified,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -254,7 +255,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   'delete_account_description'.tr(),
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey.shade600,
+                    color: SpColors.text2,
                     height: 1.5,
                   ),
                   textAlign: TextAlign.center,
@@ -266,7 +267,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: Color(0xFFF6DCCB),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Column(
@@ -277,7 +278,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF1A1A1A),
+                        color: SpColors.verified,
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -296,7 +297,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF1A1A1A),
+                  color: SpColors.verified,
                 ),
               ),
               const SizedBox(height: 8),
@@ -305,32 +306,32 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 obscureText: _obscurePassword,
                 decoration: InputDecoration(
                   hintText: 'enter_password'.tr(),
-                  hintStyle: TextStyle(color: Colors.grey.shade400),
+                  hintStyle: TextStyle(color: Color(0xFF6B7A73)),
                   prefixIcon:
-                      Icon(Icons.lock_outline, color: Colors.grey.shade500),
+                      Icon(Icons.lock_outline, color: Color(0xFF6B7A73)),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword
                           ? Icons.visibility_off
                           : Icons.visibility,
-                      color: Colors.grey.shade500,
+                      color: Color(0xFF6B7A73),
                     ),
                     onPressed: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
                   ),
                   filled: true,
-                  fillColor: Colors.grey.shade50,
+                  fillColor: SpColors.cream,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade200),
+                    borderSide: BorderSide(color: SpColors.line),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade200),
+                    borderSide: BorderSide(color: SpColors.line),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.red.shade300),
+                    borderSide: BorderSide(color: SpColors.danger),
                   ),
                 ),
               ),
@@ -347,10 +348,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                       height: 22,
                       margin: const EdgeInsets.only(top: 2),
                       decoration: BoxDecoration(
-                        color: _confirmed ? Colors.red : Colors.transparent,
+                        color: _confirmed ? SpColors.danger : Colors.transparent,
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: _confirmed ? Colors.red : Colors.grey.shade400,
+                          color: _confirmed ? SpColors.danger : Color(0xFF6B7A73),
                           width: 2,
                         ),
                       ),
@@ -365,7 +366,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                         'delete_account_checkbox_label'.tr(),
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.grey.shade700,
+                          color: SpColors.text2,
                           height: 1.4,
                         ),
                       ),
@@ -381,13 +382,13 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 child: ElevatedButton(
                   onPressed: _isDeleting ? null : _deleteAccount,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
+                    backgroundColor: SpColors.danger,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    disabledBackgroundColor: Colors.red.shade200,
+                    disabledBackgroundColor: SpColors.danger,
                   ),
                   child: _isDeleting
                       ? const SizedBox(
@@ -418,7 +419,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     'cancel'.tr(),
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey.shade600,
+                      color: SpColors.text2,
                     ),
                   ),
                 ),
@@ -438,14 +439,14 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.remove_circle_outline,
-              size: 18, color: Colors.red.shade400),
+              size: 18, color: SpColors.danger),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.red.shade700,
+                color: SpColors.danger,
                 height: 1.4,
               ),
             ),

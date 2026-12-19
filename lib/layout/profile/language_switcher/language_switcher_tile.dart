@@ -5,6 +5,7 @@
 // Contains: ListTile, language dialog, locale setter
 // ─────────────────────────────────────────
 
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:iconsax/iconsax.dart'; // For arrow icon
@@ -28,11 +29,11 @@ class LanguageSwitcherTile extends StatelessWidget {
       decoration: isGrouped
           ? null
           : BoxDecoration(
-              color: Colors.white,
+              color: SpColors.paper,
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
+                  color: SpColors.verified.withValues(alpha: 0.15),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -42,7 +43,7 @@ class LanguageSwitcherTile extends StatelessWidget {
         child: DropdownButton<Locale>(
           isExpanded: true,
           value: currentLocale,
-          icon: const Icon(Iconsax.arrow_right_3, color: Colors.grey),
+          icon: const Icon(Iconsax.arrow_right_3, color: Color(0xFF6B7A73)),
           dropdownColor: Colors.white,
           borderRadius: BorderRadius.circular(20),
           onChanged: (Locale? selectedLocale) {
