@@ -17,6 +17,7 @@ import 'package:odlua/layout/home/widgets/header/home_header_widget.dart';
 import 'package:odlua/layout/home/widgets/header/search_bar_widget.dart';
 import 'package:odlua/layout/home/widgets/home_content_sections.dart';
 import 'package:odlua/layout/home/widgets/stories/home_stories_widget.dart';
+import 'package:odlua/layout/home/widgets/stories/seller_stories_bar.dart';
 import 'package:odlua/utils/services/order_sync_service.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
@@ -60,16 +61,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 const HomeSearchBarWidget(),
                 const SizedBox(height: AppSpacing.s6),
 
-                // 1. Promotional Impact Banner
+                // 1. Promotional Impact Banner (panels)
                 const HomeBannerWidget(),
                 const SizedBox(height: AppSpacing.s6),
 
-                // 2. The 3 Main Category Hub Cards (Share, Taste, Discover)
+                // 2. odlua showcase stories (Mimo · Tara · Fenn)
+                const HomeStoriesWidget(),
+
+                // 3. The 3 Main Category Hub Cards (Share, Taste, Discover)
                 const CategoriesHubWidget(),
                 const SizedBox(height: AppSpacing.s6),
 
-                // 3. Stories from our community (Taste & Discover)
-                const HomeStoriesWidget(),
+                // 4. Seller stories (approved Taste / Discover / Share businesses)
+                const SellerStoriesBar(),
 
                 // 4. The 3 Content Rows (Shared nearby, Taste near you, Discover local)
                 const HomeContentSections(),

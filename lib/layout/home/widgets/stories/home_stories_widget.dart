@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/layout/stories/story_viewer_screen.dart';
@@ -98,24 +98,11 @@ class HomeStoriesWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lang = _videoLang(context);
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('chef_stories')
-          .limit(20)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final liveStories = (!snapshot.hasError &&
-                snapshot.hasData &&
-                snapshot.data!.docs.isNotEmpty)
-            ? snapshot.data!.docs
-                .map((d) => ChefStory.fromFirestore(d))
-                .where((s) => !s.isExpired)
-                .toList()
-            : <ChefStory>[];
-
-        final displayStories =
-            liveStories.isNotEmpty ? liveStories : _buildDefaultVideoStories(lang);
+    // Fixed odlua showcase stories (Mimo / Tara / Fenn). Seller stories
+    // live in SellerStoriesBar.
+    final displayStories = _buildDefaultVideoStories(_videoLang(context));
+    {
+      {
         final horizontalPad = compact ? 16.0 : AppSpacing.screenMarginLarge;
         final avatarRadius = compact ? 23.0 : 30.0;
         final listHeight = compact ? 88.0 : 108.0;
@@ -238,7 +225,7 @@ class HomeStoriesWidget extends StatelessWidget {
             ],
           ),
         );
-      },
-    );
+      }
+    }
   }
 }
