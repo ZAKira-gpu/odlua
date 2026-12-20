@@ -15,6 +15,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:odlua/layout/authentication/login/login.dart';
 import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
+import 'package:odlua/layout/dishes/edit_dish/edit_dish.dart';
 import 'package:odlua/utils/components/odlua_empty_state.dart';
 import 'package:odlua/utils/constants/image_strings.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
@@ -862,6 +863,73 @@ class _UserActivityScreenState extends State<UserActivityScreen>
     }
   }
 
+  Future<void> _setShareAvailable(String dishId, bool available) async {
+    try {
+      await FirebaseFirestore.instance.collection('dishes').doc(dishId).update({
+        'isAvailable': available,
+        'isHidden': !available,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text((available ? 'listing_active' : 'listing_paused').tr()),
+            backgroundColor: const Color(0xFF173B2F),
+          ),
+        );
+      }
+    } catch (e) {
+      DebugHelper.logError('Error updating share availability: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('error_occurred'.tr())),
+        );
+      }
+    }
+  }
+
+  Widget _shareAction({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool primary = false,
+  }) {
+    const green = Color(0xFF173B2F);
+    return SizedBox(
+      height: 44,
+      child: Material(
+        color: primary ? green : const Color(0xFFF7F2E2),
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: primary ? Colors.white : green),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: primary ? Colors.white : green,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // ─────────────────────────────────────────
   // 4. MY SHARES TAB (Meals I shared + "Share again" / "Reactivate")
   // Supports both chefID and chefId field variants safely
@@ -914,6 +982,9 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                 DateTime.now().difference(createdDt).inHours < 12;
             final bool isOver72Hours = createdDt == null ||
                 DateTime.now().difference(createdDt).inHours >= 72;
+            // Paused by the cook (still has portions and time left) vs. expired.
+            final bool isPaused =
+                data['isAvailable'] == false && stock > 0 && !isOver72Hours;
             final bool isExpired = stock <= 0 || isOver72Hours || data['isAvailable'] == false;
 
             return Container(
@@ -930,7 +1001,10 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                   ),
                 ],
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                Row(
                 children: [
                   Container(
                     width: 48,
@@ -989,9 +1063,11 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          isExpired
-                              ? 'completed_or_expired'.tr()
-                              : '$stock ${'portions_left'.tr()}',
+                          isPaused
+                              ? 'listing_paused'.tr()
+                              : isExpired
+                                  ? 'completed_or_expired'.tr()
+                                  : '$stock ${'portions_left'.tr()}',
                           style: TextStyle(
                             fontSize: 12,
                             color: isExpired ? Colors.grey : const Color(0xFF173B2F),
@@ -1000,103 +1076,56 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (isExpired) ...[
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: MediaQuery.sizeOf(context).width < 360
-                                ? 110
-                                : 140,
-                          ),
-                          child: OutlinedButton(
-                            onPressed: () => _reactivateMyShare(doc.id, data),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF173B2F),
-                              side: const BorderSide(color: Color(0xFF173B2F)),
-                              minimumSize: const Size(0, 34),
-                              padding: EdgeInsets.symmetric(
-                                horizontal:
-                                    MediaQuery.sizeOf(context).width < 360
-                                        ? 9
-                                        : 12,
-                                vertical: 6,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'reactivate'.tr(),
-                                maxLines: 1,
-                                style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                      ],
-                      // "Share again" button (PDF Page 31)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width < 360
-                              ? 110
-                              : 140,
-                        ),
-                        child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const AddDishesScreen(),
-                              ),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF173B2F),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            minimumSize: const Size(0, 36),
-                            padding: EdgeInsets.symmetric(
-                              horizontal:
-                                  MediaQuery.sizeOf(context).width < 360
-                                      ? 9
-                                      : 12,
-                              vertical: 8,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Iconsax.refresh, size: 14),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'share_again'.tr(),
-                                  maxLines: 1,
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ),
-                          ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _shareAction(
+                        icon: Iconsax.edit_2,
+                        label: 'edit'.tr(),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => EditDishScreen(dishId: doc.id)),
                         ),
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: isPaused
+                          ? _shareAction(
+                              icon: Iconsax.play,
+                              label: 'resume_listing'.tr(),
+                              onTap: () => _setShareAvailable(doc.id, true),
+                            )
+                          : isExpired
+                              ? _shareAction(
+                                  icon: Iconsax.refresh_circle,
+                                  label: 'reactivate'.tr(),
+                                  onTap: () => _reactivateMyShare(doc.id, data),
+                                )
+                              : _shareAction(
+                                  icon: Iconsax.pause,
+                                  label: 'pause_listing'.tr(),
+                                  onTap: () => _setShareAvailable(doc.id, false),
+                                ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _shareAction(
+                        icon: Iconsax.refresh,
+                        label: 'share_again'.tr(),
+                        primary: true,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const AddDishesScreen()),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               ),
             );
           },
