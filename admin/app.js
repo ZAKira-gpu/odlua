@@ -702,8 +702,9 @@ async function viewContent() {
   const bannerCard = (d, i) => {
     const x = d.data();
     const imgs = { ...(x.images || {}) };
-    if (!Object.keys(imgs).length && x.imageUrl) imgs.en = x.imageUrl;
-    return `<div class="card citem">${head('banners', d, x, `Panel ${i + 1}`)}
+    const legacy = !x.images;
+    return `<div class="card citem">${head('banners', d, x, legacy ? `Old banner: ${(x.title && x.title.en) || d.id}` : `Panel ${i + 1}`)}
+      ${legacy ? `<p class="muted">Old single-image banner, not shown in the new app. Upload images per language below to use it, or delete it.</p>` : ''}
       <div class="langs">${LANGS.map(([l]) => langCell('banners', d.id, l, imgs[l])).join('')}</div></div>`;
   };
   const tutorialCard = (d, i) => {
@@ -804,6 +805,12 @@ async function viewContent() {
 
 /** One-time import of the bundled app assets (served from /seed on this site). */
 async function seedContent(btn, bOffset, tOffset) {
+  const already = (await getDocs(query(collection(db, 'app_tutorials'), where('seeded', '==', true), limit(1)))).size;
+  if (already && !confirm('Built-in content was already imported once. Import it again (creates duplicates)?')) throw new Error('Not imported');
+  // Old single-image placeholder banners (no per-language images) are turned off.
+  for (const d of (await getDocs(collection(db, 'app_banners'))).docs) {
+    if (!d.data().images && d.data().isActive) await updateDoc(d.ref, { isActive: false, updatedAt: serverTimestamp() });
+  }
   const fetchFile = async (name, type) => {
     const r = await fetch(`seed/${name}`);
     if (!r.ok) throw new Error(`Missing seed file ${name}`);
@@ -817,7 +824,7 @@ async function seedContent(btn, bOffset, tOffset) {
     for (const [l] of LANGS) {
       images[l] = await uploadFile(`app_content/banners/${r.id}/${l}.webp`, await fetchFile(`odlua-panel-${key}-${l}.webp`, 'image/webp'));
     }
-    await setDoc(r, { images, category, isActive: true, order: bOffset + i + 1, createdAt: serverTimestamp() });
+    await setDoc(r, { images, category, isActive: true, seeded: true, order: bOffset + i + 1, createdAt: serverTimestamp() });
   }
   const tuts = [
     ['Share', 'Mimo', 'share', {"en":"Share freshly cooked & surplus food with your neighbourhood for free.","de":"Teile frisch Gekochtes & übriges Essen kostenlos mit deiner Nachbarschaft.","fr":"Partage gratuitement tes plats faits maison et tes surplus avec tes voisins.","ar":"شارك الطعام الطازج أو الفائض مع جيرانك مجاناً."}],
@@ -834,7 +841,7 @@ async function seedContent(btn, bOffset, tOffset) {
     }
     const avatarUrl = await uploadFile(`app_content/tutorials/${r.id}/cover.jpg`, await fetchFile(`hub_${category}_photo.jpg`, 'image/jpeg'));
     const name = Object.fromEntries(LANGS.map(([l]) => [l, `${who} · ${pillar[category][l]}`]));
-    await setDoc(r, { name, caption, videos, avatarUrl, category, isActive: true, order: tOffset + i + 1, createdAt: serverTimestamp() });
+    await setDoc(r, { name, caption, videos, avatarUrl, category, isActive: true, seeded: true, order: tOffset + i + 1, createdAt: serverTimestamp() });
   }
   btn.textContent = 'Import built-in content';
   await logAction('seed_home_content', 'app_banners+app_tutorials');

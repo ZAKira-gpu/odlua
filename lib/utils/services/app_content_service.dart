@@ -114,7 +114,7 @@ class AppContentService {
       .map((s) {
         final list = s.docs
             .map(RemoteBanner.fromDoc)
-            .where((b) => b.images.isNotEmpty || b.legacyImage.isNotEmpty)
+            .where((b) => b.images.isNotEmpty)
             .toList()
           ..sort((a, b) => a.order.compareTo(b.order));
         return lastBanners = list;
