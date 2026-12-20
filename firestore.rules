@@ -32,6 +32,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Tutorial stories (Mimo / Tara / Fenn …) - managed from the dashboard
+    match /app_tutorials/{tutorialId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Seller stories (24h). Anyone signed in reads; only approved sellers
     // (businessApproved) can publish their own; owner can delete.
     match /chef_stories/{storyId} {

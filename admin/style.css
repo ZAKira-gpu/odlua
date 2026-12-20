@@ -92,3 +92,17 @@ td .sub { color: var(--muted); font-size: 12px; }
   main { padding: 16px; } .form { grid-template-columns: 1fr; }
   table { display: block; overflow-x: auto; }
 }
+
+/* Home content */
+.csec { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.csec > h3 { margin: 0; } .csec > p { margin: 0; } .csec > .card { width: 100%; }
+.chead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.chead h4 { margin: 0; font-size: 16px; }
+label.inline { flex-direction: row; align-items: center; gap: 6px; }
+.langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 14px; }
+.lang { display: flex; flex-direction: column; gap: 6px; }
+.cimg { width: 100%; aspect-ratio: 2.58; object-fit: cover; border-radius: 12px; background: var(--tint); }
+.cvid { width: 100%; aspect-ratio: 9 / 16; max-height: 300px; object-fit: cover; border-radius: 12px; background: #000; }
+.cimg.none, .cvid.none { display: grid; place-items: center; color: var(--muted); background: #F2EDE0; font-size: 13px; }
+.tav { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.avatar.lg { width: 52px; height: 52px; }

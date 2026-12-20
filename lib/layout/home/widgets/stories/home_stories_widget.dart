@@ -13,6 +13,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/layout/stories/story_viewer_screen.dart';
 import 'package:odlua/utils/models/chef_story_model.dart';
+import 'package:odlua/utils/services/app_content_service.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 
@@ -90,6 +91,40 @@ class HomeStoriesWidget extends StatelessWidget {
     ];
   }
 
+  static const _hubPhotos = {
+    'share': 'assets/illustrations/category_row/hub_share_photo.jpg',
+    'taste': 'assets/illustrations/category_row/hub_taste_photo.jpg',
+    'discover': 'assets/illustrations/category_row/hub_discover_photo.jpg',
+  };
+
+  /// Tutorials managed from the admin dashboard (app_tutorials).
+  List<ChefStory> _fromRemote(List<RemoteTutorial> list, String lang) {
+    final now = Timestamp.now();
+    final expires = Timestamp.fromDate(
+      DateTime.now().add(const Duration(days: 365)),
+    );
+    return [
+      for (final t in list)
+        if (t.videoFor(lang).isNotEmpty)
+          ChefStory(
+            id: 'tutorial_${t.id}',
+            chefId: '',
+            chefName: pickLang(t.name, lang).isNotEmpty
+                ? pickLang(t.name, lang)
+                : 'odlua',
+            chefAvatar: t.avatarUrl.isNotEmpty
+                ? t.avatarUrl
+                : (_hubPhotos[t.category] ?? _hubPhotos['share']!),
+            cuisine: t.category,
+            category: t.category.isNotEmpty ? t.category : 'share',
+            mediaUrl: t.videoFor(lang),
+            caption: pickLang(t.caption, lang),
+            createdAt: now,
+            expiresAt: expires,
+          ),
+    ];
+  }
+
   ImageProvider<Object>? _resolveAvatarProvider(String path) {
     if (path.isEmpty) return null;
     if (path.startsWith('assets/')) return AssetImage(path);
@@ -98,9 +133,25 @@ class HomeStoriesWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Fixed odlua showcase stories (Mimo / Tara / Fenn). Seller stories
+    // odlua tutorial stories: managed from the dashboard (app_tutorials),
+    // falling back to the bundled Mimo / Tara / Fenn videos. Seller stories
     // live in SellerStoriesBar.
-    final displayStories = _buildDefaultVideoStories(_videoLang(context));
+    final svc = AppContentService.instance;
+    final lang = context.locale.languageCode.toLowerCase();
+    return StreamBuilder<List<RemoteTutorial>>(
+      stream: svc.tutorials,
+      initialData: svc.lastTutorials,
+      builder: (context, snap) {
+        final remote = _fromRemote(snap.data ?? const [], lang);
+        final displayStories = remote.isNotEmpty
+            ? remote
+            : _buildDefaultVideoStories(_videoLang(context));
+        return _buildList(context, displayStories);
+      },
+    );
+  }
+
+  Widget _buildList(BuildContext context, List<ChefStory> displayStories) {
     {
       {
         final horizontalPad = compact ? 16.0 : AppSpacing.screenMarginLarge;

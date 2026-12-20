@@ -75,3 +75,6 @@ android/local.properties
 /extracted_*.jpeg
 /doc_summary.txt
 /updateversion_*.txt
+
+# Admin dashboard one-time import copies of bundled assets (deployed, not versioned)
+admin/seed/

@@ -10,9 +10,9 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
   getFirestore, collection, doc, getDoc, getDocs, updateDoc, setDoc, deleteDoc, addDoc,
-  query, where, orderBy, limit, startAfter, serverTimestamp, onSnapshot, getCountFromServer, Timestamp,
+  query, where, orderBy, limit, startAfter, serverTimestamp, onSnapshot, getCountFromServer, Timestamp, deleteField,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { getStorage, ref, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
+import { getStorage, ref, getDownloadURL, uploadBytesResumable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBh9lb4AUieEVj06j7Grpjimr1T8OUMLMk',
@@ -127,6 +127,7 @@ const views = {
   orders: ['Orders', viewOrders],
   dishes: ['Dishes', viewDishes],
   reports: ['Reports', viewReports],
+  content: ['Home content', viewContent],
   settings: ['App settings', viewSettings],
   log: ['Activity log', viewLog],
 };
@@ -608,8 +609,6 @@ async function viewSettings() {
   const v = (await getDoc(vref)).data() || {};
   const m = v.updateMessage || {};
   const urls = v.storeUrls || {};
-  const banners = await getDocs(collection(db, 'app_banners'));
-  const list = [...banners.docs].sort((a, b) => (a.data().order ?? 999) - (b.data().order ?? 999));
   $('view').innerHTML = `
     <div class="card"><h3 style="margin-top:0">Force update</h3>
       <p class="muted">When on, anyone below the minimum version or build must update before using the app.</p>
@@ -624,20 +623,7 @@ async function viewSettings() {
         ${['en', 'de', 'fr', 'ar'].map((l) => `<label>Message (${l})<textarea id="msg_${l}" rows="2" ${l === 'ar' ? 'dir="rtl"' : ''}>${esc(m[l] || '')}</textarea></label>`).join('')}
         <div class="full"><button class="btn primary" type="submit">Save</button></div>
       </form></div>
-    <div class="card" style="margin-top:18px"><h3 style="margin-top:0">Home banners</h3>
-      <table><thead><tr><th></th><th>Title (en)</th><th>Order</th><th>Active</th><th></th></tr></thead><tbody id="bTb">
-      ${list.map((b) => { const d = b.data(); const t = typeof d.title === 'object' ? d.title?.en : d.title; return `<tr>
-        <td>${d.imageUrl ? `<img class="thumb" src="${esc(d.imageUrl)}" alt="" />` : ''}</td><td>${esc(t || b.id)}</td>
-        <td><input type="number" value="${esc(d.order ?? '')}" data-order="${b.id}" style="width:70px" /></td>
-        <td>${d.isActive ? pill('active') : pill('closed', 'off')}</td>
-        <td><div class="actions"><button class="btn sm" data-toggle="${b.id}" data-v="${d.isActive ? 0 : 1}">${d.isActive ? 'Turn off' : 'Turn on'}</button>
-          <button class="btn sm danger" data-bdel="${b.id}">Delete</button></div></td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">No banners.</td></tr>'}
-      </tbody></table>
-      <form id="bForm" class="form section">
-        <label>Image URL<input id="bImg" required placeholder="https://…" /></label>
-        <label>Title (en)<input id="bTitle" required /></label>
-        <div class="full"><button class="btn" type="submit">+ Add banner</button></div>
-      </form></div>`;
+    <p class="muted" style="margin-top:18px">Home panels and tutorial videos are managed under <a class="link" href="#content">Home content</a>.</p>`;
 
   $('vForm').onsubmit = (e) => {
     e.preventDefault();
@@ -659,33 +645,199 @@ async function viewSettings() {
       await logAction('update_version_control', 'app_config/version_control', { forceUpdate: data.forceUpdate });
     }, 'Saved');
   };
-  const bTb = $('bTb');
-  bTb.addEventListener('click', async (e) => {
-    const t = e.target.closest('button[data-toggle]');
-    const d = e.target.closest('button[data-bdel]');
-    if (t && await run(t, async () => {
-      await updateDoc(doc(db, 'app_banners', t.dataset.toggle), { isActive: t.dataset.v === '1' });
-      await logAction('toggle_banner', t.dataset.toggle, { active: t.dataset.v === '1' });
-    }, 'Banner updated')) route();
-    if (d && confirm('Delete this banner?') && await run(d, async () => {
-      await deleteDoc(doc(db, 'app_banners', d.dataset.bdel));
-      await logAction('delete_banner', d.dataset.bdel);
-    }, 'Banner deleted')) route();
+}
+
+// ══ Home content (panels / banners + tutorial videos, per language) ═══
+const LANGS = [['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['ar', 'العربية']];
+const CATS = [['', 'No link'], ['share', 'Share'], ['taste', 'Taste'], ['discover', 'Discover']];
+const catSelect = (attrs, v) => `<select ${attrs}>${CATS.map(([k, l]) => `<option value="${k}" ${k === (v || '') ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+
+/** Uploads a File/Blob to Storage with progress shown on `btn`; returns the download URL. */
+function uploadFile(path, file, btn) {
+  return new Promise((resolve, reject) => {
+    const task = uploadBytesResumable(ref(storage, path), file, { contentType: file.type || undefined, cacheControl: 'public,max-age=31536000' });
+    const label = btn?.textContent;
+    task.on('state_changed',
+      (s) => { if (btn) btn.textContent = `${Math.round((s.bytesTransferred / s.totalBytes) * 100)}%`; },
+      (e) => { if (btn) btn.textContent = label; reject(e); },
+      async () => { if (btn) btn.textContent = label; resolve(await getDownloadURL(task.snapshot.ref)); });
   });
-  bTb.addEventListener('change', (e) => {
-    const o = e.target.closest('input[data-order]');
-    if (o) run(null, () => updateDoc(doc(db, 'app_banners', o.dataset.order), { order: Number(o.value) || 0 }), 'Order saved');
+}
+const extOf = (f) => ((f.name || '').split('.').pop() || 'bin').toLowerCase();
+
+/** Opens a file picker; resolves with the File (or null). */
+function pickFile(accept) {
+  return new Promise((resolve) => {
+    const i = document.createElement('input');
+    i.type = 'file'; i.accept = accept;
+    i.onchange = () => resolve(i.files?.[0] || null);
+    i.click();
   });
-  $('bForm').onsubmit = (e) => {
-    e.preventDefault();
-    run(e.submitter, async () => {
-      const title = $('bTitle').value.trim();
-      const ref2 = await addDoc(collection(db, 'app_banners'), {
-        imageUrl: $('bImg').value.trim(), title: { en: title }, isActive: false, order: list.length + 1, createdAt: serverTimestamp(),
-      });
-      await logAction('add_banner', ref2.id, { title });
-    }, 'Banner added (off; turn it on when ready)').then((ok) => ok && route());
+}
+
+async function viewContent() {
+  $('toolbar').innerHTML = '<button class="btn sm" id="seedBtn">Import built-in content</button>';
+  const [bs, ts] = await Promise.all([getDocs(collection(db, 'app_banners')), getDocs(collection(db, 'app_tutorials'))]);
+  const byOrder = (a, b) => (a.data().order ?? 999) - (b.data().order ?? 999);
+  const banners = [...bs.docs].sort(byOrder);
+  const tutorials = [...ts.docs].sort(byOrder);
+
+  const langCell = (kind, id, l, url) => {
+    const isVid = kind === 'tutorials';
+    const media = url
+      ? (isVid ? `<video class="cvid" src="${esc(url)}" preload="metadata" muted controls></video>` : `<img class="cimg" src="${esc(url)}" alt="" />`)
+      : `<div class="${isVid ? 'cvid' : 'cimg'} none">No ${isVid ? 'video' : 'image'}</div>`;
+    return `<div class="lang"><b>${l.toUpperCase()}</b>${media}
+      <div class="actions"><button class="btn sm" data-up="${kind}" data-id="${id}" data-lang="${l}">${url ? 'Replace' : 'Upload'}</button>
+      ${url ? `<button class="btn sm" data-rm="${kind}" data-id="${id}" data-lang="${l}">Remove</button>` : ''}</div></div>`;
   };
+  const head = (kind, d, x, title) => `<div class="chead">
+      <h4>${esc(title)}</h4>
+      ${x.isActive ? pill('active', 'live') : pill('closed', 'off')}
+      <label class="inline">Order <input type="number" value="${esc(x.order ?? '')}" data-field="order" data-kind="${kind}" data-id="${d.id}" style="width:70px" /></label>
+      <label class="inline">Opens ${catSelect(`data-field="category" data-kind="${kind}" data-id="${d.id}"`, x.category)}</label>
+      <div class="actions" style="margin-left:auto"><button class="btn sm ${x.isActive ? '' : 'primary'}" data-toggle="${kind}" data-id="${d.id}" data-v="${x.isActive ? 0 : 1}">${x.isActive ? 'Turn off' : 'Turn on'}</button>
+      <button class="btn sm danger" data-del="${kind}" data-id="${d.id}">Delete</button></div></div>`;
+
+  const bannerCard = (d, i) => {
+    const x = d.data();
+    const imgs = { ...(x.images || {}) };
+    if (!Object.keys(imgs).length && x.imageUrl) imgs.en = x.imageUrl;
+    return `<div class="card citem">${head('banners', d, x, `Panel ${i + 1}`)}
+      <div class="langs">${LANGS.map(([l]) => langCell('banners', d.id, l, imgs[l])).join('')}</div></div>`;
+  };
+  const tutorialCard = (d, i) => {
+    const x = d.data();
+    const name = typeof x.name === 'object' ? x.name || {} : { en: x.name || '' };
+    const cap = typeof x.caption === 'object' ? x.caption || {} : { en: x.caption || '' };
+    return `<div class="card citem">${head('tutorials', d, x, name.en || `Tutorial ${i + 1}`)}
+      <div class="tav">${x.avatarUrl ? `<img class="avatar lg" src="${esc(x.avatarUrl)}" alt="" />` : '<span class="avatar lg">?</span>'}
+        <button class="btn sm" data-avatar="${d.id}">${x.avatarUrl ? 'Change' : 'Upload'} cover photo</button></div>
+      <div class="langs">${LANGS.map(([l, ln]) => `<div class="lang">
+        ${langCell('tutorials', d.id, l, (x.videos || {})[l]).replace(/^<div class="lang">|<\/div>$/g, '')}
+        <label>Name (${ln})<input data-text="name" data-lang="${l}" data-id="${d.id}" value="${esc(name[l] || '')}" ${l === 'ar' ? 'dir="rtl"' : ''} /></label>
+        <label>Caption (${ln})<textarea rows="2" data-text="caption" data-lang="${l}" data-id="${d.id}" ${l === 'ar' ? 'dir="rtl"' : ''}>${esc(cap[l] || '')}</textarea></label>
+      </div>`).join('')}</div></div>`;
+  };
+
+  $('view').innerHTML = `
+    <p class="muted">Changes go live in the app right away. A panel or tutorial shows only when it is <b>on</b>. If a language is missing, the app shows English. If nothing is on, the app shows its built-in panels and videos.</p>
+    <div class="csec"><h3>Home panels (banners)</h3><p class="muted">Wide images, 1992×772 (2.58:1), WebP or JPG, under 300 KB.</p>
+      ${banners.map(bannerCard).join('') || '<div class="card empty">No panels yet.</div>'}
+      <button class="btn" id="addBanner">+ Add panel</button></div>
+    <div class="csec"><h3>Tutorial videos (Mimo · Tara · Fenn …)</h3><p class="muted">Vertical MP4 (9:16, 720p), max 30 MB. Names and captions are saved when you leave the field.</p>
+      ${tutorials.map(tutorialCard).join('') || '<div class="card empty">No tutorials yet.</div>'}
+      <button class="btn" id="addTutorial">+ Add tutorial</button></div>`;
+
+  const col = (kind) => (kind === 'banners' ? 'app_banners' : 'app_tutorials');
+  const v = $('view');
+
+  v.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const { id, lang } = b.dataset;
+    if (b.dataset.up) {
+      const kind = b.dataset.up;
+      const isVid = kind === 'tutorials';
+      const file = await pickFile(isVid ? 'video/mp4,video/quicktime,video/webm' : 'image/webp,image/jpeg,image/png');
+      if (!file) return;
+      if (isVid && file.size > 30 * 1024 * 1024) return toast('Video is over 30 MB. Please compress it first.', true);
+      if (!isVid && file.size > 2 * 1024 * 1024) return toast('Image is over 2 MB. Please compress it first.', true);
+      if (await run(b, async () => {
+        const url = await uploadFile(`app_content/${kind}/${id}/${lang}_${Date.now()}.${extOf(file)}`, file, b);
+        await updateDoc(doc(db, col(kind), id), { [`${isVid ? 'videos' : 'images'}.${lang}`]: url, updatedAt: serverTimestamp() });
+        await logAction(`upload_${kind}_${isVid ? 'video' : 'image'}`, id, { lang });
+      }, 'Uploaded')) route();
+    } else if (b.dataset.rm) {
+      const kind = b.dataset.rm;
+      if (!confirm(`Remove the ${lang.toUpperCase()} file? The app will show English for this language.`)) return;
+      if (await run(b, async () => {
+        await updateDoc(doc(db, col(kind), id), { [`${kind === 'tutorials' ? 'videos' : 'images'}.${lang}`]: deleteField(), updatedAt: serverTimestamp() });
+        await logAction(`remove_${kind}_file`, id, { lang });
+      }, 'Removed')) route();
+    } else if (b.dataset.toggle) {
+      const on = b.dataset.v === '1';
+      if (await run(b, async () => {
+        await updateDoc(doc(db, col(b.dataset.toggle), id), { isActive: on, updatedAt: serverTimestamp() });
+        await logAction(`toggle_${b.dataset.toggle}`, id, { active: on });
+      }, on ? 'Live in the app' : 'Turned off')) route();
+    } else if (b.dataset.del) {
+      if (!confirm('Delete this item? This cannot be undone.')) return;
+      if (await run(b, async () => {
+        await deleteDoc(doc(db, col(b.dataset.del), id));
+        await logAction(`delete_${b.dataset.del}`, id);
+      }, 'Deleted')) route();
+    } else if (b.dataset.avatar) {
+      const file = await pickFile('image/webp,image/jpeg,image/png');
+      if (!file) return;
+      if (await run(b, async () => {
+        const url = await uploadFile(`app_content/tutorials/${b.dataset.avatar}/cover_${Date.now()}.${extOf(file)}`, file, b);
+        await updateDoc(doc(db, 'app_tutorials', b.dataset.avatar), { avatarUrl: url, updatedAt: serverTimestamp() });
+      }, 'Cover updated')) route();
+    }
+  });
+
+  v.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.field) {
+      const val = t.dataset.field === 'order' ? Number(t.value) || 0 : t.value;
+      run(null, () => updateDoc(doc(db, col(t.dataset.kind), t.dataset.id), { [t.dataset.field]: val, updatedAt: serverTimestamp() }), 'Saved');
+    } else if (t.dataset.text) {
+      run(null, () => updateDoc(doc(db, 'app_tutorials', t.dataset.id), { [`${t.dataset.text}.${t.dataset.lang}`]: t.value.trim(), updatedAt: serverTimestamp() }), 'Saved');
+    }
+  });
+
+  $('addBanner').onclick = (e) => run(e.target, async () => {
+    const r = await addDoc(collection(db, 'app_banners'), { images: {}, category: '', isActive: false, order: banners.length + 1, createdAt: serverTimestamp() });
+    await logAction('add_banner', r.id);
+  }, 'Panel added (off). Upload images, then turn it on.').then((ok) => ok && route());
+  $('addTutorial').onclick = (e) => run(e.target, async () => {
+    const r = await addDoc(collection(db, 'app_tutorials'), { name: {}, caption: {}, videos: {}, avatarUrl: '', category: 'share', isActive: false, order: tutorials.length + 1, createdAt: serverTimestamp() });
+    await logAction('add_tutorial', r.id);
+  }, 'Tutorial added (off). Upload videos, then turn it on.').then((ok) => ok && route());
+
+  $('seedBtn').onclick = (e) => {
+    if (!confirm('Upload the panels and Mimo / Tara / Fenn videos that are built into the app (4 panels and 3 tutorials, all 4 languages) so you can edit them here? They are added as ON, so the app keeps looking the same.')) return;
+    run(e.target, () => seedContent(e.target, banners.length, tutorials.length), 'Built-in content imported').then((ok) => ok && route());
+  };
+}
+
+/** One-time import of the bundled app assets (served from /seed on this site). */
+async function seedContent(btn, bOffset, tOffset) {
+  const fetchFile = async (name, type) => {
+    const r = await fetch(`seed/${name}`);
+    if (!r.ok) throw new Error(`Missing seed file ${name}`);
+    return new File([await r.blob()], name, { type });
+  };
+  const panels = [['01-share', 'share'], ['02-taste', 'taste'], ['03-discover', 'discover'], ['05-sellers', '']];
+  for (const [i, [key, category]] of panels.entries()) {
+    btn.textContent = `Panel ${i + 1}/4…`;
+    const r = doc(collection(db, 'app_banners'));
+    const images = {};
+    for (const [l] of LANGS) {
+      images[l] = await uploadFile(`app_content/banners/${r.id}/${l}.webp`, await fetchFile(`odlua-panel-${key}-${l}.webp`, 'image/webp'));
+    }
+    await setDoc(r, { images, category, isActive: true, order: bOffset + i + 1, createdAt: serverTimestamp() });
+  }
+  const tuts = [
+    ['Share', 'Mimo', 'share', {"en":"Share freshly cooked & surplus food with your neighbourhood for free.","de":"Teile frisch Gekochtes & übriges Essen kostenlos mit deiner Nachbarschaft.","fr":"Partage gratuitement tes plats faits maison et tes surplus avec tes voisins.","ar":"شارك الطعام الطازج أو الفائض مع جيرانك مجاناً."}],
+    ['Taste', 'Tara', 'taste', {"en":"Cultural restaurants, home chefs & bakeries – coming soon near you.","de":"Kulturelle Restaurants, Home Chefs & Bäckereien – bald in deiner Nähe.","fr":"Restaurants culturels, chefs maison et boulangeries – bientôt près de chez toi.","ar":"مطاعم ثقافية وطهاة منزليون ومخابز – قريباً في منطقتك."}],
+    ['Discover', 'Fenn', 'discover', {"en":"Local farms, makers & specialty shops – coming soon near you.","de":"Höfe, Erzeuger & Spezialitätenläden – bald in deiner Umgebung.","fr":"Fermes locales, producteurs et boutiques – bientôt près de chez toi.","ar":"مزارع ومنتجون ومتاجر محلية – قريباً في منطقتك."}],
+  ];
+  const pillar = { share: {"en":"Share","de":"Share","fr":"Share","ar":"مشاركة"}, taste: {"en":"Taste","de":"Taste","fr":"Taste","ar":"تذوّق"}, discover: {"en":"Discover","de":"Discover","fr":"Discover","ar":"اكتشف"} };
+  for (const [i, [key, who, category, caption]] of tuts.entries()) {
+    btn.textContent = `Tutorial ${i + 1}/3…`;
+    const r = doc(collection(db, 'app_tutorials'));
+    const videos = {};
+    for (const [l] of LANGS) {
+      videos[l] = await uploadFile(`app_content/tutorials/${r.id}/${l}.mp4`, await fetchFile(`odlua-Story-${key}-${who}-${l.toUpperCase()}.mp4`, 'video/mp4'));
+    }
+    const avatarUrl = await uploadFile(`app_content/tutorials/${r.id}/cover.jpg`, await fetchFile(`hub_${category}_photo.jpg`, 'image/jpeg'));
+    const name = Object.fromEntries(LANGS.map(([l]) => [l, `${who} · ${pillar[category][l]}`]));
+    await setDoc(r, { name, caption, videos, avatarUrl, category, isActive: true, order: tOffset + i + 1, createdAt: serverTimestamp() });
+  }
+  btn.textContent = 'Import built-in content';
+  await logAction('seed_home_content', 'app_banners+app_tutorials');
 }
 
 // ══ Activity log ═════════════════════════════════════════════

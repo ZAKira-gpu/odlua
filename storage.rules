@@ -15,9 +15,21 @@ service firebase.storage {
         && request.resource.size < 20 * 1024 * 1024;
     }
 
+    // Home panels + tutorial videos managed from the admin dashboard.
+    // Everyone can view (guests see the home screen); only admins upload.
+    match /app_content/{rest=**} {
+      allow read: if true;
+      allow delete: if request.auth != null &&
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+      allow create, update: if request.auth != null &&
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)) &&
+        request.resource.size < 40 * 1024 * 1024;
+    }
+
     // Everything else: unchanged behaviour (any signed-in user).
     match /{folder}/{rest=**} {
-      allow read, write: if request.auth != null && folder != 'business_documents';
+      allow read, write: if request.auth != null && folder != 'business_documents'
+        && folder != 'app_content';
     }
     match /{file} {
       allow read, write: if request.auth != null;

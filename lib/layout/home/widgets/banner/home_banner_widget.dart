@@ -7,8 +7,10 @@
 
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/layout/dishes/dishes_screen/dishes_screens.dart';
+import 'package:odlua/utils/services/app_content_service.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 
 class HomeBannerWidget extends StatefulWidget {
@@ -62,6 +64,7 @@ class _HomeBannerWidgetState extends State<HomeBannerWidget> {
   late final PageController _pageController;
   int _currentPage = 0;
   Timer? _autoScrollTimer;
+  int _count = _kLocalizedPanels.length;
 
   @override
   void initState() {
@@ -79,10 +82,11 @@ class _HomeBannerWidgetState extends State<HomeBannerWidget> {
 
   void _startAutoScroll() {
     _autoScrollTimer?.cancel();
-    if (_kLocalizedPanels.length <= 1) return;
+    if (_count <= 1) return;
     _autoScrollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted || !_pageController.hasClients) return;
-      final next = (_currentPage + 1) % _kLocalizedPanels.length;
+      if (_count <= 1) return;
+      final next = (_currentPage + 1) % _count;
       _pageController.animateToPage(
         next,
         duration: const Duration(milliseconds: 450),
@@ -107,7 +111,40 @@ class _HomeBannerWidgetState extends State<HomeBannerWidget> {
   @override
   Widget build(BuildContext context) {
     final lang = context.locale.languageCode;
+    final svc = AppContentService.instance;
 
+    return StreamBuilder<List<RemoteBanner>>(
+      stream: svc.banners,
+      initialData: svc.lastBanners,
+      builder: (context, snap) {
+        // Dashboard banners (app_banners) win; bundled panels are the fallback.
+        final remote = snap.data ?? const <RemoteBanner>[];
+        final panels = remote.isNotEmpty
+            ? remote
+                .map((b) => (
+                      path: b.imageFor(lang),
+                      network: true,
+                      category: b.category.isEmpty ? null : b.category,
+                    ))
+                .where((p) => p.path.isNotEmpty)
+                .toList()
+            : _kLocalizedPanels
+                .map((p) => (
+                      path: p.assets[lang] ?? p.assets['en']!,
+                      network: false,
+                      category: p.category,
+                    ))
+                .toList();
+        _count = panels.length;
+        if (_currentPage >= _count) _currentPage = 0;
+        return _buildCarousel(panels);
+      },
+    );
+  }
+
+  Widget _buildCarousel(
+    List<({String path, bool network, String? category})> panels,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: LayoutBuilder(
@@ -121,23 +158,33 @@ class _HomeBannerWidgetState extends State<HomeBannerWidget> {
                 height: bannerHeight,
                 child: PageView.builder(
                   controller: _pageController,
-                  itemCount: _kLocalizedPanels.length,
+                  itemCount: panels.length,
                   physics: const BouncingScrollPhysics(),
                   onPageChanged: (i) => setState(() => _currentPage = i),
                   itemBuilder: (_, index) {
-                    final panel = _kLocalizedPanels[index];
-                    final assetPath =
-                        panel.assets[lang] ?? panel.assets['en']!;
+                    final panel = panels[index];
                     return GestureDetector(
                       onTap: () => _handleTap(panel.category),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
-                        child: Image.asset(
-                          assetPath,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          height: double.infinity,
-                        ),
+                        child: panel.network
+                            ? CachedNetworkImage(
+                                imageUrl: panel.path,
+                                memCacheWidth: 1080,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
+                                placeholder: (_, __) =>
+                                    Container(color: creamColor),
+                                errorWidget: (_, __, ___) =>
+                                    Container(color: creamColor),
+                              )
+                            : Image.asset(
+                                panel.path,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
+                              ),
                       ),
                     );
                   },
@@ -146,7 +193,7 @@ class _HomeBannerWidgetState extends State<HomeBannerWidget> {
               const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(_kLocalizedPanels.length, (i) {
+                children: List.generate(panels.length, (i) {
                   final active = _currentPage == i;
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
