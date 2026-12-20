@@ -1,19 +1,20 @@
 // ─────────────────────────────────────────
-// Screen: FavoritesScreen
-// Description: Shows the user’s saved/liked dishes with pull-to-
-//              refresh and real-time Firestore sync.
-// Contains: Favorites list, empty state, dish card navigation
+// Screen: FavoritesScreen ("Saved")
+// Description: The user's saved dishes and sellers, odlua brand style
+//              (cream background, paper cards, pill tabs). Real-time Firestore.
 // ─────────────────────────────────────────
 
-import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
-import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
-import '../dishes/dish_details_screen.dart';
-import '../../utils/models/dish_model.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/services/chat_service.dart';
+import '../../utils/models/dish_model.dart';
+import '../dishes/dish_details_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -41,63 +42,24 @@ class _FavoritesScreenState extends State<FavoritesScreen>
     super.dispose();
   }
 
-  Future<void> _toggleDishFavorite(
-      String dishId, bool isCurrentlyFavorite) async {
+  Future<void> _removeFavorite(String sub, String id) async {
     final user = _auth.currentUser;
     if (user == null) return;
-
     try {
-      if (isCurrentlyFavorite) {
-        await _firestore
-            .collection('users')
-            .doc(user.uid)
-            .collection('favoriteDishes')
-            .doc(dishId)
-            .delete();
-      } else {
-        await _firestore
-            .collection('users')
-            .doc(user.uid)
-            .collection('favoriteDishes')
-            .doc(dishId)
-            .set({'addedAt': FieldValue.serverTimestamp()});
-      }
+      await _firestore
+          .collection('users')
+          .doc(user.uid)
+          .collection(sub)
+          .doc(id)
+          .delete();
     } catch (e) {
-      DebugHelper.log('Error toggling favorite: $e');
-    }
-  }
-
-  Future<void> _toggleChefFavorite(
-      String chefId, bool isCurrentlyFavorite) async {
-    final user = _auth.currentUser;
-    if (user == null) return;
-
-    try {
-      if (isCurrentlyFavorite) {
-        await _firestore
-            .collection('users')
-            .doc(user.uid)
-            .collection('favoriteChefs')
-            .doc(chefId)
-            .delete();
-      } else {
-        await _firestore
-            .collection('users')
-            .doc(user.uid)
-            .collection('favoriteChefs')
-            .doc(chefId)
-            .set({'addedAt': FieldValue.serverTimestamp()});
-      }
-    } catch (e) {
-      DebugHelper.log('Error toggling favorite chef: $e');
+      DebugHelper.log('Error removing favorite: $e');
     }
   }
 
   Future<Map<String, dynamic>?> _getChefData(String chefId) async {
-    if (_chefDataCache.containsKey(chefId)) {
-      return _chefDataCache[chefId];
-    }
-
+    if (chefId.isEmpty) return null;
+    if (_chefDataCache.containsKey(chefId)) return _chefDataCache[chefId];
     try {
       final chefDoc = await _firestore.collection('users').doc(chefId).get();
       if (chefDoc.exists) {
@@ -116,47 +78,59 @@ class _FavoritesScreenState extends State<FavoritesScreen>
     final user = _auth.currentUser;
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: SpColors.cream,
       appBar: AppBar(
-        title: Text('favorites_title'.tr()),
+        title: Text(
+          'saved'.tr(),
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 20,
+            color: SpColors.green,
+          ),
+        ),
         centerTitle: true,
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
-        elevation: 0.5,
+        backgroundColor: SpColors.cream,
+        foregroundColor: SpColors.green,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
       ),
       body: user == null
-          ? _buildNoUserState()
+          ? _buildEmptyState('sign_in_for_favorites'.tr(), Icons.lock_outline_rounded)
           : Column(
               children: [
                 Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  margin: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+                    color: SpColors.paper,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: SpColors.line),
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    dividerColor: Colors.transparent,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    indicator: BoxDecoration(
+                      color: SpColors.green,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    labelColor: Colors.white,
+                    unselectedLabelColor: SpColors.text2,
+                    labelStyle: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 14),
+                    unselectedLabelStyle: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 14),
+                    splashBorderRadius: BorderRadius.circular(20),
+                    tabs: [
+                      SizedBox(
+                        height: 40,
+                        child: Center(child: Text('favorites_dishes_tab'.tr())),
+                      ),
+                      SizedBox(
+                        height: 40,
+                        child: Center(child: Text('favorites_chefs_tab'.tr())),
                       ),
                     ],
-                  ),
-                  child: Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    child: TabBar(
-                      controller: _tabController,
-                      labelColor: mainColor,
-                      unselectedLabelColor: Colors.grey.shade600,
-                      indicatorColor: mainColor,
-                      indicatorWeight: 3,
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      tabs: [
-                        Tab(text: 'favorites_dishes_tab'.tr()),
-                        Tab(text: 'favorites_chefs_tab'.tr()),
-                      ],
-                    ),
                   ),
                 ),
                 Expanded(
@@ -173,21 +147,40 @@ class _FavoritesScreenState extends State<FavoritesScreen>
     );
   }
 
-  Widget _buildNoUserState() {
+  Widget _loader() => const Center(
+        child: CircularProgressIndicator(color: SpColors.green, strokeWidth: 2.5),
+      );
+
+  Widget _buildEmptyState(String message, [IconData icon = Icons.bookmark_border_rounded]) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.favorite_border, size: 64, color: Colors.grey.shade400),
-          const SizedBox(height: 16),
-          Text(
-            'sign_in_for_favorites'.tr(),
-            style: TextStyle(
-              fontSize: 18,
-              color: Colors.grey.shade600,
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                color: SpColors.shareBg,
+                shape: BoxShape.circle,
+                border: Border.all(color: SpColors.line),
+              ),
+              child: Icon(icon, size: 38, color: SpColors.green),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: SpColors.text2,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -201,53 +194,38 @@ class _FavoritesScreenState extends State<FavoritesScreen>
           .snapshots(),
       builder: (context, favoriteSnapshot) {
         if (favoriteSnapshot.hasError) {
-          return Center(child: Text('error_loading_favorites'.tr()));
+          return _buildEmptyState('error_loading_favorites'.tr(), Icons.error_outline_rounded);
         }
-
         if (favoriteSnapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return _loader();
         }
-
-        final favoriteDishIds =
+        final ids =
             favoriteSnapshot.data?.docs.map((doc) => doc.id).toList() ?? [];
-
-        if (favoriteDishIds.isEmpty) {
-          return _buildEmptyState('no_favorite_dishes'.tr());
-        }
+        if (ids.isEmpty) return _buildEmptyState('no_favorite_dishes'.tr());
 
         return StreamBuilder<QuerySnapshot>(
           stream: _firestore
               .collection('dishes')
-              .where(
-                FieldPath.documentId,
-                whereIn: favoriteDishIds.take(30).toList(),
-              )
+              .where(FieldPath.documentId, whereIn: ids.take(30).toList())
               .snapshots(),
           builder: (context, dishesSnapshot) {
             if (dishesSnapshot.hasError) {
-              return Center(child: Text('error_loading_dishes'.tr()));
+              return _buildEmptyState('error_loading_dishes'.tr(), Icons.error_outline_rounded);
             }
-
             if (dishesSnapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return _loader();
             }
-
-            final favoriteDishes = dishesSnapshot.data?.docs
+            final dishes = dishesSnapshot.data?.docs
                     .map((doc) => Dish.fromFirestore(doc))
                     .toList() ??
                 [];
-
-            if (favoriteDishes.isEmpty) {
-              return _buildEmptyState('no_favorite_dishes'.tr());
-            }
+            if (dishes.isEmpty) return _buildEmptyState('no_favorite_dishes'.tr());
 
             return ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: favoriteDishes.length,
-              itemBuilder: (context, index) {
-                final dish = favoriteDishes[index];
-                return _buildFavoriteDishCard(dish);
-              },
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              itemCount: dishes.length,
+              itemBuilder: (context, i) => _buildFavoriteDishCard(dishes[i]),
             );
           },
         );
@@ -264,61 +242,54 @@ class _FavoritesScreenState extends State<FavoritesScreen>
           .snapshots(),
       builder: (context, favoriteSnapshot) {
         if (favoriteSnapshot.hasError) {
-          return Center(child: Text('error_loading_favorites'.tr()));
+          return _buildEmptyState('error_loading_favorites'.tr(), Icons.error_outline_rounded);
         }
-
         if (favoriteSnapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return _loader();
         }
-
-        final favoriteChefIds =
+        final ids =
             favoriteSnapshot.data?.docs.map((doc) => doc.id).toList() ?? [];
-
-        if (favoriteChefIds.isEmpty) {
-          return _buildEmptyState('no_favorite_chefs'.tr());
-        }
+        if (ids.isEmpty) return _buildEmptyState('no_favorite_chefs'.tr());
 
         return StreamBuilder<QuerySnapshot>(
+          // Saved sellers can be home cooks or approved businesses.
           stream: _firestore
               .collection('users')
-              .where(FieldPath.documentId, whereIn: favoriteChefIds)
-              .where('userType', isEqualTo: 'chef')
+              .where(FieldPath.documentId, whereIn: ids.take(30).toList())
               .snapshots(),
           builder: (context, chefsSnapshot) {
             if (chefsSnapshot.hasError) {
-              return Center(child: Text('error_loading_chefs'.tr()));
+              return _buildEmptyState('error_loading_chefs'.tr(), Icons.error_outline_rounded);
             }
-
             if (chefsSnapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return _loader();
             }
-
-            final favoriteChefs = chefsSnapshot.data?.docs.map((doc) {
-                  final data = doc.data() as Map<String, dynamic>;
+            String str(dynamic v) => (v ?? '').toString().trim();
+            final chefs = chefsSnapshot.data?.docs.map((doc) {
+                  final d = doc.data() as Map<String, dynamic>;
+                  final name = [d['businessName'], d['displayName'], d['name']]
+                      .map(str)
+                      .firstWhere((s) => s.isNotEmpty, orElse: () => 'Neighbour');
+                  final image = [d['image'], d['photoURL'], d['profileImage']]
+                      .map(str)
+                      .firstWhere((s) => s.isNotEmpty, orElse: () => '');
                   return {
                     'id': doc.id,
-                    'name': data['displayName'] ?? 'Unknown Chef',
-                    'rating': (data['rating'] ?? 0).toDouble(),
-                    'reviewCount': data['reviewCount'] ?? 0,
-                    'dishCount': data['dishCount'] ?? 0,
-                    'verified': data['verified'] ?? false,
-                    'image': data['photoURL'],
-                    'categories': data['specialties'] ?? [],
+                    'name': name,
+                    'image': image,
+                    'pillar': str(d['businessPillar']),
+                    'verified': d['isVerified'] == true || d['verified'] == true,
+                    'categories': (d['specialties'] ?? d['cuisines'] ?? []) as List,
                   };
                 }).toList() ??
                 [];
-
-            if (favoriteChefs.isEmpty) {
-              return _buildEmptyState('no_favorite_chefs'.tr());
-            }
+            if (chefs.isEmpty) return _buildEmptyState('no_favorite_chefs'.tr());
 
             return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: favoriteChefs.length,
-              itemBuilder: (context, index) {
-                final chef = favoriteChefs[index];
-                return _buildFavoriteChefCard(chef);
-              },
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              itemCount: chefs.length,
+              itemBuilder: (context, i) => _buildFavoriteChefCard(chefs[i]),
             );
           },
         );
@@ -326,124 +297,112 @@ class _FavoritesScreenState extends State<FavoritesScreen>
     );
   }
 
-  Widget _buildEmptyState(String message) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.favorite_border, size: 64, color: Colors.grey.shade400),
-          const SizedBox(height: 16),
-          Text(
-            message,
-            style: TextStyle(
-              fontSize: 18,
-              color: Colors.grey.shade600,
-            ),
+  BoxDecoration get _cardDeco => BoxDecoration(
+        color: SpColors.paper,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: SpColors.line),
+      );
+
+  Widget _heartButton(VoidCallback onTap) => SizedBox(
+        width: 44,
+        height: 44,
+        child: Material(
+          color: SpColors.shareBg,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: const Icon(Icons.favorite_rounded, color: SpColors.danger, size: 20),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
 
   Widget _buildFavoriteDishCard(Dish dish) {
+    final tint = SpTint.of(dish.category);
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: _cardDeco,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => DishDetailsScreen(dish: dish),
-              ),
-            );
-          },
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => DishDetailsScreen(dish: dish)),
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             child: Row(
               children: [
-                // Dish image
-                Container(
-                  width: 70,
-                  height: 70,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: Colors.grey.shade200,
-                  ),
-                  child: dish.imageUrls.isNotEmpty
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(dish.imageUrls[0], cacheWidth: 600,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: SizedBox(
+                    width: 72,
+                    height: 72,
+                    child: dish.imageUrls.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: dish.imageUrls.first,
+                            memCacheWidth: 300,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Icon(
-                              Icons.fastfood,
-                              color: Colors.grey.shade400,
-                              size: 30,
+                            placeholder: (_, __) => Container(color: tint.bg),
+                            errorWidget: (_, __, ___) => Container(
+                              color: tint.bg,
+                              child: const Icon(Icons.restaurant_rounded, color: SpColors.green),
                             ),
+                          )
+                        : Container(
+                            color: tint.bg,
+                            child: const Icon(Icons.restaurant_rounded, color: SpColors.green),
                           ),
-                        )
-                      : Icon(
-                          Icons.fastfood,
-                          color: Colors.grey.shade400,
-                          size: 30,
-                        ),
+                  ),
                 ),
                 const SizedBox(width: 12),
-                // Dish details
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         dish.name,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: SpColors.green,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       FutureBuilder<Map<String, dynamic>?>(
                         future: _getChefData(dish.chefId),
                         builder: (context, snapshot) {
-                          final rawName = snapshot.data?['displayName']?.toString() ??
-                              snapshot.data?['name']?.toString() ??
-                              dish.chefName;
-                          final chefName =
-                              rawName.trim().isNotEmpty ? rawName : 'Neighbour';
-                          return Text(
-                            chefName,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey,
-                            ),
+                          final d = snapshot.data;
+                          final raw = (d?['businessName'] ?? d?['displayName'] ?? d?['name'] ?? dish.chefName)
+                              .toString();
+                          return Row(
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                margin: const EdgeInsetsDirectional.only(end: 6),
+                                decoration: BoxDecoration(color: tint.dot, shape: BoxShape.circle),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  raw.trim().isNotEmpty ? raw : 'Neighbour',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13, color: SpColors.text2, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ],
                           );
                         },
                       ),
-                      const SizedBox(height: 6),
-                      // Price and rating removed
                     ],
                   ),
                 ),
-                // Favorite button
-                IconButton(
-                  icon: const Icon(Icons.favorite, color: Colors.red),
-                  onPressed: () => _toggleDishFavorite(dish.id, true),
-                ),
+                const SizedBox(width: 8),
+                _heartButton(() => _removeFavorite('favoriteDishes', dish.id)),
               ],
             ),
           ),
@@ -453,143 +412,126 @@ class _FavoritesScreenState extends State<FavoritesScreen>
   }
 
   Widget _buildFavoriteChefCard(Map<String, dynamic> chef) {
+    final tint = SpTint.of((chef['pillar'] as String).isEmpty ? 'share' : chef['pillar'] as String);
+    final image = chef['image'] as String;
+    final categories = (chef['categories'] as List).take(4).toList();
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: _cardDeco,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Profile Header
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: Colors.grey.shade200,
-                backgroundImage: chef['image'] != null
-                    ? NetworkImage(chef['image']) as ImageProvider
-                    : const AssetImage('assets/images/placeholder.png'),
-                child: chef['image'] == null
-                    ? Icon(Icons.person, color: Colors.grey.shade400)
-                    : null,
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tint.dot, width: 2),
+                ),
+                child: CircleAvatar(
+                  radius: 24,
+                  backgroundColor: tint.bg,
+                  backgroundImage: image.isNotEmpty
+                      ? CachedNetworkImageProvider(image, maxWidth: 200)
+                      : null,
+                  child: image.isEmpty
+                      ? Text(
+                          (chef['name'] as String).characters.first.toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: SpColors.green, fontSize: 18),
+                        )
+                      : null,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          chef['name'],
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                    Flexible(
+                      child: Text(
+                        chef['name'] as String,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: SpColors.green,
                         ),
-                        const SizedBox(width: 4),
-                        if (chef['verified'])
-                          Icon(Icons.verified, color: mainColor, size: 18),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    // Rating removed
-                    Text(
-                      '${chef['dishCount']} dishes',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
                       ),
                     ),
+                    if (chef['verified'] == true) ...[
+                      const SizedBox(width: 4),
+                      const Icon(Icons.verified_rounded, color: SpColors.verified, size: 17),
+                    ],
                   ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.favorite, color: Colors.red),
-                onPressed: () => _toggleChefFavorite(chef['id'], true),
-              ),
+              _heartButton(() => _removeFavorite('favoriteChefs', chef['id'] as String)),
             ],
           ),
-          const SizedBox(height: 12),
-
-          // Categories/Specialties
-          if (chef['categories'] != null &&
-              (chef['categories'] as List).isNotEmpty)
+          if (categories.isNotEmpty) ...[
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: (chef['categories'] as List<dynamic>).map((category) {
-                return Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: mainColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    category.toString(),
-                    style: TextStyle(
-                      color: mainColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                );
-              }).toList(),
+              spacing: 6,
+              runSpacing: 6,
+              children: categories
+                  .map((c) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: tint.chip,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Text(
+                          c.toString().replaceFirst('region_', '').replaceAll('_', ' '),
+                          style: const TextStyle(color: SpColors.green, fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                      ))
+                  .toList(),
             ),
-
+          ],
           const SizedBox(height: 12),
-
-          // Buttons
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.push(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => ChefProfileScreen(
-                          chefId: chef['id'],
-                        ),
+                        builder: (_) => ChefProfileScreen(chefId: chef['id'] as String),
                       ),
-                    );
-                  },
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: mainColor,
-                    side: BorderSide(color: mainColor),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
                     ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: SpColors.green,
+                      side: const BorderSide(color: SpColors.green, width: 1.4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    child: Text('view_profile'.tr()),
                   ),
-                  child: Text('view_profile'.tr()),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    // Navigate to chat with chef
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: mainColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () => ChatService.navigateToChat(
+                      context: context,
+                      recipientId: chef['id'] as String,
+                      recipientName: chef['name'] as String,
                     ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: SpColors.green,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                      textStyle: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    child: Text('message'.tr()),
                   ),
-                  child: Text('message'.tr()),
                 ),
               ),
             ],

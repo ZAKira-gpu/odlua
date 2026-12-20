@@ -10,14 +10,14 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:odlua/layout/dishes/dishes_screen/widgets/dish_card.dart';
 import 'package:odlua/utils/components/odlua_empty_state.dart';
 import 'package:odlua/utils/models/dish_model.dart';
 import 'package:odlua/utils/theme/custom_themes/app_spacing.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/chat_service.dart';
 import 'package:odlua/utils/services/thanks_service.dart';
-import '../../utils/theme/custom_themes/main_colors.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:iconsax/iconsax.dart';
 
 class ClientOrdersScreen extends StatefulWidget {
@@ -105,21 +105,22 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
             return GestureDetector(
               onTap: () => setState(() => _selectedFilter = index),
               child: Container(
-                margin: const EdgeInsets.only(right: AppSpacing.s8),
+                margin: const EdgeInsetsDirectional.only(end: AppSpacing.s8),
                 padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.s16, vertical: 10),
+                constraints: const BoxConstraints(minHeight: 44),
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: isSelected ? mainColor : Colors.white,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusM),
+                  color: isSelected ? SpColors.green : SpColors.paper,
+                  borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: isSelected ? mainColor : Colors.grey.shade200,
+                    color: isSelected ? SpColors.green : SpColors.line,
                   ),
-                  boxShadow: isSelected ? AppSpacing.softShadow : null,
                 ),
                 child: Text(
                   _filters[index].tr(),
                   style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.grey.shade600,
+                    color: isSelected ? Colors.white : SpColors.text2,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                     fontSize: 14,
                     letterSpacing: -0.2,
@@ -174,39 +175,119 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
   }
 
   Widget _buildOrderItem(DocumentSnapshot orderDoc) {
-    // Safely convert the order data to Map<String, dynamic>
-    final rawOrderData = orderDoc.data();
-    final orderData = _convertToStringKeyMap(rawOrderData);
-
-    // Safely extract and convert dishData
-    final rawDishData = orderData['dishData'];
-    final dishData = _convertToStringKeyMap(rawDishData);
-
+    final orderData = _convertToStringKeyMap(orderDoc.data());
+    final dishData = _convertToStringKeyMap(orderData['dishData']);
     final dish = _createDishFromOrderData(orderData, dishData);
-
-    final orderStatus = orderData['status'] ?? '';
+    final status = (orderData['status'] ?? '').toString();
     final quantity = orderData['quantity'] ?? 1;
     final createdAt = _toDateTime(orderData['createdAt']);
-    final orderId = orderDoc.id;
+    final tint = SpTint.of((orderData['category'] ?? dish.category).toString());
+    final statusColor = _getStatusColor(status);
+    final image = dish.imageUrls.isNotEmpty
+        ? dish.imageUrls.first
+        : (orderData['dishImage'] ?? orderData['imageUrl'] ?? '').toString();
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: DishCard(
-        dish: dish,
-        height: 290,
-        showOrderInfo: true,
-        orderInfo: OrderInfo(
-          orderId: orderId,
-          orderStatus: orderStatus,
-          quantity: quantity,
-          orderDate: createdAt,
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      decoration: BoxDecoration(
+        color: SpColors.paper,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: SpColors.line),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => _showOrderDetails(orderDoc, orderData, dish),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: SizedBox(
+                    width: 76,
+                    height: 76,
+                    child: image.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: image,
+                            memCacheWidth: 300,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => Container(color: tint.bg),
+                            errorWidget: (_, __, ___) => Container(
+                              color: tint.bg,
+                              child: const Icon(Icons.restaurant_rounded, color: SpColors.green),
+                            ),
+                          )
+                        : Container(
+                            color: tint.bg,
+                            child: const Icon(Icons.restaurant_rounded, color: SpColors.green),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        dish.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: SpColors.green),
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            margin: const EdgeInsetsDirectional.only(end: 6),
+                            decoration: BoxDecoration(color: tint.dot, shape: BoxShape.circle),
+                          ),
+                          Expanded(
+                            child: Text(
+                              dish.chefName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13, color: SpColors.text2, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                            child: Text(
+                              _getStatusText(status),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: statusColor),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'x$quantity · ${DateFormat('dd MMM, HH:mm', context.locale.languageCode).format(createdAt)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: SpColors.text2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: SpColors.text2),
+              ],
+            ),
+          ),
         ),
-        onCardTap: () {
-          _showOrderDetails(orderDoc, orderData, dish);
-        },
-        onChefNameTap: () {
-          // Handle chef profile navigation if needed
-        },
       ),
     );
   }
@@ -219,8 +300,9 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: SpColors.paper,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) {
         return Container(
@@ -235,7 +317,7 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: SpColors.line,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -245,7 +327,8 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                 'order_details'.tr(),
                 style: const TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
+                  color: SpColors.green,
                 ),
               ),
               const SizedBox(height: 16),
@@ -255,15 +338,13 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                 decoration: BoxDecoration(
                   color: _getStatusColor(safeOrderData['status'] ?? '')
                       .withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(
-                      color: _getStatusColor(safeOrderData['status'] ?? '')),
+                  borderRadius: BorderRadius.circular(24),
                 ),
                 child: Text(
                   _getStatusText(safeOrderData['status'] ?? ''),
                   style: TextStyle(
                     color: _getStatusColor(safeOrderData['status'] ?? ''),
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -347,7 +428,7 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                                               args: [
                                                 cookName.split(' ').first
                                               ])),
-                                          backgroundColor: mainColor,
+                                          backgroundColor: SpColors.green,
                                         ),
                                       );
                                     }
@@ -370,13 +451,13 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                                 : const Color(0xFFFBEFD6),
                             foregroundColor: alreadySent
                                 ? const Color(0xFF3B6D11)
-                                : mainColor,
+                                : SpColors.green,
                             disabledBackgroundColor: const Color(0xFFDCFCE7),
                             disabledForegroundColor: const Color(0xFF3B6D11),
                             elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            minimumSize: const Size.fromHeight(48),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(24),
                               side: BorderSide(
                                 color: alreadySent
                                     ? const Color(0xFF6E9A5A)
@@ -403,11 +484,11 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                       icon: const Icon(Iconsax.close_circle, size: 20),
                       label: Text('order.cancel_order'.tr()),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        foregroundColor: SpColors.danger,
+                        side: const BorderSide(color: SpColors.danger, width: 1.4),
+                        minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(24),
                         ),
                       ),
                     ),
@@ -427,11 +508,11 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                       icon: const Icon(Icons.message_rounded, size: 20),
                       label: Text('message_chef'.tr()),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: mainColor,
-                        side: BorderSide(color: mainColor),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        foregroundColor: SpColors.green,
+                        side: const BorderSide(color: SpColors.green, width: 1.4),
+                        minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(24),
                         ),
                       ),
                     ),
@@ -441,12 +522,13 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(context),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: mainColor,
+                        backgroundColor: SpColors.green,
                         foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(24),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       child: Text('close'.tr()),
                     ),
@@ -483,7 +565,7 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('failed_to_open_chat'.tr()),
-          backgroundColor: Colors.red,
+          backgroundColor: SpColors.danger,
         ),
       );
     }
@@ -497,15 +579,20 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
         children: [
           Text(
             label,
-            style: TextStyle(
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w500,
+            style: const TextStyle(
+              color: SpColors.text2,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                color: SpColors.green,
+              ),
             ),
           ),
         ],
@@ -515,29 +602,30 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
 
   Color _getStatusColor(String status) {
     switch (status) {
+      case 'pending':
       case 'reserved':
-        return Colors.orange;
+        return const Color(0xFFB7791F); // saffron-dark (readable on paper)
       case 'confirmed':
-        return Colors.green;
+      case 'accepted':
       case 'paid':
-        return Colors.blue;
+        return SpColors.verified;
       case 'completed':
-        return Colors.purple;
+        return SpColors.green;
       case 'declined':
-        return Colors.red;
-      case 'expired':
-        return Colors.grey;
       case 'cancelled':
-        return Colors.grey;
+        return SpColors.danger;
       default:
-        return Colors.grey;
+        return SpColors.text2;
     }
   }
 
   String _getStatusText(String status) {
     switch (status) {
       case 'reserved':
+      case 'pending':
         return 'pending'.tr();
+      case 'accepted':
+        return 'accepted'.tr();
       case 'confirmed':
         return 'confirmed'.tr();
       case 'paid':
@@ -562,19 +650,19 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: SpColors.cream,
       appBar: AppBar(
         title: Text(
-          'my_orders'.tr(),
+          'my_orders_and_requests'.tr(),
           style: const TextStyle(
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w800,
             fontSize: 20,
-            letterSpacing: -1,
+            color: SpColors.green,
           ),
         ),
         centerTitle: true,
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black87,
+        backgroundColor: SpColors.cream,
+        foregroundColor: SpColors.green,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
       ),
@@ -591,12 +679,12 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.error_outline_rounded,
-                            size: 64, color: Colors.red.shade400),
+                        const Icon(Icons.error_outline_rounded,
+                            size: 56, color: SpColors.danger),
                         const SizedBox(height: 16),
                         Text(
                           'error_loading_orders'.tr(),
-                          style: TextStyle(color: Colors.grey.shade600),
+                          style: const TextStyle(color: SpColors.text2, fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -604,7 +692,8 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                 }
 
                 if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(
+                      child: CircularProgressIndicator(color: SpColors.green, strokeWidth: 2.5));
                 }
 
                 if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -617,7 +706,10 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                   final filterStatus = _filters[_selectedFilter];
                   orders = orders.where((order) {
                     final orderData = _convertToStringKeyMap(order.data());
-                    final status = orderData['status'] ?? '';
+                    var status = (orderData['status'] ?? '').toString();
+                    if (status == 'reserved') status = 'pending';
+                    if (status == 'accepted' || status == 'paid') status = 'confirmed';
+                    if (status == 'declined') status = 'cancelled';
                     return status == filterStatus;
                   }).toList();
                 }
@@ -627,13 +719,13 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.filter_alt_off_rounded,
-                            size: 64, color: Colors.grey.shade300),
+                        const Icon(Icons.filter_alt_off_rounded,
+                            size: 56, color: SpColors.line),
                         const SizedBox(height: 16),
                         Text(
                           'no_orders_filter'.tr(),
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
+                          style: const TextStyle(
+                            color: SpColors.text2,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -666,8 +758,9 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: SpColors.paper,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (context) {
         return StatefulBuilder(
@@ -699,15 +792,16 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                     'order.cancel_order'.tr(),
                     style: const TextStyle(
                       fontSize: 20,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
+                      color: SpColors.green,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'order.cancel_confirm'.tr(),
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 15,
-                      color: Colors.grey.shade600,
+                      color: SpColors.text2,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -718,7 +812,20 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                     decoration: InputDecoration(
                       labelText: 'order.cancel_reason'.tr(),
                       hintText: 'order.cancel_reason_write'.tr(),
-                      border: const OutlineInputBorder(),
+                      filled: true,
+                      fillColor: SpColors.cream,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: const BorderSide(color: SpColors.line),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: const BorderSide(color: SpColors.line),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide: const BorderSide(color: SpColors.green, width: 1.4),
+                      ),
                       counterText: '',
                     ),
                   ),
@@ -735,7 +842,7 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                                   SnackBar(
                                     content:
                                         Text('order.cancel_reason_required'.tr()),
-                                    backgroundColor: Colors.orange,
+                                    backgroundColor: SpColors.roots,
                                   ),
                                 );
                                 return;
@@ -781,7 +888,7 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                                   SnackBar(
                                     content:
                                         Text('order.cancelled_success'.tr()),
-                                    backgroundColor: Colors.green,
+                                    backgroundColor: SpColors.verified,
                                   ),
                                 );
                               } catch (e) {
@@ -790,7 +897,7 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text('order.cancel_failed'.tr()),
-                                    backgroundColor: Colors.red,
+                                    backgroundColor: SpColors.danger,
                                   ),
                                 );
                               } finally {
@@ -798,11 +905,12 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
+                        backgroundColor: SpColors.danger,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(24),
                         ),
                       ),
                       child: _isLoading
@@ -823,6 +931,10 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
                     width: double.infinity,
                     child: TextButton(
                       onPressed: () => Navigator.pop(context),
+                      style: TextButton.styleFrom(
+                        foregroundColor: SpColors.green,
+                        minimumSize: const Size.fromHeight(48),
+                      ),
                       child: Text('cancel_action'.tr()),
                     ),
                   ),
