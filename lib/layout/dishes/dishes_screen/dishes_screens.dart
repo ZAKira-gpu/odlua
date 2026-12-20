@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────
 
 import 'dart:async';
+import 'package:odlua/utils/helpers/scroll_visibility.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -186,11 +187,17 @@ class _DishesScreenState extends State<DishesScreen> {
         _distanceFilterActive;
   }
 
+  // Explore tab shares the global nav visibility (also hides bottom nav);
+  // pushed category pages use their own so the tab bar underneath is untouched.
+  late final ValueNotifier<bool> _barsVisible =
+      widget.lockedCategory == null ? navBarsVisible : ValueNotifier<bool>(true);
+  late final bool Function(ScrollUpdateNotification) _onFeedScroll =
+      navScrollHandler(_barsVisible);
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: backgroundColor,
-      appBar: AppBar(
+    final appBar = AppBar(
+        primary: false,
         leading: widget.lockedCategory != null
             ? IconButton(
                 icon: Icon(Icons.arrow_back_ios_new_rounded, color: textPrimary, size: 20),
@@ -281,8 +288,12 @@ class _DishesScreenState extends State<DishesScreen> {
             ),
           ),
         ],
-      ),
-      body: RefreshIndicator(
+      );
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
         onRefresh: () async {
           _locationService.refreshLocation();
           await Future.delayed(const Duration(milliseconds: 500));
@@ -290,6 +301,13 @@ class _DishesScreenState extends State<DishesScreen> {
         color: mainColor,
         child: Column(
           children: [
+            // YouTube-style: everything above the feed hides on scroll down.
+            HideOnScroll(
+              notifier: _barsVisible,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+            appBar,
             // ── 1. SEARCH & COMPACT FILTER BAR ──
             _buildSearchSection(),
 
@@ -310,13 +328,20 @@ class _DishesScreenState extends State<DishesScreen> {
 
             // ── 4. ACTIVE FILTERS PILL ──
             if (_hasActiveFilters) _buildActiveFiltersIndicator(),
+                ],
+              ),
+            ),
 
             // ── 5. MAIN CONTENT (Compact Horizontal Cards Stream) ──
             Expanded(
-              child: _buildDishesStream(),
+              child: NotificationListener<ScrollUpdateNotification>(
+                onNotification: _onFeedScroll,
+                child: _buildDishesStream(),
+              ),
             ),
           ],
         ),
+      ),
       ),
     );
   }

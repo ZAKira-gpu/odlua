@@ -1,35 +1,50 @@
 import 'package:flutter/widgets.dart';
 
-/// YouTube-style chrome visibility shared by the home top bar and the
-/// bottom navigation bar: hidden while scrolling down, shown on scroll up.
+/// YouTube-style chrome visibility shared by the tab screens' top bars and
+/// the bottom navigation bar: hidden while scrolling down, shown on scroll up.
 final ValueNotifier<bool> navBarsVisible = ValueNotifier<bool>(true);
 
-/// Feed this from a [NotificationListener<ScrollUpdateNotification>].
-bool handleNavScroll(ScrollUpdateNotification n) {
-  if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
-  final delta = n.scrollDelta ?? 0;
-  if (n.metrics.pixels <= 12) {
-    navBarsVisible.value = true;
-  } else if (delta > 6) {
-    navBarsVisible.value = false;
-  } else if (delta < -6) {
-    navBarsVisible.value = true;
-  }
-  return false;
+/// Returns a scroll handler bound to [notifier] (defaults to [navBarsVisible]).
+/// Use with a [NotificationListener<ScrollUpdateNotification>].
+bool Function(ScrollUpdateNotification) navScrollHandler([
+  ValueNotifier<bool>? notifier,
+]) {
+  final target = notifier ?? navBarsVisible;
+  return (ScrollUpdateNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+    final delta = n.scrollDelta ?? 0;
+    if (n.metrics.pixels <= 12) {
+      target.value = true;
+    } else if (delta > 6) {
+      target.value = false;
+    } else if (delta < -6) {
+      target.value = true;
+    }
+    return false;
+  };
 }
 
-/// Collapses [child] vertically (and slides it away) when [navBarsVisible]
-/// is false. [fromTop] = true for top bars, false for bottom bars.
+/// Shared-notifier handler (home tab, explore tab).
+bool handleNavScroll(ScrollUpdateNotification n) => navScrollHandler()(n);
+
+/// Collapses [child] vertically (and fades it) when the notifier is false.
+/// [fromTop] = true for top bars, false for bottom bars.
 class HideOnScroll extends StatelessWidget {
-  const HideOnScroll({super.key, required this.child, this.fromTop = true});
+  const HideOnScroll({
+    super.key,
+    required this.child,
+    this.fromTop = true,
+    this.notifier,
+  });
 
   final Widget child;
   final bool fromTop;
+  final ValueNotifier<bool>? notifier;
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
-      valueListenable: navBarsVisible,
+      valueListenable: notifier ?? navBarsVisible,
       child: child,
       builder: (context, visible, child) => ClipRect(
         child: AnimatedAlign(
