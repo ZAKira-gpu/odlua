@@ -84,6 +84,16 @@ class ChatConversationController extends ChangeNotifier {
   Future<void> initialize() async {
     _activeChatId = chatId;
     await _checkConnectivity();
+    try {
+      await _repository.ensureChat(
+        chatId: chatId,
+        recipientId: recipientId,
+        recipientName: recipientName,
+        recipientPhotoUrl: recipientImage,
+      );
+    } catch (e) {
+      DebugHelper.logError('ensureChat failed: $e');
+    }
     await _repository.updatePresence(true);
     _setupListeners();
     _setupConnectivityListener();

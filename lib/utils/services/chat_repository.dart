@@ -166,6 +166,42 @@ class ChatRepository {
     }
   }
 
+  /// Makes sure the chat document exists before listeners start. Message
+  /// rules check the parent chat's participants, so without it a first-time
+  /// conversation can neither load nor send. Never overwrites an existing chat.
+  Future<void> ensureChat({
+    required String chatId,
+    required String recipientId,
+    String? recipientName,
+    String? recipientPhotoUrl,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || recipientId.isEmpty || user.uid == recipientId) return;
+    final ref = _chatDoc(chatId);
+    try {
+      final snap = await ref.get();
+      if (snap.exists) return;
+    } catch (e) {
+      DebugHelper.logWarning('ensureChat read failed, creating: $e');
+    }
+    final participants = [user.uid, recipientId]..sort();
+    await ref.set({
+      'id': chatId,
+      'participants': participants,
+      'participantData': {
+        user.uid: {'name': user.displayName ?? 'User', 'photoUrl': user.photoURL},
+        recipientId: {'name': recipientName ?? 'User', 'photoUrl': recipientPhotoUrl},
+      },
+      'createdAt': FieldValue.serverTimestamp(),
+      'lastActivity': FieldValue.serverTimestamp(),
+      'isGroup': false,
+      'blockedUsers': {},
+      'mutedBy': {},
+      'unreadCounts': {user.uid: 0, recipientId: 0},
+      'lastReadAt': {},
+    }, SetOptions(merge: true));
+  }
+
   /// Stream chat rooms for current user
   Stream<List<ChatRoom>> streamChatRooms() {
     final userId = currentUserId;
