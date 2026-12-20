@@ -1080,15 +1080,15 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     final state = _controller.state;
 
     if (state.hasError) {
-      return _buildErrorState();
+      return _fitWhenSqueezed(_buildErrorState());
     }
 
     if (state.isLoading) {
-      return _buildLoadingState();
+      return _fitWhenSqueezed(_buildLoadingState());
     }
 
     if (state.messages.isEmpty) {
-      return _buildEmptyState();
+      return _fitWhenSqueezed(_buildEmptyState());
     }
 
     return _buildMessageList();
@@ -1120,11 +1120,26 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     );
   }
 
+  /// Centered placeholders scroll when the keyboard leaves little room,
+  /// instead of overflowing.
+  Widget _fitWhenSqueezed(Widget child) {
+    return LayoutBuilder(
+      builder: (context, c) => SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: c.maxHeight),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+
   Widget _buildEmptyState() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(40),
+        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
