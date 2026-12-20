@@ -265,7 +265,6 @@ class _SignupFormState extends State<SignupForm> {
         'phone': phone,
         'photoURL': null,
         'userType': 'customer',
-        'isChef': false,
         'isHumanVerified': true,
         'termsAcceptedAt': timestamp,
         'termsVersion': LegalLinksHelper.activeTermsVersion,

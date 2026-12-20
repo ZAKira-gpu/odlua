@@ -10,7 +10,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
   getFirestore, collection, doc, getDoc, getDocs, updateDoc, setDoc, deleteDoc, addDoc,
-  query, where, orderBy, limit, startAfter, serverTimestamp, onSnapshot, getCountFromServer, Timestamp, deleteField,
+  query, where, orderBy, limit, startAfter, serverTimestamp, onSnapshot, getCountFromServer, Timestamp, deleteField, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getStorage, ref, getDownloadURL, uploadBytesResumable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 
@@ -373,15 +373,17 @@ function wireSellerButtons(root) {
 let userSearch = '';
 async function viewUsers() {
   $('toolbar').innerHTML = `<input id="uq" placeholder="Search email, phone or exact name" value="${esc(userSearch)}" style="width:280px" />
-    <button class="btn sm" id="ugo">Search</button>`;
+    <button class="btn sm" id="ugo">Search</button>
+    <button class="btn sm" id="uroles" title="Set userType to customer / seller and remove old chef fields">Clean up roles</button>`;
   const go = () => { userSearch = $('uq').value.trim(); route(); };
+  $('uroles').onclick = () => normalizeRoles($('uroles'));
   $('ugo').onclick = go;
   $('uq').onkeydown = (e) => e.key === 'Enter' && go();
 
   const head = ['User', 'Phone', 'Role', 'Status', ''];
   const row = (d) => {
     const u = d.data();
-    const role = u.businessApproved ? 'seller' : u.isChef ? 'chef' : 'customer';
+    const role = u.businessApproved ? `seller · ${u.businessPillar || 'taste'}` : 'customer';
     return `<tr class="row" data-id="${d.id}">
       <td>${avatar(u.image || u.profileImage, u.name)} <b>${esc(u.name || '—')}</b><div class="sub">${esc(u.email || '')}</div></td>
       <td>${esc(u.phone || '')}</td><td>${pill(role === 'customer' ? 'draft' : 'approved', role)}</td>
@@ -406,6 +408,39 @@ async function viewUsers() {
   }
   wireBlockButtons($('view'));
 }
+// One-time cleanup: only two roles exist, customer and seller (an approved
+// Taste / Discover business). Removes the old chef fields.
+const OLD_ROLE_FIELDS = ['isChef', 'isSeller', 'chefStatus', 'chefVerified', 'role'];
+async function normalizeRoles(btn) {
+  if (!confirm('Set every user to "customer" or "seller" and delete the old chef fields (isChef, isSeller, chefStatus, chefVerified, role)?')) return;
+  await run(btn, async () => {
+    let last = null, seen = 0, changed = 0, sellers = 0;
+    for (;;) {
+      const snap = await getDocs(query(collection(db, 'users'), ...(last ? [startAfter(last)] : []), limit(400)));
+      if (snap.empty) break;
+      const batch = writeBatch(db);
+      let n = 0;
+      snap.forEach((d) => {
+        const u = d.data();
+        const type = u.businessApproved === true ? 'seller' : 'customer';
+        if (type === 'seller') sellers++;
+        const upd = {};
+        if (u.userType !== type) upd.userType = type;
+        for (const f of OLD_ROLE_FIELDS) if (f in u) upd[f] = deleteField();
+        if (Object.keys(upd).length) { batch.update(d.ref, upd); n++; }
+      });
+      if (n) await batch.commit();
+      seen += snap.size; changed += n;
+      btn.textContent = `Cleaning… ${seen}`;
+      last = snap.docs[snap.docs.length - 1];
+      if (snap.size < 400) break;
+    }
+    await logAction('normalize_roles', 'users', { seen, changed, sellers });
+    btn.textContent = 'Clean up roles';
+    toast(`${seen} users checked, ${changed} updated (${sellers} sellers, ${seen - sellers} customers)`);
+  }, null);
+}
+
 function wireBlockButtons(root) {
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button[data-block]');

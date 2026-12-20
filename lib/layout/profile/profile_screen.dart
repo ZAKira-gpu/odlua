@@ -21,8 +21,6 @@ import 'package:odlua/layout/profile/personal_data/personal_data_screen.dart';
 import 'package:odlua/layout/profile/saved_addresses.dart';
 import 'package:odlua/layout/profile/support/contact_support/contact_support_screen.dart';
 import 'package:odlua/layout/profile/support/help_center/help_center_screen.dart';
-import 'package:odlua/layout/authentication/chef_application/chef_application_screen.dart';
-import 'package:odlua/layout/seller/business_onboarding/business_application_service.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
@@ -44,7 +42,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoading = true;
-  bool _isChef = false;
+  bool _isSeller = false;
   bool _isOrganization = false;
   Map<String, dynamic>? userData;
 
@@ -73,7 +71,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted && doc.exists) {
         setState(() {
           userData = doc.data();
-          _isChef = userData?['isChef'] == true;
+          _isSeller = userData?['businessApproved'] == true;
           _isOrganization = userData?['isOrganization'] == true;
           _isLoading = false;
         });
@@ -255,17 +253,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 20),
 
                     // ── START SELLING ON ODLUA (Page 12 #4) ──
-                    if (!_isChef) ...[
+                    if (!_isSeller) ...[
                       GestureDetector(
-                        onTap: () => BusinessApplicationService.isEligible(userData)
-                            ? BusinessOnboardingFlow.open(context, userData: userData)
-                                .then((_) => _fetchUserData())
-                            : Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => ChefApplicationScreen(userData: userData),
-                                ),
-                              ).then((_) => _fetchUserData()),
+                        onTap: () => BusinessOnboardingFlow.open(context, userData: userData)
+                            .then((_) => _fetchUserData()),
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
@@ -337,13 +328,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 context,
                                 MaterialPageRoute(builder: (_) => const BusinessProfileEditScreen()),
                               ).then((_) => _fetchUserData())
-                            : BusinessApplicationService.isEligible(userData)
-                            ? BusinessOnboardingFlow.open(context, userData: userData)
-                                .then((_) => _fetchUserData())
-                            : Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => ChefApplicationScreen(userData: userData)),
-                              ).then((_) => _fetchUserData()),
+                            : BusinessOnboardingFlow.open(context, userData: userData)
+                                .then((_) => _fetchUserData()),
                       ),
                       const SizedBox(height: 20),
                     ],
@@ -718,7 +704,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildHeader() {
     final photo = (userData?['photoURL'] ?? '').toString();
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    final tint = _isChef && userData?['businessApproved'] == true
+    final tint = _isSeller
         ? SpTint.of((userData?['businessPillar'] ?? 'taste').toString())
         : SpTint.share;
     Widget initials() => Container(
@@ -830,7 +816,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => ChefProfileScreen(chefId: uid, isShareCook: !_isChef),
+                            builder: (_) => ChefProfileScreen(chefId: uid, isShareCook: !_isSeller),
                           ),
                         );
                       },

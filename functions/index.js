@@ -2987,8 +2987,10 @@ exports.onBusinessApplicationDecision = onDocumentUpdated(
         const days = Array.isArray(after.openDays) ? after.openDays : [];
         const cuisines = Array.isArray(after.cuisines) ? after.cuisines : [];
         await userRef.set({
-          isChef: true,
-          isSeller: true,
+          userType: "seller",
+          isChef: admin.firestore.FieldValue.delete(),
+          isSeller: admin.firestore.FieldValue.delete(),
+          chefStatus: admin.firestore.FieldValue.delete(),
           businessPillar: after.pillar || "taste",
           businessType: after.businessType || "cultural_restaurant",
           businessName: after.businessName || "",
@@ -3022,8 +3024,10 @@ exports.onBusinessApplicationDecision = onDocumentUpdated(
       // later approval publishes the page again.
       if (status === "rejected" && (user.businessApproved === true || before.status === "approved")) {
         await userRef.set({
-          isChef: false,
-          isSeller: false,
+          userType: "customer",
+          isChef: admin.firestore.FieldValue.delete(),
+          isSeller: admin.firestore.FieldValue.delete(),
+          chefStatus: admin.firestore.FieldValue.delete(),
           isVerified: false,
           businessApproved: false,
           businessApplicationSynced: false,

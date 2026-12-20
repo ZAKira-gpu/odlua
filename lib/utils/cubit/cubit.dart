@@ -27,10 +27,10 @@ import '../helpers/cache_helper.dart';
 
 class OdluaCubit extends Cubit<OdluaStates> {
   OdluaCubit() : super(OdluaInitialState()) {
-    // Load cached isChef if available
-    final cachedIsChef = CacheHelper.getBoolean(key: 'isChef');
-    if (cachedIsChef != null) {
-      userModel = UserModel(isChef: cachedIsChef);
+    // Load cached seller flag if available
+    final cachedSeller = CacheHelper.getBoolean(key: 'isSeller');
+    if (cachedSeller != null) {
+      userModel = UserModel(businessApproved: cachedSeller);
     }
   }
   static OdluaCubit get(context) => BlocProvider.of(context);
@@ -57,13 +57,12 @@ class OdluaCubit extends Cubit<OdluaStates> {
       final old = userModel;
       final next = UserModel.fromJson(data);
       final roleChanged = old == null ||
-          old.isChef != next.isChef ||
           old.businessApproved != next.businessApproved ||
           old.businessPillar != next.businessPillar ||
           old.businessType != next.businessType;
       if (!roleChanged) return;
       userModel = next;
-      CacheHelper.putBoolean(key: 'isChef', value: next.isChef);
+      CacheHelper.putBoolean(key: 'isSeller', value: next.isSeller);
       emit(OdluaGetUserSuccessState());
     }, onError: (e) => DebugHelper.logError('User watch failed: $e'));
   }
@@ -114,7 +113,7 @@ class OdluaCubit extends Cubit<OdluaStates> {
     ];
   }
 
-  bool get isSeller => userModel?.isChef == true;
+  bool get isSeller => userModel?.isSeller == true;
 
   /// Approved restaurant / bakery: uses the Taste dashboard.
   bool get isTasteSeller {
@@ -187,9 +186,9 @@ class OdluaCubit extends Cubit<OdluaStates> {
         if (value.exists && value.data() != null) {
           userModel = UserModel.fromJson(value.data()!);
 
-          // Cache isChef after successful load
+          // Cache the seller flag after successful load
           await CacheHelper.putBoolean(
-              key: 'isChef', value: userModel?.isChef ?? false);
+              key: 'isSeller', value: userModel?.isSeller ?? false);
 
           emit(OdluaGetUserSuccessState());
           _watchUser(user.uid);

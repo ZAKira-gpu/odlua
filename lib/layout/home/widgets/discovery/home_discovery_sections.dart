@@ -153,7 +153,7 @@ class HomeDiscoverySections extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('users')
-          .where('isChef', isEqualTo: true)
+          .where('businessApproved', isEqualTo: true)
           .limit(6)
           .snapshots(),
       builder: (context, snapshot) {
@@ -268,7 +268,7 @@ class HomeDiscoverySections extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('users')
-          .where('isChef', isEqualTo: true)
+          .where('businessApproved', isEqualTo: true)
           .limit(6)
           .snapshots(),
       builder: (context, snapshot) {

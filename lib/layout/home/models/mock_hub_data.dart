@@ -69,7 +69,8 @@ class MockSeller {
       'nextAvailable': nextAvailable,
       'cover': '',
       'image': '',
-      'isChef': true,
+      'userType': 'seller',
+      'businessApproved': true,
       'verified': true,
     };
   }

@@ -12,7 +12,8 @@ class UserModel {
   String? image;
   String? cover;
   String? bio;
-  bool isChef;
+  /// 'customer' or 'seller'. A seller is an approved business.
+  String userType;
   bool isEmailVerified;
   bool isOrganization;
   String? organizationName;
@@ -43,7 +44,7 @@ class UserModel {
     this.cover,
     this.bio,
     this.isEmailVerified = false,
-    this.isChef = false,
+    this.userType = 'customer',
     this.isOrganization = false,
     this.organizationName,
     this.hideAddressTitle = false,
@@ -75,7 +76,7 @@ class UserModel {
       cover: json['cover'] ?? "",
       bio: json['bio'] ?? "No bio available",
       isEmailVerified: json['isEmailVerified'] ?? false,
-      isChef: json['isChef'] ?? false,
+      userType: json['businessApproved'] == true ? 'seller' : 'customer',
       isOrganization: json['isOrganization'] ?? false,
       organizationName: json['organizationName'] as String?,
       hideAddressTitle: json['hideAddressTitle'] ?? false,
@@ -108,7 +109,7 @@ class UserModel {
       'cover': cover,
       'bio': bio,
       'isEmailVerified': isEmailVerified,
-      'isChef': isChef,
+      'userType': userType,
       'isOrganization': isOrganization,
       'organizationName': organizationName,
       'hideAddressTitle': hideAddressTitle,
@@ -127,6 +128,9 @@ class UserModel {
       'reviewsCount': reviewsCount,
     };
   }
+
+  /// Approved business (Taste or Discover pillar).
+  bool get isSeller => businessApproved;
 
   /// Display name: organization name if org, personal name otherwise
   String get displayName =>

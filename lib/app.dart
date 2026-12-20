@@ -18,8 +18,6 @@ import 'package:odlua/layout/authentication/login/login.dart';
 import 'package:odlua/layout/authentication/email_verification_screen.dart';
 import 'package:odlua/layout/authentication/widgets/terms_consent_screen.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
-import 'package:odlua/layout/authentication/account_type/account_type_screen.dart';
-import 'package:odlua/layout/authentication/chef_application/chef_application_screen.dart';
 import 'package:odlua/layout/force_update_screen.dart';
 import 'package:odlua/layout/onboarding/onboarding.dart';
 import 'package:odlua/layout/splash/animated_splash_screen.dart';
@@ -217,16 +215,6 @@ class _MainAppWithDeepLinkHandlerState
               case '/home':
                 return MaterialPageRoute(
                   builder: (_) => const OdluaLayout(),
-                );
-              case '/account_type':
-                final userData = settings.arguments as Map<String, dynamic>?;
-                return MaterialPageRoute(
-                  builder: (_) => AccountTypeScreen(userData: userData ?? {}),
-                );
-              case '/chef_application':
-                final userData = settings.arguments as Map<String, dynamic>?;
-                return MaterialPageRoute(
-                  builder: (_) => ChefApplicationScreen(userData: userData),
                 );
               case '/login':
                 return MaterialPageRoute(

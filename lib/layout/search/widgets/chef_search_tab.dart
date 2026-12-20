@@ -26,8 +26,7 @@ class _ChefSearchTabState extends State<ChefSearchTab> {
   Stream<QuerySnapshot> _getChefsStream() {
     return FirebaseFirestore.instance
         .collection('users')
-        .where('role', isEqualTo: 'chef')
-        .where('chefStatus', isEqualTo: 'approved')
+        .where('businessApproved', isEqualTo: true)
         .snapshots();
   }
 

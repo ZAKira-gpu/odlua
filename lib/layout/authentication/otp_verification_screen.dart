@@ -594,7 +594,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
         // No location data
         "location": widget.signupData['location']?.toString() ?? '',
       },
-      "userType": widget.signupData['userType']?.toString() ?? 'customer',
+      // Everyone starts as a customer; approval of a business application
+      // (Cloud Function) turns the account into a seller.
+      "userType": 'customer',
       "isHumanVerified": true,
       "phoneVerified": true,
       "emailVerified": false,
@@ -611,28 +613,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       data["locationUpdatedAt"] = timestamp;
     }
 
-    // Add seller-specific data
-    if (widget.signupData['userType'] == 'chef') {
-      data.addAll({
-        "chefName": widget.signupData['chefName']?.toString().trim() ?? '',
-        "bio": widget.signupData['bio']?.toString().trim() ?? '',
-        "specialties": widget.signupData['specialties'] ?? [],
-        "yearsExperience": widget.signupData['yearsExperience'] ?? 1,
-        "isChef": true,
-        "chefVerified": false,
-        "chefStatus": "pending",
-        "rating": 0.0,
-        "reviewCount": 0,
-        "dishCount": 0,
-        "orderCount": 0,
-        "completionRate": 100,
-        "responseRate": 100,
-        "isOnline": true,
-        "lastSeen": FieldValue.serverTimestamp(),
-        "earnings": 0.0,
-        "totalSales": 0,
-      });
-    }
 
     DebugHelper.logSuccess(
         'OTP: User data prepared with ${data.keys.length} fields',

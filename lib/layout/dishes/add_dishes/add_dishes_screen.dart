@@ -192,7 +192,7 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
         _sellerBusinessType = data['businessType'] as String? ?? 'home_chef';
         _sellerBusinessName = data['businessName'] as String?;
         _sellerOperatingSchedule = data['operatingSchedule'] as String?;
-        _isSeller = data['isChef'] == true || data['isSeller'] == true || (data['businessType'] != null && data['businessType'] != 'regular');
+        _isSeller = data['businessApproved'] == true;
         if (!_isSeller) {
           _selectedMode = 'share';
         }
@@ -860,22 +860,6 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
         }, SetOptions(merge: true));
       } catch (e) {
         DebugHelper.log('Error updating chef mealsShared: $e');
-      }
-
-      // Auto-promote user to chef role if not already
-      try {
-        final userRef =
-            FirebaseFirestore.instance.collection('users').doc(user.uid);
-        final userSnap = await userRef.get();
-        if (userSnap.exists && userSnap.data()?['isChef'] != true) {
-          await userRef.update({
-            'isChef': true,
-            'chefStatus': 'approved',
-            'chefSince': FieldValue.serverTimestamp(),
-          });
-        }
-      } catch (e) {
-        DebugHelper.log('⚠️ Could not update chef role: $e');
       }
 
       _showSuccessSnackBar('food_published_success'.tr());

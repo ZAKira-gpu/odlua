@@ -33,7 +33,7 @@ class _CategoryListingScreenState extends State<CategoryListingScreen> {
   // Created once per screen instead of on every build.
   late final Stream<QuerySnapshot> _chefsStream = FirebaseFirestore.instance
       .collection('users')
-      .where('isChef', isEqualTo: true)
+      .where('businessApproved', isEqualTo: true)
       .snapshots();
   String _selectedCuisine = 'All';
 

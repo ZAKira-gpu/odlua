@@ -93,8 +93,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
       final userSnap = await _db.collection('users').doc(_uid).get();
       if (userSnap.data()?['businessApplicationSynced'] == true) return;
       await _db.collection('users').doc(_uid).set({
-        'isChef': true,
-        'isSeller': true,
+        'userType': 'seller',
         'businessPillar': a.pillar,
         'businessType': a.businessType,
         'businessName': a.businessName,

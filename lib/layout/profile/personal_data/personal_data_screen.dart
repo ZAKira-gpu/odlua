@@ -346,7 +346,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
   }
 
   bool get _isChefUser {
-    return _userData?['isChef'] == true || _userData?['userType'] == 'chef';
+    return _userData?['businessApproved'] == true;
   }
 
   @override
@@ -658,12 +658,6 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           'Account Status',
           _userData?['accountStatus'] ?? 'active',
           _getStatusColor(_userData?['accountStatus']),
-        ),
-        const SizedBox(height: 16),
-        _buildStatusItem(
-          'Chef Status',
-          _userData?['chefStatus'] ?? 'pending',
-          _getStatusColor(_userData?['chefStatus']),
         ),
         const SizedBox(height: 16),
         _buildStatusItem(
