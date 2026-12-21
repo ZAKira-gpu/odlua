@@ -20,6 +20,7 @@ import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:odlua/layout/authentication/phone_verification_screen.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/location/widgets/location_selector_widget.dart';
 import 'package:odlua/utils/models/structured_address_model.dart';
 
@@ -116,6 +117,16 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           _userData = userDoc.data() as Map<String, dynamic>;
           _populateFormData();
         });
+      } else {
+        // No profile doc yet: start from the sign-in profile.
+        setState(() {
+          _userData = {
+            'name': _currentUser?.displayName ?? '',
+            'email': _currentUser?.email ?? '',
+            'photoURL': _currentUser?.photoURL,
+          };
+          _populateFormData();
+        });
       }
     } catch (e) {
       _showErrorSnackBar('Failed to load user data');
@@ -209,12 +220,6 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
   Future<void> _saveForm() async {
     if (!_formKey.currentState!.validate() || _currentUser == null) return;
 
-    // Validate that location is selected
-    if (_structuredAddress == null) {
-      _showErrorSnackBar('Please select a location');
-      return;
-    }
-
     setState(() {
       _isSaving = true;
     });
@@ -225,6 +230,10 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       // Upload new profile photo if selected
       if (_selectedImage != null) {
         photoUrl = await _uploadProfilePhoto(_selectedImage!);
+        if (photoUrl == null) {
+          _showErrorSnackBar('bo_err_upload'.tr());
+          return;
+        }
       }
 
       // Prepare update data with correct field names
@@ -267,16 +276,22 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
         });
       }
 
-      // Update in Firestore
+      // Update in Firestore (set+merge also works if the doc is missing)
       await _firestore
           .collection('users')
           .doc(_currentUser!.uid)
-          .update(updateData);
+          .set(updateData, SetOptions(merge: true));
 
-      // Update display name in Firebase Auth
+      // Keep the sign-in profile in sync (chat uses it). Sellers' public
+      // name/photo are the business, synced elsewhere.
       if (!_isChefUser) {
         await _currentUser!.updateDisplayName(_nameController.text.trim());
+        if (photoUrl != null) await _currentUser!.updatePhotoURL(photoUrl);
       }
+      _selectedImage = null;
+      try {
+        if (mounted) OdluaCubit.get(context).getUserData();
+      } catch (_) {}
 
       _showSuccessSnackBar('Profile updated successfully');
 
@@ -286,9 +301,11 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       DebugHelper.logError('Error updating profile: $e');
       _showErrorSnackBar('Failed to update profile: $e');
     } finally {
-      setState(() {
-        _isSaving = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
     }
   }
 
@@ -296,7 +313,8 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
     try {
       final ref = _storage.ref().child(
           'user_profiles/${_currentUser!.uid}/profile_${DateTime.now().millisecondsSinceEpoch}.jpg');
-      final uploadTask = await ref.putFile(imageFile);
+      final uploadTask = await ref.putFile(
+          imageFile, SettableMetadata(contentType: 'image/jpeg'));
       return await uploadTask.ref.getDownloadURL();
     } catch (e) {
       DebugHelper.log('Error uploading photo: $e');
@@ -456,7 +474,9 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
 
     return Column(
       children: [
-        Stack(
+        GestureDetector(
+          onTap: _isSaving ? null : _pickImage,
+          child: Stack(
           alignment: Alignment.bottomRight,
           children: [
             Container(
@@ -493,13 +513,10 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                 border: Border.all(color: Colors.white, width: 3),
                 boxShadow: AppSpacing.softShadow,
               ),
-              child: InkWell(
-                onTap: _isSaving ? null : _pickImage,
-                child:
-                    const Icon(Iconsax.camera, size: 20, color: Colors.white),
-              ),
+              child: const Icon(Iconsax.camera, size: 20, color: Colors.white),
             ),
           ],
+        ),
         ),
         const SizedBox(height: 20),
         Text(
@@ -576,7 +593,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
             try {
               final uid = _currentUser?.uid;
               if (uid != null) {
-                await _firestore.collection('users').doc(uid).update({
+                await _firestore.collection('users').doc(uid).set({
                   'exactLocation': address.toFirestore(),
                   'city': address.city,
                   'postalCode': address.postalCode,
@@ -585,7 +602,7 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
                   'formattedAddress': address.formattedAddress,
                   'latitude': address.coordinates.latitude,
                   'longitude': address.coordinates.longitude,
-                });
+                }, SetOptions(merge: true));
 
                 // Update SharedPreferences for legacy LocationService
                 final prefs = await SharedPreferences.getInstance();
