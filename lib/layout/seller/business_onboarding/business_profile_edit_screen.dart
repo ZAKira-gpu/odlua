@@ -220,6 +220,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       await _db.collection('users').doc(_uid).set({
         field: url,
         if (field == 'image') 'profileImage': url,
+        if (field == 'image') 'photoURL': url,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       if (mounted) setState(() => field == 'cover' ? _cover = url : _image = url);
@@ -338,6 +339,9 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       await _db.collection('users').doc(_uid).set({
         'businessName': name,
         'chefName': name,
+        // One identity: the account is shown under the business name.
+        'name': name,
+        'displayName': name,
         'bio': _bio.text.trim(),
         'publicPhone': _publicPhone.text.trim(),
         if (_address != null) 'pickupAddress': _address!.toFirestore(),

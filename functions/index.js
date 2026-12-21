@@ -2986,8 +2986,18 @@ exports.onBusinessApplicationDecision = onDocumentUpdated(
       if (status === "approved" && user.businessApplicationSynced !== true) {
         const days = Array.isArray(after.openDays) ? after.openDays : [];
         const cuisines = Array.isArray(after.cuisines) ? after.cuisines : [];
+        // One identity: the account now shows as the business everywhere
+        // (name + logo). The person's own name is kept in ownerName.
+        const bizName = String(after.businessName || "").trim();
+        const logo = user.image || user.profileImage || "";
         await userRef.set({
           userType: "seller",
+          ...(bizName ? {
+            ownerName: user.ownerName || user.name || "",
+            name: bizName,
+            displayName: bizName,
+          } : {}),
+          ...(logo ? { photoURL: logo } : {}),
           isChef: admin.firestore.FieldValue.delete(),
           isSeller: admin.firestore.FieldValue.delete(),
           chefStatus: admin.firestore.FieldValue.delete(),
@@ -3025,6 +3035,7 @@ exports.onBusinessApplicationDecision = onDocumentUpdated(
       if (status === "rejected" && (user.businessApproved === true || before.status === "approved")) {
         await userRef.set({
           userType: "customer",
+          ...(user.ownerName ? { name: user.ownerName, displayName: user.ownerName } : {}),
           isChef: admin.firestore.FieldValue.delete(),
           isSeller: admin.firestore.FieldValue.delete(),
           chefStatus: admin.firestore.FieldValue.delete(),

@@ -124,7 +124,10 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
 
   void _populateFormData() {
     if (_userData != null) {
-      _nameController.text = _userData?['name'] ?? '';
+      _nameController.text = (_isChefUser
+              ? (_userData?['ownerName'] ?? _userData?['name'])
+              : _userData?['name']) ??
+          '';
 
       // Load primary address from saved_addresses subcollection
       _loadPrimaryAddress();
@@ -225,8 +228,11 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       }
 
       // Prepare update data with correct field names
+      // Sellers have one identity (the business): this field is the
+      // owner's personal name, the public name comes from the business.
       final updateData = <String, dynamic>{
-        'name': _nameController.text.trim(),
+        if (_isChefUser) 'ownerName': _nameController.text.trim()
+        else 'name': _nameController.text.trim(),
         'bio': _bioController.text.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
@@ -234,6 +240,10 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
       // Add photo URL if uploaded (correct field name is photoURL)
       if (photoUrl != null) {
         updateData['photoURL'] = photoUrl;
+        if (_isChefUser) {
+          updateData['image'] = photoUrl;
+          updateData['profileImage'] = photoUrl;
+        }
       }
 
       // Add location data if structured address exists
@@ -264,7 +274,9 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           .update(updateData);
 
       // Update display name in Firebase Auth
-      await _currentUser!.updateDisplayName(_nameController.text.trim());
+      if (!_isChefUser) {
+        await _currentUser!.updateDisplayName(_nameController.text.trim());
+      }
 
       _showSuccessSnackBar('Profile updated successfully');
 

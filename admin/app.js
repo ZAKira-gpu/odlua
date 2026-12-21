@@ -426,6 +426,15 @@ async function normalizeRoles(btn) {
         if (type === 'seller') sellers++;
         const upd = {};
         if (u.userType !== type) upd.userType = type;
+        // Sellers have one identity: the business name and logo.
+        const biz = String(u.businessName || '').trim();
+        if (type === 'seller' && biz && u.name !== biz) {
+          if (!u.ownerName) upd.ownerName = u.name || '';
+          upd.name = biz;
+          upd.displayName = biz;
+        }
+        const logo = u.image || u.profileImage;
+        if (type === 'seller' && logo && u.photoURL !== logo) upd.photoURL = logo;
         for (const f of OLD_ROLE_FIELDS) if (f in u) upd[f] = deleteField();
         if (Object.keys(upd).length) { batch.update(d.ref, upd); n++; }
       });

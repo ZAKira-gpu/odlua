@@ -54,6 +54,7 @@ class OdluaCubit extends Cubit<OdluaStates> {
         .listen((s) {
       final data = s.data();
       if (data == null || FirebaseAuth.instance.currentUser?.uid != uid) return;
+      _syncSellerIdentity(uid, data);
       final old = userModel;
       final next = UserModel.fromJson(data);
       final roleChanged = old == null ||
@@ -65,6 +66,41 @@ class OdluaCubit extends Cubit<OdluaStates> {
       CacheHelper.putBoolean(key: 'isSeller', value: next.isSeller);
       emit(OdluaGetUserSuccessState());
     }, onError: (e) => DebugHelper.logError('User watch failed: $e'));
+  }
+
+  /// Sellers have a single identity: the business. Keeps the user doc's
+  /// name/photo and the Auth profile (used by chat) on the business name and
+  /// logo; the person's own name is kept in ownerName.
+  Future<void> _syncSellerIdentity(String uid, Map<String, dynamic> d) async {
+    if (d['businessApproved'] != true) return;
+    final biz = (d['businessName'] ?? '').toString().trim();
+    if (biz.isEmpty) return;
+    final logo = (d['image'] ?? d['profileImage'] ?? '').toString();
+    try {
+      final upd = <String, dynamic>{};
+      if (d['name'] != biz) {
+        upd['name'] = biz;
+        upd['displayName'] = biz;
+        if ((d['ownerName'] ?? '').toString().isEmpty) {
+          upd['ownerName'] = (d['name'] ?? '').toString();
+        }
+      }
+      if (logo.isNotEmpty && d['photoURL'] != logo) upd['photoURL'] = logo;
+      if (upd.isNotEmpty) {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .set(upd, SetOptions(merge: true));
+      }
+      final auth = FirebaseAuth.instance.currentUser;
+      if (auth == null || auth.uid != uid) return;
+      if (auth.displayName != biz) await auth.updateDisplayName(biz);
+      if (logo.isNotEmpty && auth.photoURL != logo) {
+        await auth.updatePhotoURL(logo);
+      }
+    } catch (e) {
+      DebugHelper.logError('Seller identity sync failed: $e');
+    }
   }
 
   @override

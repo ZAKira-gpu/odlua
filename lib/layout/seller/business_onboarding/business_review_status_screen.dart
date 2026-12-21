@@ -91,9 +91,19 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
     final a = BusinessApplication.fromMap(_appData!);
     try {
       final userSnap = await _db.collection('users').doc(_uid).get();
-      if (userSnap.data()?['businessApplicationSynced'] == true) return;
+      final u = userSnap.data() ?? {};
+      if (u['businessApplicationSynced'] == true) return;
+      final bizName = a.businessName.trim();
+      final logo = (u['image'] ?? u['profileImage'] ?? '').toString();
       await _db.collection('users').doc(_uid).set({
         'userType': 'seller',
+        // One identity: the account shows as the business from now on.
+        if (bizName.isNotEmpty) ...{
+          'ownerName': (u['ownerName'] ?? u['name'] ?? '').toString(),
+          'name': bizName,
+          'displayName': bizName,
+        },
+        if (logo.isNotEmpty) 'photoURL': logo,
         'businessPillar': a.pillar,
         'businessType': a.businessType,
         'businessName': a.businessName,
@@ -152,6 +162,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
       await _db.collection('users').doc(_uid).set({
         field: url,
         if (field == 'image') 'profileImage': url,
+        if (field == 'image') 'photoURL': url,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
