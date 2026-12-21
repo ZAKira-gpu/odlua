@@ -468,9 +468,24 @@ class TasteOrder {
 
   factory TasteOrder.fromDoc(DocumentSnapshot doc) {
     final m = (doc.data() as Map<String, dynamic>?) ?? {};
-    final items = m['items'] is List
+    var items = m['items'] is List
         ? (m['items'] as List).whereType<Map>().map(TasteOrderItem.fromMap).toList()
         : <TasteOrderItem>[];
+    // Single-dish orders (placed from a dish page) have no items list.
+    if (items.isEmpty && (m['dishName'] ?? '').toString().isNotEmpty) {
+      final q = _i(m['quantity'], 1);
+      final t = _d(m['totalPrice'] ?? m['total']);
+      items = [
+        TasteOrderItem.fromMap({
+          'dishId': m['dishId'],
+          'name': m['dishName'],
+          'image': m['dishImage'],
+          'unitPrice': q > 0 ? t / q : t,
+          'qty': q,
+        }),
+      ];
+    }
+    final rawStatus = (m['status'] ?? TasteOrderStatus.pending).toString();
     return TasteOrder(
       id: doc.id,
       number: _i(m['orderNumber']),
@@ -483,7 +498,7 @@ class TasteOrder {
       customerId: (m['customerId'] ?? '').toString(),
       customerName: (m['customerName'] ?? '').toString(),
       items: items,
-      itemsTotal: _d(m['itemsTotal']),
+      itemsTotal: _d(m['itemsTotal'] ?? m['totalPrice'] ?? m['total']),
       deliveryFee: _d(m['deliveryFee']),
       total: _d(m['total'] ?? m['totalPrice']),
       fulfillment: (m['fulfillment'] ?? 'pickup').toString(),
@@ -491,7 +506,12 @@ class TasteOrder {
       schedule: (m['schedule'] ?? 'asap').toString(),
       scheduledFor: _dt(m['scheduledFor']),
       note: (m['note'] ?? '').toString(),
-      status: (m['status'] ?? TasteOrderStatus.pending).toString(),
+      status: switch (rawStatus) {
+        // Older order flows use other words for the same steps.
+        'accepted' || 'confirmed' || 'paid' => TasteOrderStatus.preparing,
+        'rejected' || 'declined' => TasteOrderStatus.cancelled,
+        _ => rawStatus,
+      },
       pickupCode: (m['pickupCode'] ?? '').toString(),
       createdAt: _dt(m['createdAt']),
       acceptedAt: _dt(m['acceptedAt']),

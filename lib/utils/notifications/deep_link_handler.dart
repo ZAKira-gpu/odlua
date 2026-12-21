@@ -12,6 +12,7 @@ import 'package:odlua/layout/notifications/notifications_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_review_status_screen.dart';
 import 'package:odlua/layout/seller/seller_page/seller_page.dart';
 import 'package:odlua/layout/follow/follow_list_screen.dart';
+import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/chat_controller.dart';
 
@@ -167,6 +168,13 @@ class DeepLinkHandler {
     final screen = data['screen']?.toString();
 
     if (screen == 'chef_order_management') {
+      // Sellers: go to their own dashboard tab (Taste or Discover).
+      try {
+        final cubit = OdluaCubit.get(navigator.context);
+        navigator.popUntil((r) => r.isFirst);
+        cubit.changeBottomNavBar(3);
+        return true;
+      } catch (_) {}
       navigator.push(
         MaterialPageRoute(
           builder: (_) => const ChefDashboardScreen(),

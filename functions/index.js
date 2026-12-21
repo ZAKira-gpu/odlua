@@ -1078,18 +1078,27 @@ exports.sendNewOrderNotification = onDocumentCreated(
           return null;
         }
 
-        const fcmToken = chefData.fcmToken;
-        if (!fcmToken) {
+        // Every device the seller is signed in on (not only the last one).
+        const tokens = [...new Set([
+          chefData.fcmToken,
+          ...(Array.isArray(chefData.fcmTokens) ? chefData.fcmTokens : []),
+        ].filter((t) => typeof t === "string" && t.length > 0))];
+        if (!tokens.length) {
           logger.log("❌ No FCM token for chef");
           return null;
         }
 
-        // Enhanced notification message for chef
-        const title = "🎉 New Order Received!";
-        const body = `${customerName} ordered ${quantity}x "${dishName}"`;
+        const lang = String(chefData.language || chefData.languageCode || "de").slice(0, 2);
+        const NEW_ORDER_TEXT = {
+          en: ["🎉 New order!", `${customerName} ordered ${quantity}x "${dishName}"`],
+          de: ["🎉 Neue Bestellung!", `${customerName} hat ${quantity}x "${dishName}" bestellt`],
+          fr: ["🎉 Nouvelle commande !", `${customerName} a commandé ${quantity}x « ${dishName} »`],
+          ar: ["🎉 طلب جديد!", `${customerName} طلب ${quantity}x "${dishName}"`],
+        };
+        const [title, body] = NEW_ORDER_TEXT[lang] || NEW_ORDER_TEXT.de;
 
         const message = {
-          token: fcmToken,
+          tokens,
           notification: {
             title: title,
             body: body,
@@ -1138,7 +1147,17 @@ exports.sendNewOrderNotification = onDocumentCreated(
           },
         };
 
-        const response = await admin.messaging().send(message);
+        const res = await admin.messaging().sendEachForMulticast(message);
+        const response = `${res.successCount}/${tokens.length} delivered`;
+        const dead = [];
+        res.responses.forEach((r, i) => {
+          const code = r.error && r.error.code;
+          if (code === "messaging/registration-token-not-registered" ||
+              code === "messaging/invalid-registration-token") dead.push(tokens[i]);
+        });
+        if (dead.length) {
+          await chefDoc.ref.update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+        }
         logger.info(`✅ New order notification sent to chef`, {
           messageId: response,
           orderId: orderId,

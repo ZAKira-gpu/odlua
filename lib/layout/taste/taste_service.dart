@@ -194,9 +194,11 @@ class TasteService {
       .map((d) => d.exists ? TasteOrder.fromDoc(d) : null);
 
   Stream<List<TasteOrder>> watchKitchenOrders(String chefId) {
+    // Every order addressed to this seller, whichever screen placed it
+    // (cart checkout or a single dish page).
     return _db.collection('orders').where('chefId', isEqualTo: chefId).snapshots().map((s) {
       final list = s.docs
-          .where((d) => d.data()['type'] == 'taste')
+          .where((d) => d.data()['type'] != 'share' && d.data()['orderType'] != 'share')
           .map(TasteOrder.fromDoc)
           .toList();
       list.sort((a, b) => (b.createdAt ?? DateTime.now()).compareTo(a.createdAt ?? DateTime.now()));
