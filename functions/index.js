@@ -1186,144 +1186,174 @@ exports.sendOrderNotification = onDocumentUpdated(
     "orders/{orderId}",
     async (event) => {
       try {
-        const beforeData = event.data.before.data();
-        const afterData = event.data.after.data();
+        const beforeData = event.data.before.data() || {};
+        const afterData = event.data.after.data() || {};
+        if (beforeData.status === afterData.status) return null;
 
-        // Only send notification if status changed
-        if (beforeData.status === afterData.status) {
-          return null;
-        }
-
-        let recipientId;
-        let title;
-        let body;
-        let notificationType = "order_update";
-        let emoji = "📦";
-
-        const status = afterData.status;
-        const dishName = afterData.dishName || "your order";
+        const orderId = event.params.orderId;
+        const status = String(afterData.status || "");
+        const dishName = afterData.dishName || "";
         const customerId = afterData.customerId;
         const chefId = afterData.chefId;
+        const kitchen = afterData.chefName || "";
+        const isDelivery = afterData.fulfillment === "delivery";
+        const code = afterData.pickupCode ? String(afterData.pickupCode) : "";
 
+        // Restore stock when a (Share) order is cancelled.
+        if ((status === "cancelled" || status === "declined") &&
+            beforeData.status !== "cancelled" && beforeData.status !== "declined" &&
+            afterData.type !== "taste") {
+          const quantity = afterData.quantity || 1;
+          const dishId = afterData.dishId;
+          if (dishId && quantity > 0) {
+            try {
+              await admin.firestore().collection("dishes").doc(dishId).update({
+                stock: admin.firestore.FieldValue.increment(quantity),
+                availableStock: admin.firestore.FieldValue.increment(quantity),
+                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+              });
+            } catch (stockError) {
+              logger.error(`❌ Failed to restore stock for dish ${dishId}:`, stockError);
+            }
+          }
+        }
+
+        // Which step is this, and who hears about it?
+        let step = null;
+        let recipientId = customerId;
         switch (status) {
-          case "pending":
-          // Skip - already handled by onCreate trigger
-            return null;
-
+          case "accepted":
+          case "confirmed":
+            step = "accepted";
+            break;
           case "preparing":
-            recipientId = customerId;
-            title = "🍳 Chef Started Preparing";
-            body = `Great news! The chef has started preparing your "${dishName}"`;
-            notificationType = "order_preparing";
-            emoji = "👨‍🍳";
+            step = "preparing";
             break;
-
           case "ready":
-            recipientId = customerId;
-            title = "✅ Order Ready!";
-            body = `Your "${dishName}" is ready for pickup! Head over to collect it.`;
-            notificationType = "order_ready";
-            emoji = "🎯";
+            step = isDelivery ? "on_the_way" : "ready";
             break;
-
           case "completed":
           case "delivered":
-            recipientId = customerId;
-            title = "🎉 Order Completed";
-            body = `Thank you! Your order for "${dishName}" has been completed. Enjoy your meal!`;
-            notificationType = "order_completed";
-            emoji = "🎉";
+            step = isDelivery ? "delivered" : "picked_up";
             break;
-
-          case "cancelled": {
-            const cancelledBy = afterData.cancelledBy || "system";
-            if (cancelledBy === "customer" || cancelledBy === customerId) {
+          case "not_picked_up":
+            step = isDelivery ? "not_delivered" : "not_picked_up";
+            break;
+          case "cancelled":
+          case "declined": {
+            const by = afterData.cancelledBy || "system";
+            if (by === "customer" || by === customerId) {
+              step = "cancelled_by_customer";
               recipientId = chefId;
-              title = "❌ Order Cancelled";
-              body = `Customer cancelled the order for "${dishName}"`;
-              emoji = "❌";
             } else {
-              recipientId = customerId;
-              title = "❌ Order Cancelled";
-              body = `Your order for "${dishName}" was cancelled by the chef`;
-              if (afterData.cancellationReason) {
-                body += ` - ${afterData.cancellationReason}`;
-              }
-              emoji = "❌";
-            }
-            notificationType = "order_cancelled";
-
-            // CRITICAL FIX #29: Restore stock when order is cancelled
-            // Only restore if previous status was not already cancelled
-            if (beforeData.status !== "cancelled") {
-              const quantity = afterData.quantity || 1;
-              const dishId = afterData.dishId;
-              if (dishId && quantity > 0) {
-                try {
-                  await admin.firestore().collection("dishes").doc(dishId).update({
-                    stock: admin.firestore.FieldValue.increment(quantity),
-                    availableStock: admin.firestore.FieldValue.increment(quantity),
-                    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-                  });
-                  logger.info(`✅ Stock restored: +${quantity} for dish ${dishId} (order cancelled)`);
-                } catch (stockError) {
-                  logger.error(`❌ Failed to restore stock for dish ${dishId}:`, stockError);
-                }
-              }
+              step = "cancelled";
             }
             break;
           }
-
           default:
             return null;
         }
+        if (!recipientId) return null;
 
-        if (!recipientId) {
-          logger.log("❌ No recipient ID for order notification");
-          return null;
-        }
+        const recipientDoc = await admin.firestore().collection("users").doc(recipientId).get();
+        if (!recipientDoc.exists) return null;
+        const r = recipientDoc.data() || {};
+        if (r.notificationSettings?.orders === false) return null;
 
-        // Get recipient data
-        const recipientDoc = await admin
-            .firestore()
-            .collection("users")
-            .doc(recipientId)
-            .get();
+        const tokens = [...new Set([
+          r.fcmToken,
+          ...(Array.isArray(r.fcmTokens) ? r.fcmTokens : []),
+        ].filter((t) => typeof t === "string" && t.length > 0))];
+        if (!tokens.length) return null;
 
-        if (!recipientDoc.exists) {
-          logger.log("❌ Recipient document doesn't exist");
-          return null;
-        }
+        const lang = String(r.language || r.languageCode || "de").slice(0, 2);
+        const d = dishName ? `"${dishName}"` : "";
+        const k = kitchen || "";
+        const T = {
+          accepted: {
+            en: ["✅ Order accepted", `${k || "The seller"} accepted your order ${d}`],
+            de: ["✅ Bestellung angenommen", `${k || "Der Verkäufer"} hat deine Bestellung ${d} angenommen`],
+            fr: ["✅ Commande acceptée", `${k || "Le vendeur"} a accepté ta commande ${d}`],
+            ar: ["✅ تم قبول الطلب", `${k || "البائع"} قبل طلبك ${d}`],
+          },
+          preparing: {
+            en: ["👨‍🍳 Order accepted – preparing", `${k || "The kitchen"} accepted your order and started preparing it`],
+            de: ["👨‍🍳 Angenommen – wird zubereitet", `${k || "Die Küche"} hat deine Bestellung angenommen und bereitet sie zu`],
+            fr: ["👨‍🍳 Acceptée – en préparation", `${k || "La cuisine"} a accepté ta commande et la prépare`],
+            ar: ["👨‍🍳 تم القبول – قيد التحضير", `${k || "المطبخ"} قبل طلبك وبدأ تحضيره`],
+          },
+          ready: {
+            en: ["🛍️ Ready for pickup", code ? `Your order is ready. Show code ${code} at ${k || "the kitchen"}` : "Your order is ready for pickup"],
+            de: ["🛍️ Abholbereit", code ? `Deine Bestellung ist fertig. Zeige den Code ${code} bei ${k || "der Küche"}` : "Deine Bestellung ist abholbereit"],
+            fr: ["🛍️ Prête à retirer", code ? `Ta commande est prête. Montre le code ${code} chez ${k || "la cuisine"}` : "Ta commande est prête à être retirée"],
+            ar: ["🛍️ جاهز للاستلام", code ? `طلبك جاهز. أظهر الرمز ${code} عند ${k || "المطبخ"}` : "طلبك جاهز للاستلام"],
+          },
+          on_the_way: {
+            en: ["🛵 On its way", `Your order from ${k || "the kitchen"} is on its way`],
+            de: ["🛵 Unterwegs", `Deine Bestellung von ${k || "der Küche"} ist unterwegs`],
+            fr: ["🛵 En route", `Ta commande de ${k || "la cuisine"} est en route`],
+            ar: ["🛵 في الطريق", `طلبك من ${k || "المطبخ"} في الطريق إليك`],
+          },
+          delivered: {
+            en: ["🎉 Delivered", "Your order has been delivered. Enjoy your meal!"],
+            de: ["🎉 Geliefert", "Deine Bestellung wurde geliefert. Guten Appetit!"],
+            fr: ["🎉 Livrée", "Ta commande a été livrée. Bon appétit !"],
+            ar: ["🎉 تم التوصيل", "تم توصيل طلبك. بالهناء والشفاء!"],
+          },
+          picked_up: {
+            en: ["🎉 Picked up", "Enjoy your meal! Tap to leave a review."],
+            de: ["🎉 Abgeholt", "Guten Appetit! Tippe, um eine Bewertung abzugeben."],
+            fr: ["🎉 Retirée", "Bon appétit ! Touche pour laisser un avis."],
+            ar: ["🎉 تم الاستلام", "بالهناء والشفاء! اضغط لترك تقييم."],
+          },
+          not_picked_up: {
+            en: ["⚠️ Order not picked up", `${k || "The kitchen"} marked your order as not picked up`],
+            de: ["⚠️ Nicht abgeholt", `${k || "Die Küche"} hat deine Bestellung als nicht abgeholt markiert`],
+            fr: ["⚠️ Commande non retirée", `${k || "La cuisine"} a indiqué que ta commande n'a pas été retirée`],
+            ar: ["⚠️ لم يتم الاستلام", `${k || "المطبخ"} أشار إلى أن طلبك لم يُستلم`],
+          },
+          not_delivered: {
+            en: ["⚠️ Not delivered", `${k || "The kitchen"} could not deliver your order`],
+            de: ["⚠️ Nicht geliefert", `${k || "Die Küche"} konnte deine Bestellung nicht liefern`],
+            fr: ["⚠️ Non livrée", `${k || "La cuisine"} n'a pas pu livrer ta commande`],
+            ar: ["⚠️ لم يتم التوصيل", `${k || "المطبخ"} لم يتمكن من توصيل طلبك`],
+          },
+          cancelled: {
+            en: ["❌ Order declined", `${k || "The seller"} could not take your order ${d}`],
+            de: ["❌ Bestellung abgelehnt", `${k || "Der Verkäufer"} konnte deine Bestellung ${d} nicht annehmen`],
+            fr: ["❌ Commande refusée", `${k || "Le vendeur"} n'a pas pu accepter ta commande ${d}`],
+            ar: ["❌ تم رفض الطلب", `${k || "البائع"} لم يتمكن من قبول طلبك ${d}`],
+          },
+          cancelled_by_customer: {
+            en: ["❌ Order cancelled", `${afterData.customerName || "The customer"} cancelled the order ${d}`],
+            de: ["❌ Bestellung storniert", `${afterData.customerName || "Der Kunde"} hat die Bestellung ${d} storniert`],
+            fr: ["❌ Commande annulée", `${afterData.customerName || "Le client"} a annulé la commande ${d}`],
+            ar: ["❌ تم إلغاء الطلب", `${afterData.customerName || "الزبون"} ألغى الطلب ${d}`],
+          },
+        };
+        const [title, body] = (T[step][lang] || T[step].de).map((x) => x.replace(/\s+/g, " ").trim());
 
-        const recipientData = recipientDoc.data() || {};
-
-        // Check notification settings
-        if (recipientData.notificationSettings?.orders === false) {
-          logger.log("⏭️ Skipping: Recipient has order notifications disabled");
-          return null;
-        }
-
-        const fcmToken = recipientData.fcmToken;
-        if (!fcmToken) {
-          logger.log("❌ No FCM token for recipient");
-          return null;
-        }
+        const typeByStep = {
+          accepted: "order_confirmed", preparing: "order_preparing", ready: "order_ready",
+          on_the_way: "order_ready", delivered: "order_completed", picked_up: "order_completed",
+          not_picked_up: "order_update", not_delivered: "order_update",
+          cancelled: "order_cancelled", cancelled_by_customer: "order_cancelled",
+        };
+        const toSeller = recipientId === chefId;
 
         const message = {
-          token: fcmToken,
-          notification: {
-            title: `${emoji} ${title}`,
-            body: body,
-          },
+          tokens,
+          notification: { title, body },
           data: {
-            type: notificationType,
-            orderId: event.params.orderId,
-            status: status,
-            dishName: dishName,
+            type: typeByStep[step],
+            step,
+            orderId,
+            orderKind: afterData.type === "taste" ? "taste" : "share",
+            status,
+            dishName: String(dishName),
             timestamp: new Date().toISOString(),
             click_action: "FLUTTER_NOTIFICATION_CLICK",
-            navigationRoute: "/orders",
-            screen: "order_status",
+            screen: toSeller ? "chef_order_management" : "order_status",
           },
           android: {
             priority: "high",
@@ -1333,37 +1363,35 @@ exports.sendOrderNotification = onDocumentUpdated(
               clickAction: "FLUTTER_NOTIFICATION_CLICK",
               icon: "ic_notification",
               color: "#173B2F",
-              tag: `order_${event.params.orderId}`,
+              // Same tag: each step replaces the previous one in the tray.
+              tag: `order_${orderId}`,
             },
           },
           apns: {
-            headers: {
-              "apns-priority": "10",
-              "apns-push-type": "alert",
-            },
+            headers: { "apns-priority": "10", "apns-push-type": "alert" },
             payload: {
               aps: {
-                "alert": {
-                  title: `${emoji} ${title}`,
-                  body: body,
-                },
+                "alert": { title, body },
                 "sound": "default",
                 "badge": 1,
-                "content-available": 1,
                 "mutable-content": 1,
+                "thread-id": `order_${orderId}`,
               },
             },
           },
         };
 
-        const response = await admin.messaging().send(message);
-        logger.info(`✅ Order notification sent`, {
-          messageId: response,
-          orderId: event.params.orderId,
-          status: status,
-          recipient: recipientId,
+        const res = await admin.messaging().sendEachForMulticast(message);
+        const dead = [];
+        res.responses.forEach((x, i) => {
+          const c = x.error && x.error.code;
+          if (c === "messaging/registration-token-not-registered" ||
+              c === "messaging/invalid-registration-token") dead.push(tokens[i]);
         });
-
+        if (dead.length) {
+          await recipientDoc.ref.update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+        }
+        logger.info(`✅ Order step "${step}" sent ${res.successCount}/${tokens.length}`, { orderId, recipientId });
         return null;
       } catch (error) {
         logger.error("❌ sendOrderNotification error:", error);

@@ -16,6 +16,7 @@ import 'package:odlua/layout/authentication/login/login.dart';
 import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/dishes/edit_dish/edit_dish.dart';
+import 'package:odlua/layout/taste/taste_order_status_screen.dart';
 import 'package:odlua/utils/components/odlua_empty_state.dart';
 import 'package:odlua/utils/constants/image_strings.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
@@ -636,7 +637,22 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                     ? '${user.uid}_$cookId'
                     : '${cookId}_${user.uid}');
 
-            return Container(
+            final isTaste = data['type'] == 'taste';
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => isTaste
+                      ? TasteOrderStatusScreen(orderId: orderDocId)
+                      : ChatConversationScreen(
+                          chatId: chatId,
+                          recipientId: cookId,
+                          recipientName: cookName,
+                        ),
+                ),
+              ),
+              child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -823,6 +839,7 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                   ],
                 ],
               ),
+            ),
             );
           },
         );
@@ -1141,11 +1158,28 @@ class _UserActivityScreenState extends State<UserActivityScreen>
 
     switch (status.toLowerCase()) {
       case 'accepted':
+      case 'confirmed':
         bg = const Color(0xFFEAF3DE);
         fg = const Color(0xFF276A3C);
         label = 'order_status_accepted'.tr();
         break;
+      case 'preparing':
+        bg = const Color(0xFFFBE7DC);
+        fg = const Color(0xFFA4512C);
+        label = 'ts_st_pill_preparing'.tr();
+        break;
+      case 'ready':
+        bg = const Color(0xFFEAF3DE);
+        fg = const Color(0xFF4E7A3D);
+        label = 'ts_st_pill_ready'.tr();
+        break;
+      case 'not_picked_up':
+        bg = const Color(0xFFFEE2E2);
+        fg = const Color(0xFFA4512C);
+        label = 'ts_st_pill_not_picked'.tr();
+        break;
       case 'completed':
+      case 'delivered':
         bg = const Color(0xFFE0F2FE);
         fg = const Color(0xFF0369A1);
         label = 'order_status_completed'.tr();

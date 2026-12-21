@@ -12,6 +12,7 @@ import 'package:odlua/layout/notifications/notifications_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_review_status_screen.dart';
 import 'package:odlua/layout/seller/seller_page/seller_page.dart';
 import 'package:odlua/layout/follow/follow_list_screen.dart';
+import 'package:odlua/layout/taste/taste_order_status_screen.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/chat_controller.dart';
@@ -67,6 +68,7 @@ class DeepLinkHandler {
         case 'new_order':
         case 'order_created':
         case 'order_update':
+        case 'order_confirmed':
         case 'order_preparing':
         case 'order_ready':
         case 'order_completed':
@@ -181,6 +183,14 @@ class DeepLinkHandler {
         ),
       );
       DebugHelper.logSuccess('✅ Navigated to chef dashboard');
+    } else if ((data['orderId'] ?? '').toString().isNotEmpty &&
+        data['orderKind']?.toString() != 'share') {
+      // Customers: open the live tracking screen of this order.
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => TasteOrderStatusScreen(orderId: data['orderId'].toString()),
+        ),
+      );
     } else {
       navigator.push(
         MaterialPageRoute(
