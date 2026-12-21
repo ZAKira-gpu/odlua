@@ -25,7 +25,6 @@ import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/cubit/states.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/theme/theme.dart';
-import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/utils/helpers/onboarding_helper.dart';
 import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/utils/notifications/deep_link_handler.dart';
@@ -530,78 +529,68 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
         final cubit = OdluaCubit.get(context);
         final isGuest = FirebaseAuth.instance.currentUser == null;
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final barBgColor = isDark ? const Color(0xFF1E293B) : MainColors.surfaceColor;
-        final borderColor =
-            isDark ? const Color(0xFF334155) : MainColors.mainColor.withValues(alpha: 0.08);
+        final barBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFFFFDF8);
+        final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFEDE3C8);
+        final i = cubit.currentIndex;
 
         return Scaffold(
-          body: cubit.screens[cubit.currentIndex],
+          body: cubit.screens[i],
           bottomNavigationBar: HideOnScroll(
             fromTop: false,
             child: Container(
-            decoration: BoxDecoration(
-              color: barBgColor,
-              border: Border(
-                top: BorderSide(color: borderColor, width: 1),
+              decoration: BoxDecoration(
+                color: barBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border(top: BorderSide(color: borderColor)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF173B2F).withValues(alpha: 0.08),
+                    blurRadius: 20,
+                    offset: const Offset(0, -6),
+                  ),
+                ],
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: MainColors.mainColor.withValues(alpha: 0.06),
-                  blurRadius: 16,
-                  offset: const Offset(0, -4),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              top: false,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 62),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  height: 68,
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      // Tab 0: Home
                       _buildNavItem(
                         index: 0,
-                        currentIndex: cubit.currentIndex,
+                        currentIndex: i,
+                        isDark: isDark,
                         icon: Iconsax.home_2,
                         activeIcon: Iconsax.home_15,
                         label: 'Home'.tr(),
                         onTap: () => _onTabTapped(0, cubit, state, isGuest),
                       ),
-
-                      // Tab 1: Explore
                       _buildNavItem(
                         index: 1,
-                        currentIndex: cubit.currentIndex,
+                        currentIndex: i,
+                        isDark: isDark,
                         icon: Iconsax.discover_1,
                         activeIcon: Iconsax.discover5,
                         label: 'Explore'.tr(),
                         onTap: () => _onTabTapped(1, cubit, state, isGuest),
                       ),
-
-                      // Tab 2: Floating Action Center Button (Add Food / Share)
                       _buildCenterActionButton(
                         context: context,
-                        isActive: cubit.currentIndex == 2,
                         onTap: () => _onTabTapped(2, cubit, state, isGuest),
                       ),
-
-                      // Tab 3: Activity (or Dashboard for sellers)
                       _buildNavItem(
                         index: 3,
-                        currentIndex: cubit.currentIndex,
-                        icon: Icons.grid_view_rounded,
-                        activeIcon: Icons.grid_view_rounded,
+                        currentIndex: i,
+                        isDark: isDark,
+                        icon: cubit.isSeller ? Iconsax.shop : Iconsax.receipt_2,
+                        activeIcon: cubit.isSeller ? Iconsax.shop5 : Iconsax.receipt_25,
                         label: cubit.isSeller ? 'Dashboard'.tr() : 'activity'.tr(),
                         onTap: () => _onTabTapped(3, cubit, state, isGuest),
                       ),
-
-                      // Tab 4: Profile
                       _buildNavItem(
                         index: 4,
-                        currentIndex: cubit.currentIndex,
+                        currentIndex: i,
+                        isDark: isDark,
                         icon: Iconsax.user,
                         activeIcon: Iconsax.profile_circle5,
                         label: 'Profile'.tr(),
@@ -613,65 +602,97 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
               ),
             ),
           ),
-          ),
         );
       },
     );
   }
 
+  static const _green = Color(0xFF173B2F);
+  static const _saffron = Color(0xFFF4B14C);
+  static const _muted = Color(0xFF7A8A82);
+
   Widget _buildNavItem({
     required int index,
     required int currentIndex,
+    required bool isDark,
     required IconData icon,
     required IconData activeIcon,
     required String label,
     required VoidCallback onTap,
   }) {
-    final isSelected = currentIndex == index;
-    final color = isSelected ? MainColors.mainColor : MainColors.textTertiary;
+    final sel = currentIndex == index;
+    final activeColor = isDark ? Colors.white : _green;
 
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? MainColors.mainColor.withValues(alpha: 0.10)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                isSelected ? activeIcon : icon,
-                color: color,
-                size: 22,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                    color: color,
-                    letterSpacing: -0.2,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+      child: Semantics(
+        button: true,
+        selected: sel,
+        label: label,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 32,
+          highlightShape: BoxShape.circle,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Pill behind the active icon, with a small saffron dot.
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                width: sel ? 56 : 40,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: sel ? (isDark ? Colors.white.withValues(alpha: 0.12) : _green) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedScale(
+                      scale: sel ? 1.08 : 1,
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutBack,
+                      child: Icon(
+                        sel ? activeIcon : icon,
+                        size: 22,
+                        color: sel ? Colors.white : _muted,
+                      ),
+                    ),
+                    if (sel)
+                      const PositionedDirectional(
+                        top: 5,
+                        end: 11,
+                        child: SizedBox(
+                          width: 6,
+                          height: 6,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(color: _saffron, shape: BoxShape.circle),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 200),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
+                      color: sel ? activeColor : _muted,
+                      letterSpacing: -0.1,
+                    ),
+                    child: Text(label, maxLines: 1),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -679,70 +700,38 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
 
   Widget _buildCenterActionButton({
     required BuildContext context,
-    required bool isActive,
     required VoidCallback onTap,
   }) {
     final isCompact = MediaQuery.sizeOf(context).width < 360;
-    final btnSize = isCompact ? 42.0 : 48.0;
+    final size = isCompact ? 50.0 : 56.0;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: isCompact ? 4 : 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Transform.translate(
-              offset: const Offset(0, -6),
-              child: Container(
-                width: btnSize,
-                height: btnSize,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      MainColors.accentColor,
-                      MainColors.secondaryColor,
-                    ],
+    return Semantics(
+      button: true,
+      label: 'Add'.tr(),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: isCompact ? 4 : 8),
+        child: Transform.translate(
+          offset: const Offset(0, -14),
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _green,
+                border: Border.all(color: _saffron, width: 3),
+                boxShadow: [
+                  BoxShadow(
+                    color: _green.withValues(alpha: 0.30),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: MainColors.accentColor.withValues(alpha: 0.40),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.add_rounded,
-                    color: Colors.white,
-                    size: isCompact ? 24 : 28,
-                  ),
-                ),
+                ],
               ),
+              child: Icon(Icons.add_rounded, color: Colors.white, size: isCompact ? 26 : 30),
             ),
-            Transform.translate(
-              offset: const Offset(0, -4),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Add'.tr(),
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    color: isActive ? MainColors.mainColor : MainColors.textTertiary,
-                    letterSpacing: -0.2,
-                  ),
-                  maxLines: 1,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
