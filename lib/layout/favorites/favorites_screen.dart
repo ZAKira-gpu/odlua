@@ -128,7 +128,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
                       ),
                       SizedBox(
                         height: 40,
-                        child: Center(child: Text('favorites_chefs_tab'.tr())),
+                        child: Center(child: Text('following_tab'.tr())),
                       ),
                     ],
                   ),
@@ -233,23 +233,20 @@ class _FavoritesScreenState extends State<FavoritesScreen>
     );
   }
 
+  late final Stream<List<String>> _following = SellerService.instance.watchFollowing();
+
   Widget _buildFavoriteChefsTab(String userId) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: _firestore
-          .collection('users')
-          .doc(userId)
-          .collection('favoriteChefs')
-          .snapshots(),
+    return StreamBuilder<List<String>>(
+      stream: _following,
       builder: (context, favoriteSnapshot) {
         if (favoriteSnapshot.hasError) {
           return _buildEmptyState('error_loading_favorites'.tr(), Icons.error_outline_rounded);
         }
-        if (favoriteSnapshot.connectionState == ConnectionState.waiting) {
+        if (favoriteSnapshot.connectionState == ConnectionState.waiting && !favoriteSnapshot.hasData) {
           return _loader();
         }
-        final ids =
-            favoriteSnapshot.data?.docs.map((doc) => doc.id).toList() ?? [];
-        if (ids.isEmpty) return _buildEmptyState('no_favorite_chefs'.tr());
+        final ids = favoriteSnapshot.data ?? const <String>[];
+        if (ids.isEmpty) return _buildEmptyState('no_following'.tr(), Icons.person_add_alt_1_rounded);
 
         return StreamBuilder<QuerySnapshot>(
           // Saved sellers can be home cooks or approved businesses.
@@ -265,7 +262,10 @@ class _FavoritesScreenState extends State<FavoritesScreen>
               return _loader();
             }
             String str(dynamic v) => (v ?? '').toString().trim();
-            final chefs = chefsSnapshot.data?.docs.map((doc) {
+            final order = {for (var i = 0; i < ids.length; i++) ids[i]: i};
+            final chefs = (chefsSnapshot.data?.docs.toList() ?? [])
+                ..sort((a, b) => (order[a.id] ?? 0).compareTo(order[b.id] ?? 0));
+            final cards = chefs.map((doc) {
                   final d = doc.data() as Map<String, dynamic>;
                   final name = [d['businessName'], d['displayName'], d['name']]
                       .map(str)
@@ -281,15 +281,14 @@ class _FavoritesScreenState extends State<FavoritesScreen>
                     'verified': d['isVerified'] == true || d['verified'] == true,
                     'categories': (d['specialties'] ?? d['cuisines'] ?? []) as List,
                   };
-                }).toList() ??
-                [];
-            if (chefs.isEmpty) return _buildEmptyState('no_favorite_chefs'.tr());
+                }).toList();
+            if (cards.isEmpty) return _buildEmptyState('no_following'.tr(), Icons.person_add_alt_1_rounded);
 
             return ListView.builder(
               physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              itemCount: chefs.length,
-              itemBuilder: (context, i) => _buildFavoriteChefCard(chefs[i]),
+              itemCount: cards.length,
+              itemBuilder: (context, i) => _buildFavoriteChefCard(cards[i]),
             );
           },
         );
@@ -313,6 +312,24 @@ class _FavoritesScreenState extends State<FavoritesScreen>
             customBorder: const CircleBorder(),
             onTap: onTap,
             child: const Icon(Icons.favorite_rounded, color: SpColors.danger, size: 20),
+          ),
+        ),
+      );
+
+  Widget _unfollowButton(String sellerId) => SizedBox(
+        height: 36,
+        child: OutlinedButton.icon(
+          onPressed: () => SellerService.instance.setFollow(sellerId, false),
+          icon: const Icon(Icons.check_rounded, size: 16),
+          label: Text('slr_following'.tr()),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: SpColors.green,
+            side: const BorderSide(color: SpColors.line, width: 1.4),
+            backgroundColor: SpColors.cream,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            minimumSize: const Size(44, 36),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
           ),
         ),
       );
@@ -467,7 +484,7 @@ class _FavoritesScreenState extends State<FavoritesScreen>
                   ],
                 ),
               ),
-              _heartButton(() => _removeFavorite('favoriteChefs', chef['id'] as String)),
+              _unfollowButton(chef['id'] as String),
             ],
           ),
           if (categories.isNotEmpty) ...[

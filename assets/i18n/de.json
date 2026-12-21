@@ -2493,5 +2493,8 @@
   "story_failed": "Veröffentlichen fehlgeschlagen. Bitte erneut versuchen.",
   "story_pick_media": "Füge zuerst ein Foto oder Video hinzu",
   "story_video_too_big": "Video ist zu groß (max. 40 MB)",
-  "story_sellers_only": "Stories sind nur für freigegebene Anbieter."
+  "story_sellers_only": "Stories sind nur für freigegebene Anbieter.",
+  "slr_followers": {"zero":"{} Follower","one":"{} Follower","other":"{} Follower"},
+  "following_tab": "Gefolgt",
+  "no_following": "Du folgst noch keinem Anbieter. Tippe auf einer Anbieterseite auf „Folgen“, um von neuen Stories und besonderen Tagen zu erfahren."
 }

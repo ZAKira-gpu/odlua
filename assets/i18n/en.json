@@ -2493,5 +2493,8 @@
   "story_failed": "Could not publish. Please try again.",
   "story_pick_media": "Add a photo or video first",
   "story_video_too_big": "Video is too large (max 40 MB)",
-  "story_sellers_only": "Stories are for approved sellers only."
+  "story_sellers_only": "Stories are for approved sellers only.",
+  "slr_followers": {"zero":"{} followers","one":"{} follower","other":"{} followers"},
+  "following_tab": "Following",
+  "no_following": "You are not following any seller yet. Tap Follow on a seller page to hear about new stories and special days."
 }

@@ -2493,5 +2493,8 @@
   "story_failed": "Publication impossible. Réessaie.",
   "story_pick_media": "Ajoute d’abord une photo ou vidéo",
   "story_video_too_big": "Vidéo trop lourde (max 40 Mo)",
-  "story_sellers_only": "Les stories sont réservées aux vendeurs validés."
+  "story_sellers_only": "Les stories sont réservées aux vendeurs validés.",
+  "slr_followers": {"zero":"{} abonné","one":"{} abonné","other":"{} abonnés"},
+  "following_tab": "Abonnements",
+  "no_following": "Vous ne suivez encore aucun vendeur. Touchez « Suivre » sur la page d'un vendeur pour être informé des nouvelles stories et des jours spéciaux."
 }

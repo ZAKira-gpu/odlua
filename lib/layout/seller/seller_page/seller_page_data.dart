@@ -233,6 +233,31 @@ class SellerService {
     return r.snapshots().map((d) => d.exists).handleError((_) => false);
   }
 
+  /// Number of customers following [sellerId].
+  Future<int> followerCount(String sellerId) async {
+    try {
+      final agg = await _db.collection('follows').where('sellerId', isEqualTo: sellerId).count().get();
+      return agg.count ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Seller ids the current user follows, newest first.
+  Stream<List<String>> watchFollowing() {
+    final u = uid;
+    if (u == null) return Stream.value(const []);
+    return _db.collection('follows').where('followerId', isEqualTo: u).snapshots().map((s) {
+      final docs = s.docs.toList()
+        ..sort((a, b) {
+          final ta = a.data()['createdAt'], tb = b.data()['createdAt'];
+          if (ta is Timestamp && tb is Timestamp) return tb.compareTo(ta);
+          return 0;
+        });
+      return docs.map((d) => (d.data()['sellerId'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+    });
+  }
+
   Future<void> setFollow(String sellerId, bool follow) async {
     final u = uid;
     final r = _followRef(sellerId);

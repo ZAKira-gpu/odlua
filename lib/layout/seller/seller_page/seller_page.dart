@@ -56,6 +56,7 @@ class _SellerPageState extends State<SellerPage> {
   SellerReviews _reviews = SellerReviews.empty;
   bool _reviewsLoaded = false;
   bool _followBusy = false;
+  int? _followers;
 
   VideoPlayerController? _voice;
   bool _voicePlaying = false;
@@ -88,9 +89,11 @@ class _SellerPageState extends State<SellerPage> {
       _svc.loadStories(widget.sellerId),
       _svc.seenStories(),
       _svc.loadReviews(widget.sellerId),
+      _svc.followerCount(widget.sellerId),
     ]);
     if (!mounted) return;
     setState(() {
+      _followers = results[3] as int;
       _stories = results[0] as List<ChefStory>;
       _seen = results[1] as Set<String>;
       _reviews = results[2] as SellerReviews;
@@ -119,6 +122,9 @@ class _SellerPageState extends State<SellerPage> {
     setState(() => _followBusy = true);
     try {
       await _svc.setFollow(widget.sellerId, !following);
+      if (mounted && _followers != null) {
+        setState(() => _followers = (_followers! + (following ? -1 : 1)).clamp(0, 1 << 30));
+      }
       if (mounted && !following) boSnack(context, 'slr_follow_on'.tr(), error: false);
     } catch (_) {
       if (mounted) boSnack(context, 'bo_err_send'.tr());
@@ -412,6 +418,8 @@ class _SellerPageState extends State<SellerPage> {
                     spacing: 6,
                     runSpacing: 6,
                     children: [
+                      if (_followers != null && (_followers! > 0 || _isOwn))
+                        _chip(Text('👥 ${'slr_followers'.plural(_followers!, args: ['${_followers!}'])}', style: _chipStyle)),
                       if (place.isNotEmpty) _chip(Text('📍 $place', style: _chipStyle)),
                       if (x.languages.isNotEmpty) _chip(Text('${'slr_speaks'.tr()}: ${x.languageLine()}', style: _chipStyle)),
                       _chip(Text('● ${_openText(k)}',
