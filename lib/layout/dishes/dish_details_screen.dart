@@ -790,6 +790,17 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
 
   // ───────────────────── Chef section ─────────────────────
 
+  /// Thank-you hearts belong to Share (free / exchange) dishes only,
+  /// not to Taste & Discover sales.
+  bool get _isShareDish {
+    final d = widget.dish;
+    return d.category.toLowerCase() == 'share' ||
+        d.availabilityType.toLowerCase() == 'donate' ||
+        d.availabilityType.toLowerCase() == 'exchange' ||
+        d.isSharing ||
+        d.price == 0;
+  }
+
   Widget _buildChefSection() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -844,7 +855,8 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
                                     runSpacing: 4,
                                     crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
-                                      // 1. Stateful Thanks button / badge
+                                      // 1. Stateful Thanks button / badge (Share only)
+                                      if (_isShareDish)
                                       InkWell(
                                         onTap: _toggleThankChef,
                                         borderRadius: BorderRadius.circular(8),

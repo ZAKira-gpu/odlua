@@ -1538,7 +1538,8 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
               spacing: 10,
               runSpacing: 8,
               children: [
-                // Hearts count pill (live combined via ThanksService)
+                // Hearts count pill (Share cooks only, not business sellers)
+                if (_chefData?['businessApproved'] != true)
                 StreamBuilder<int>(
                   stream: ThanksService.watchThanksCount(widget.chefId),
                   builder: (context, thanksSnap) {

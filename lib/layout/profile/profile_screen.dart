@@ -806,7 +806,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   spacing: 6,
                                   runSpacing: 6,
                                   children: [
-                                    _headerChip('❤️ ${'thanks_count'.tr(args: [count.toString()])}'),
+                                    if (!_isSeller)
+                                      _headerChip('❤️ ${'thanks_count'.tr(args: [count.toString()])}'),
                                     if (place.isNotEmpty) _headerChip('📍 $place'),
                                   ],
                                 );

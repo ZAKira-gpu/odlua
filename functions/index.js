@@ -2737,7 +2737,9 @@ async function syncCompletedOrderServerSide({ orderId, chatId, orderData }) {
     }
   }
 
-  if (cookId && orderData.hasSentHeart !== true) {
+  // Thank-you hearts are for Share (free / exchange) orders only.
+  const isShareOrder = orderData.orderType === "share" || orderData.type === "share";
+  if (cookId && isShareOrder && orderData.hasSentHeart !== true) {
     try {
       const keyId = resolvedOrderId || resolvedChatId;
       const senderId = (buyerId && buyerId !== cookId) ? buyerId : "order";

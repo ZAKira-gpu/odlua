@@ -373,6 +373,8 @@ class _ClientOrdersScreenState extends State<ClientOrdersScreen> {
               const SizedBox(height: 20),
               // Say thanks Heart CTA for completed orders (Feedback Item 4)
               if (safeOrderData['status'] == 'completed' &&
+                  (safeOrderData['orderType'] == 'share' ||
+                      safeOrderData['type'] == 'share') &&
                   ((safeOrderData['chefId'] ??
                               safeOrderData['chefID'] ??
                               safeOrderData['cookId'] ??

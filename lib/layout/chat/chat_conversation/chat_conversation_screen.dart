@@ -56,6 +56,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
   final FocusNode _focusNode = FocusNode();
   bool _showThankYouHearts = false;
   String _photo = '';
+  bool _recipientIsSeller = false;
   final Set<String> _reconciledOrderKeys = {};
 
   void _triggerHeartsAnimation() {
@@ -84,6 +85,18 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     UserPhoto.of(widget.recipientId).then((url) {
       if (mounted && url.isNotEmpty && url != _photo) setState(() => _photo = url);
     });
+    // Business sellers (Taste / Discover) don't collect thank-you hearts.
+    if (widget.recipientId.isNotEmpty) {
+      FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.recipientId)
+          .get()
+          .then((d) {
+        if (mounted && d.data()?['businessApproved'] == true) {
+          setState(() => _recipientIsSeller = true);
+        }
+      }).catchError((_) {});
+    }
   }
 
   @override
@@ -199,6 +212,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
             .toString();
         final currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
         final isCook = currentUserId.isNotEmpty && currentUserId == cookId;
+        final kind = (activeOrder['orderType'] ?? activeOrder['type'])?.toString();
+        final isShareOrder = kind == 'share' || (kind == null && !_recipientIsSeller);
 
         if (status == 'completed' &&
             (activeOrder['stockDecremented'] != true ||
@@ -431,7 +446,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                 ),
               ],
 
-              if (status == 'completed' && !isCook) ...[
+              if (status == 'completed' && !isCook && isShareOrder) ...[
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(10),
@@ -829,7 +844,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
         const SizedBox(height: 2),
         Row(
           children: [
-            if (widget.recipientId.isNotEmpty)
+            if (_recipientIsSeller)
+              const SizedBox.shrink()
+            else if (widget.recipientId.isNotEmpty)
               StreamBuilder<int>(
                 stream: ThanksService.watchThanksCount(widget.recipientId),
                 builder: (context, snapshot) {
@@ -853,7 +870,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
                   color: textSecondary,
                 ),
               ),
-            const SizedBox(width: 8),
+            if (!_recipientIsSeller) const SizedBox(width: 8),
             Flexible(child: _buildOnlineStatus()),
           ],
         ),

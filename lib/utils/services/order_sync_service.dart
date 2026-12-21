@@ -170,7 +170,8 @@ class OrderSyncService {
       }
 
       // Automatically record one thank-you heart when a share/order completes
-      if (cookId.isNotEmpty && merged['hasSentHeart'] != true) {
+      final isShareOrder = (merged['orderType'] ?? merged['type'])?.toString() == 'share';
+      if (cookId.isNotEmpty && isShareOrder && merged['hasSentHeart'] != true) {
         await ThanksService.sendOrderHeartThanks(
           chatId: resolvedChatId ?? '',
           orderId: resolvedOrderId,

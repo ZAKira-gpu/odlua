@@ -19,6 +19,7 @@ import 'package:odlua/layout/dishes/edit_dish/edit_dish.dart';
 import 'package:odlua/layout/taste/taste_order_status_screen.dart';
 import 'package:odlua/utils/components/odlua_empty_state.dart';
 import 'package:odlua/utils/constants/image_strings.dart';
+import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/order_sync_service.dart';
 import 'package:odlua/utils/services/thanks_service.dart';
@@ -134,6 +135,7 @@ class _UserActivityScreenState extends State<UserActivityScreen>
             elevation: 0,
             surfaceTintColor: Colors.transparent,
             actions: [
+              if (!OdluaCubit.get(context).isSeller)
               StreamBuilder<int>(
                 stream: ThanksService.watchThanksCount(user.uid),
                 builder: (context, thanksSnap) {
@@ -173,10 +175,11 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Column(
                   children: [
-                    // 1. Thank-you Hearts Banner
-                    _buildHeartsBanner(user),
-
-                    const SizedBox(height: 10),
+                    // 1. Thank-you Hearts Banner (Share cooks only)
+                    if (!OdluaCubit.get(context).isSeller) ...[
+                      _buildHeartsBanner(user),
+                      const SizedBox(height: 10),
+                    ],
 
                     // 2. Active Incoming Request Alert (1-Hour Hold Countdown)
                     _buildIncomingRequestAlert(user),
@@ -722,7 +725,7 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                       runSpacing: 6,
                       alignment: WrapAlignment.end,
                       children: [
-                        if (status == 'completed' && cookId.isNotEmpty)
+                        if (status == 'completed' && cookId.isNotEmpty && !isTaste)
                           GestureDetector(
                             onTap: hasSentHeart
                                 ? null
