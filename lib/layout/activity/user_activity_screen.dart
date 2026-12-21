@@ -637,7 +637,7 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                     ? '${user.uid}_$cookId'
                     : '${cookId}_${user.uid}');
 
-            final isTaste = data['type'] == 'taste';
+            final isTaste = data['orderType'] != 'share' && data['type'] != 'share';
             return GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.push(

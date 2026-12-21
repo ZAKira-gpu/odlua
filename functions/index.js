@@ -1348,7 +1348,7 @@ exports.sendOrderNotification = onDocumentUpdated(
             type: typeByStep[step],
             step,
             orderId,
-            orderKind: afterData.type === "taste" ? "taste" : "share",
+            orderKind: (afterData.orderType === "share" || afterData.type === "share") ? "share" : "taste",
             status,
             dishName: String(dishName),
             timestamp: new Date().toISOString(),
