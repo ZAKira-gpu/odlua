@@ -27,9 +27,14 @@ import 'package:odlua/utils/location/widgets/location_selector_widget.dart';
 import '../../../utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/layout/stories/create_story_screen.dart';
+import 'package:odlua/layout/taste/taste_models.dart';
 
 class AddDishesScreen extends StatefulWidget {
-  const AddDishesScreen({super.key});
+  /// When set, the Share form starts filled with this menu dish
+  /// (photos, name, description, allergens, diet).
+  final TasteDish? fromMenu;
+
+  const AddDishesScreen({super.key, this.fromMenu});
 
   @override
   State<AddDishesScreen> createState() => _AddDishesScreenState();
@@ -38,6 +43,7 @@ class AddDishesScreen extends StatefulWidget {
 class _AddDishesScreenState extends State<AddDishesScreen> {
   final _formKey = GlobalKey<FormState>();
   final List<XFile> _selectedImages = [];
+  final List<String> _prefilledImageUrls = [];
   final ImagePicker _picker = ImagePicker();
 
   // Text Controllers
@@ -158,10 +164,38 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
     super.initState();
     _quantityController.text = '5';
     _priceController.text = '8.50';
+    final menuDish = widget.fromMenu;
+    if (menuDish != null) _applyMenuDish(menuDish);
     _loadSellerProfileAndAddress();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkShareRulesOnEntry();
     });
+  }
+
+  void _applyMenuDish(TasteDish d) {
+    _selectedMode = 'share';
+    _nameController.text = d.name;
+    _descController.text = d.description;
+    _prefilledImageUrls.addAll(d.images.where((u) => u.startsWith('http')).take(5));
+    final a = d.allergens.toSet();
+    _hasPeanuts = a.contains('peanuts');
+    _hasTreeNuts = a.contains('tree_nuts');
+    _hasDairy = a.contains('dairy');
+    _hasGluten = a.contains('gluten');
+    _hasShellfish = a.contains('shellfish');
+    _hasEggs = a.contains('eggs');
+    _hasSoy = a.contains('soy');
+    _hasFish = a.contains('fish');
+    _hasSesame = a.contains('sesame');
+    _hasMustard = a.contains('mustard');
+    _hasSulfites = a.contains('sulfites');
+    _hasCelery = a.contains('celery');
+    _hasLupin = a.contains('lupin');
+    _hasMolluscs = a.contains('molluscs');
+    _containsNoAllergens = a.isEmpty;
+    _isHalal = d.diet['halal'] == true;
+    _isVegan = d.diet['vegan'] == true;
+    _isVegetarian = d.diet['vegetarian'] == true;
   }
 
   Future<void> _checkShareRulesOnEntry() async {
@@ -1008,6 +1042,8 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
           DebugHelper.log('Image upload error: $imgError');
         }
       }
+      // Photos kept from the menu dish come first.
+      imageUrls = [..._prefilledImageUrls, ...imageUrls];
       if (imageUrls.isEmpty) {
         // High quality fallback homemade dish image if offline or upload denied
         imageUrls = [
@@ -1123,6 +1159,7 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
                 .toList()
             : _ingredients,
         "imageURLs": imageUrls,
+        if (widget.fromMenu != null) "fromMenuDishId": widget.fromMenu!.id,
         "category": "share",
         "cuisine": _selectedCuisine,
         "isSharing": true,
@@ -1323,7 +1360,7 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
   }
 
   Widget _buildSharePhotoPicker() {
-    if (_selectedImages.isEmpty) {
+    if (_selectedImages.isEmpty && _prefilledImageUrls.isEmpty) {
       return GestureDetector(
         onTap: _pickImages,
         child: Container(
@@ -1389,6 +1426,41 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
+          ..._prefilledImageUrls.asMap().entries.map((entry) {
+            return Container(
+              width: 96,
+              height: 96,
+              margin: const EdgeInsetsDirectional.only(end: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(entry.value, fit: BoxFit.cover, cacheWidth: 300),
+                  ),
+                  PositionedDirectional(
+                    top: 4,
+                    end: 4,
+                    child: GestureDetector(
+                      onTap: () => setState(() => _prefilledImageUrls.removeAt(entry.key)),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.close, color: Colors.white, size: 14),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
           ..._selectedImages.asMap().entries.map((entry) {
             final idx = entry.key;
             final file = entry.value;
@@ -1428,7 +1500,7 @@ class _AddDishesScreenState extends State<AddDishesScreen> {
               ),
             );
           }),
-          if (_selectedImages.length < 5)
+          if (_selectedImages.length + _prefilledImageUrls.length < 5)
             GestureDetector(
               onTap: _pickImages,
               child: Container(

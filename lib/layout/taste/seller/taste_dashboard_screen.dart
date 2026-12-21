@@ -647,7 +647,7 @@ class _OffersTab extends StatelessWidget {
                 label: 'ts_share_now'.tr(),
                 color: TsColors.amber,
                 fg: BoColors.green,
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddDishesScreen())),
+                onTap: () => _chooseShareSource(context),
               ),
             ],
           ),
@@ -697,6 +697,150 @@ class _OffersTab extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Share surplus: start from a menu dish or from an empty Share form.
+  Future<void> _chooseShareSource(BuildContext context) async {
+    Widget option(BuildContext ctx, String value, IconData icon, String title, String sub) => Material(
+          color: BoColors.card,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => Navigator.pop(ctx, value),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: BoColors.border),
+              ),
+              child: Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: BoColors.shareTint, borderRadius: BorderRadius.circular(12)),
+                  child: Icon(icon, color: BoColors.green),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title,
+                        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: BoColors.text)),
+                    const SizedBox(height: 2),
+                    Text(sub, style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
+                  ]),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: BoColors.muted),
+              ]),
+            ),
+          ),
+        );
+
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: BoColors.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('ts_share_how'.tr(),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
+              const SizedBox(height: 14),
+              option(ctx, 'menu', Icons.restaurant_menu_rounded, 'ts_share_from_menu'.tr(),
+                  'ts_share_from_menu_sub'.tr()),
+              const SizedBox(height: 10),
+              option(ctx, 'new', Icons.add_rounded, 'ts_share_add_new'.tr(), 'ts_share_add_new_sub'.tr()),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (pick == null || !context.mounted) return;
+    if (pick == 'new') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const AddDishesScreen()));
+      return;
+    }
+
+    final dish = await showModalBottomSheet<TasteDish>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BoColors.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.75),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ts_share_pick_dish'.tr(),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: StreamBuilder<List<TasteDish>>(
+                    stream: TasteService.instance.watchMenu(kitchen.id),
+                    builder: (ctx, s) {
+                      if (!s.hasData) {
+                        return const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator(color: BoColors.green)),
+                        );
+                      }
+                      final menu = s.data!;
+                      if (menu.isEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(
+                              child: Text('ts_menu_empty'.tr(), style: const TextStyle(color: BoColors.muted))),
+                        );
+                      }
+                      return ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: menu.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (ctx, i) {
+                          final d = menu[i];
+                          return Material(
+                            color: BoColors.card,
+                            borderRadius: BorderRadius.circular(14),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => Navigator.pop(ctx, d),
+                              child: Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Row(children: [
+                                  TsImage(url: d.image, width: 52, height: 52, radius: BorderRadius.circular(10)),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(d.name,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 15, fontWeight: FontWeight.w700, color: BoColors.text)),
+                                  ),
+                                  const Icon(Icons.chevron_right_rounded, color: BoColors.muted),
+                                ]),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (dish == null || !context.mounted) return;
+    Navigator.push(context, MaterialPageRoute(builder: (_) => AddDishesScreen(fromMenu: dish)));
   }
 
   Future<void> _editBox(BuildContext context, Map<String, dynamic> box, String from, String to, int boxes,

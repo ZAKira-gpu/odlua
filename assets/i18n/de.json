@@ -2525,5 +2525,11 @@
   "ts_confirm_picked": "Ich habe sie abgeholt",
   "ts_confirm_delivered": "Ich habe meine Bestellung erhalten",
   "ts_confirm_receipt_msg": "Bestätigen, dass du deine Bestellung hast? Damit ist sie abgeschlossen.",
-  "ts_confirm": "Bestätigen"
+  "ts_confirm": "Bestätigen",
+  "ts_share_how": "Was möchtest du teilen?",
+  "ts_share_from_menu": "Aus meinem Menü wählen",
+  "ts_share_from_menu_sub": "Foto, Name und Allergene werden übernommen",
+  "ts_share_add_new": "Etwas Neues hinzufügen",
+  "ts_share_add_new_sub": "Neuen Share-Beitrag erstellen",
+  "ts_share_pick_dish": "Welches Gericht möchtest du teilen?"
 }

@@ -2525,5 +2525,11 @@
   "ts_confirm_picked": "I picked it up",
   "ts_confirm_delivered": "I received my order",
   "ts_confirm_receipt_msg": "Confirm that you have your order? This completes it.",
-  "ts_confirm": "Confirm"
+  "ts_confirm": "Confirm",
+  "ts_share_how": "What do you want to share?",
+  "ts_share_from_menu": "Choose from my menu",
+  "ts_share_from_menu_sub": "Photo, name and allergens are filled in for you",
+  "ts_share_add_new": "Add something new",
+  "ts_share_add_new_sub": "Start an empty Share post",
+  "ts_share_pick_dish": "Which dish do you want to share?"
 }

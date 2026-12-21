@@ -2530,5 +2530,11 @@
   "ts_confirm_picked": "استلمت الطلب",
   "ts_confirm_delivered": "وصلني طلبي",
   "ts_confirm_receipt_msg": "هل تؤكد أنك استلمت طلبك؟ سيتم إكمال الطلب.",
-  "ts_confirm": "تأكيد"
+  "ts_confirm": "تأكيد",
+  "ts_share_how": "ماذا تريد أن تشارك؟",
+  "ts_share_from_menu": "اختر من قائمتي",
+  "ts_share_from_menu_sub": "تُملأ الصورة والاسم ومسببات الحساسية تلقائيًا",
+  "ts_share_add_new": "أضف شيئًا جديدًا",
+  "ts_share_add_new_sub": "ابدأ منشور مشاركة جديدًا",
+  "ts_share_pick_dish": "أي طبق تريد مشاركته؟"
 }
