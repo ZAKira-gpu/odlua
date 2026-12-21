@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────
 
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:odlua/utils/helpers/scroll_visibility.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -533,8 +534,6 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
         final screens = cubit.screens;
 
         return Scaffold(
-          // Tabs stay alive: switching back is instant and keeps the scroll
-          // position. A tab is only built the first time it is opened.
           body: IndexedStack(
             index: i == 2 ? 0 : i,
             children: [
@@ -542,8 +541,7 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
                 t == 2 || !_visited.contains(t) ? const SizedBox.shrink() : screens[t],
             ],
           ),
-          // Fixed bar (no resize while scrolling = no jank).
-          bottomNavigationBar: _FoodNavBar(
+          bottomNavigationBar: _GlassNavBar(
             index: i,
             isDark: isDark,
             items: [
@@ -572,10 +570,11 @@ class _NavSpec {
   const _NavSpec(this.icon, this.activeIcon, this.label);
 }
 
-/// Warm, food-app style bottom bar: cream paper, a soft saffron "plate"
-/// that glides to the selected tab, and a raised saffron add button.
-class _FoodNavBar extends StatelessWidget {
-  const _FoodNavBar({
+/// Floating frosted-glass pill bar (Revolut style): detached from the screen
+/// edges, blurred translucent background, a solid pill that glides to the
+/// selected tab.
+class _GlassNavBar extends StatelessWidget {
+  const _GlassNavBar({
     required this.index,
     required this.isDark,
     required this.items,
@@ -587,82 +586,98 @@ class _FoodNavBar extends StatelessWidget {
   final List<_NavSpec> items;
   final ValueChanged<int> onTap;
 
-  static const _green = Color(0xFF173B2F);
-  static const _saffron = Color(0xFFF4B14C);
-  static const _plate = Color(0xFFFBEFD6);
-  static const _muted = Color(0xFF8A968F);
-  static const _dur = Duration(milliseconds: 320);
-  static const _curve = Curves.easeOutCubic;
+  static const green = Color(0xFF173B2F);
+  static const saffron = Color(0xFFF4B14C);
+  static const _dur = Duration(milliseconds: 380);
+  static const _curve = Curves.easeOutQuart;
 
   @override
   Widget build(BuildContext context) {
-    final bg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final plate = isDark ? Colors.white.withValues(alpha: 0.10) : _plate;
-    final active = isDark ? Colors.white : _green;
+    final glass = isDark
+        ? const Color(0xFF111827).withValues(alpha: 0.72)
+        : Colors.white.withValues(alpha: 0.78);
+    final edge = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : Colors.white.withValues(alpha: 0.9);
+    final pill = isDark ? Colors.white : green;
+    final onPill = isDark ? green : Colors.white;
+    final idle = isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5E6B64);
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final slot = c.maxWidth / items.length;
-              const plateW = 64.0;
-              final showPlate = index != 2;
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  // Gliding plate behind the selected icon + label.
-                  AnimatedPositionedDirectional(
-                    duration: _dur,
-                    curve: _curve,
-                    start: (showPlate ? index : 0) * slot + (slot - plateW) / 2,
-                    top: 6,
-                    width: plateW,
-                    height: 52,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 160),
-                      opacity: showPlate ? 1 : 0,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: plate,
-                          borderRadius: BorderRadius.circular(18),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset > 0 ? bottomInset : 14),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+              blurRadius: 30,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(32),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            child: Container(
+              height: 66,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: glass,
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(color: edge, width: 1),
+              ),
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final slot = c.maxWidth / items.length;
+                  final onTab = index != 2;
+                  return Stack(
+                    children: [
+                      // Gliding selection pill.
+                      AnimatedPositionedDirectional(
+                        duration: _dur,
+                        curve: _curve,
+                        start: (onTab ? index : 0) * slot,
+                        top: 0,
+                        bottom: 0,
+                        width: slot,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          opacity: onTab ? 1 : 0,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: pill,
+                              borderRadius: BorderRadius.circular(26),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      for (var t = 0; t < items.length; t++)
-                        Expanded(
-                          child: t == 2
-                              ? _AddButton(label: items[t].label, onTap: () => onTap(2))
-                              : _NavItem(
-                                  spec: items[t],
-                                  selected: t == index,
-                                  activeColor: active,
-                                  onTap: () {
-                                    if (t != index) HapticFeedback.selectionClick();
-                                    onTap(t);
-                                  },
-                                ),
-                        ),
+                      Row(
+                        children: [
+                          for (var t = 0; t < items.length; t++)
+                            Expanded(
+                              child: t == 2
+                                  ? _AddButton(label: items[t].label, onTap: () => onTap(2))
+                                  : _NavItem(
+                                      spec: items[t],
+                                      selected: t == index,
+                                      selectedColor: onPill,
+                                      idleColor: idle,
+                                      onTap: () {
+                                        if (t != index) HapticFeedback.selectionClick();
+                                        onTap(t);
+                                      },
+                                    ),
+                            ),
+                        ],
+                      ),
                     ],
-                  ),
-                ],
-              );
-            },
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
@@ -674,18 +689,20 @@ class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.spec,
     required this.selected,
-    required this.activeColor,
+    required this.selectedColor,
+    required this.idleColor,
     required this.onTap,
   });
 
   final _NavSpec spec;
   final bool selected;
-  final Color activeColor;
+  final Color selectedColor;
+  final Color idleColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? activeColor : _FoodNavBar._muted;
+    final color = selected ? selectedColor : idleColor;
     return Semantics(
       button: true,
       selected: selected,
@@ -694,41 +711,32 @@ class _NavItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              transitionBuilder: (child, anim) => ScaleTransition(
-                scale: Tween(begin: 0.8, end: 1.0).animate(
-                    CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
-                child: FadeTransition(opacity: anim, child: child),
-              ),
-              child: Icon(
-                selected ? spec.activeIcon : spec.icon,
-                key: ValueKey(selected),
-                size: 25,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 220),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.1,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: color,
+        child: TweenAnimationBuilder<Color?>(
+          duration: const Duration(milliseconds: 260),
+          tween: ColorTween(end: color),
+          builder: (context, c, _) => Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(selected ? spec.activeIcon : spec.icon, size: 23, color: c),
+              const SizedBox(height: 2),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    spec.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.1,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: c,
+                    ),
                   ),
-                  child: Text(spec.label, maxLines: 1),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -764,24 +772,17 @@ class _AddButtonState extends State<_AddButton> {
         },
         child: Center(
           child: AnimatedScale(
-            scale: _down ? 0.9 : 1,
+            scale: _down ? 0.88 : 1,
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOut,
             child: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: _FoodNavBar._saffron,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                    color: _FoodNavBar._saffron.withValues(alpha: 0.45),
-                    blurRadius: 14,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
+              width: 46,
+              height: 46,
+              decoration: const BoxDecoration(
+                color: _GlassNavBar.saffron,
+                shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.add_rounded, color: _FoodNavBar._green, size: 30),
+              child: const Icon(Icons.add_rounded, color: _GlassNavBar.green, size: 28),
             ),
           ),
         ),
