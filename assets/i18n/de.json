@@ -2501,5 +2501,6 @@
   "unfollow_q": "{} nicht mehr folgen?",
   "my_followers": "Meine Follower",
   "no_followers": "Noch keine Follower. Teile deine Seite und poste Stories, damit Kunden dir folgen können.",
-  "following_count": {"zero":"Du folgst {} Anbietern","one":"Du folgst {} Anbieter","other":"Du folgst {} Anbietern"}
+  "following_count": {"zero":"Du folgst {} Anbietern","one":"Du folgst {} Anbieter","other":"Du folgst {} Anbietern"},
+  "remember_me": "Angemeldet bleiben"
 }

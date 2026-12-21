@@ -16,6 +16,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:odlua/app.dart';
+import 'package:odlua/layout/authentication/widgets/saved_login.dart';
 import 'package:odlua/layout/authentication/email_verification_screen.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
@@ -407,6 +408,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen>
       );
 
       final User user = emailUserCredential.user!;
+      await SavedLogin.save(remember: true, email: email, password: password);
       DebugHelper.log(
           'Step 1: Email/password account created for UID: ${user.uid}');
 

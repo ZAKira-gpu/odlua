@@ -15,7 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
-import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
+import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
+import 'package:odlua/layout/authentication/widgets/saved_login.dart';
 import '../../email_verification_screen.dart';
 import '../../otp_verification_screen.dart';
 import '../../widgets/auth_widgets.dart';
@@ -39,6 +40,7 @@ class _SignupFormState extends State<SignupForm> {
   final _nameFocus = FocusNode();
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
+  final _phoneFocus = FocusNode();
 
   final _basicInfoKey = GlobalKey();
   final _termsKey = GlobalKey();
@@ -63,6 +65,7 @@ class _SignupFormState extends State<SignupForm> {
     _nameFocus.dispose();
     _emailFocus.dispose();
     _passwordFocus.dispose();
+    _phoneFocus.dispose();
     super.dispose();
   }
 
@@ -250,6 +253,7 @@ class _SignupFormState extends State<SignupForm> {
         password: password,
       );
       createdUser = emailCred.user!;
+      await SavedLogin.save(remember: true, email: email, password: password);
       await createdUser.linkWithCredential(credential);
 
       final firstName = name.isNotEmpty ? name.split(' ').first : '';
@@ -334,21 +338,10 @@ class _SignupFormState extends State<SignupForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
+          AuthCard(
             key: _basicInfoKey,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 20,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Column(
+            child: AutofillGroup(
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 1. Display name
@@ -357,6 +350,8 @@ class _SignupFormState extends State<SignupForm> {
                   hintText: 'enter_full_name'.tr(),
                   controller: _nameController,
                   focusNode: _nameFocus,
+                  autofillHints: const [AutofillHints.name],
+                  onSubmitted: (_) => _emailFocus.requestFocus(),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'signup_err_name'.tr();
@@ -374,6 +369,8 @@ class _SignupFormState extends State<SignupForm> {
                   keyboardType: TextInputType.emailAddress,
                   controller: _emailController,
                   focusNode: _emailFocus,
+                  autofillHints: const [AutofillHints.email],
+                  onSubmitted: (_) => _phoneFocus.requestFocus(),
                   onChanged: (_) {
                     if (_emailServerError != null) {
                       setState(() => _emailServerError = null);
@@ -399,22 +396,22 @@ class _SignupFormState extends State<SignupForm> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.blue.shade200),
+                    color: SpTint.discover.bg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: SpTint.discover.shape),
                   ),
                   child: Row(
                     children: [
                       Icon(Icons.mark_email_read_outlined,
-                          color: Colors.blue.shade700, size: 18),
+                          color: SpColors.verified, size: 18),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'email_verification_will_be_sent'.tr(),
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: Colors.blue.shade700,
-                            fontWeight: FontWeight.w500,
+                            color: SpColors.green,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -431,26 +428,30 @@ class _SignupFormState extends State<SignupForm> {
                       'phone_sms_label'.tr(),
                       style: TextStyle(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey.shade700,
+                        fontWeight: FontWeight.w700,
+                        color: SpColors.text2,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Directionality(
                       textDirection: ui.TextDirection.ltr,
                       child: IntlPhoneField(
+                        focusNode: _phoneFocus,
+                        textInputAction: TextInputAction.next,
+                        onSubmitted: (_) => _passwordFocus.requestFocus(),
+                        cursorColor: SpColors.green,
                         initialCountryCode: 'DE',
                         keyboardType: TextInputType.phone,
                         disableLengthCheck: false,
                         textAlign: isRtl ? TextAlign.left : TextAlign.start,
                         style: const TextStyle(
-                          color: Colors.black87,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
+                          color: SpColors.green,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
                         ),
                         decoration: InputDecoration(
                           hintText: '170 1234567',
-                          hintStyle: TextStyle(color: Colors.grey.shade400),
+                          hintStyle: TextStyle(color: SpColors.text2.withValues(alpha: 0.55)),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -458,21 +459,21 @@ class _SignupFormState extends State<SignupForm> {
                             borderRadius: BorderRadius.circular(16),
                             borderSide: BorderSide(
                               color: (_submitted && _phoneErrorText != null)
-                                  ? Colors.red
-                                  : Colors.grey.shade300,
+                                  ? SpColors.danger
+                                  : SpColors.line,
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide(color: mainColor, width: 2),
+                            borderSide: const BorderSide(color: SpColors.green, width: 1.6),
                           ),
                           errorBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(16),
                             borderSide:
-                                const BorderSide(color: Colors.red, width: 1.5),
+                                const BorderSide(color: SpColors.danger, width: 1.5),
                           ),
                           filled: true,
-                          fillColor: Colors.grey.shade50,
+                          fillColor: SpColors.paper,
                           contentPadding: const EdgeInsets.symmetric(
                               vertical: 16, horizontal: 16),
                           counterText: '',
@@ -505,7 +506,7 @@ class _SignupFormState extends State<SignupForm> {
                         invalidNumberMessage: 'signup_err_phone_invalid'.tr(),
                         dropdownIconPosition: IconPosition.trailing,
                         dropdownIcon: Icon(Icons.arrow_drop_down,
-                            color: Colors.grey.shade600),
+                            color: SpColors.text2),
                         showDropdownIcon: true,
                         flagsButtonPadding: const EdgeInsets.only(left: 12),
                         dropdownDecoration: BoxDecoration(
@@ -519,7 +520,7 @@ class _SignupFormState extends State<SignupForm> {
                         child: Text(
                           _phoneErrorText!,
                           style: const TextStyle(
-                            color: Colors.red,
+                            color: SpColors.danger,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
@@ -537,6 +538,12 @@ class _SignupFormState extends State<SignupForm> {
                   controller: _passwordController,
                   focusNode: _passwordFocus,
                   obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.newPassword],
+                  onSubmitted: (_) {
+                    FocusScope.of(context).unfocus();
+                    if (!_isLoading) _registerUser();
+                  },
                   validator: (value) {
                     if (value == null || value.trim().length < 8) {
                       return 'signup_err_password_short'.tr();
@@ -548,7 +555,7 @@ class _SignupFormState extends State<SignupForm> {
                       _obscurePassword
                           ? Icons.visibility_off_rounded
                           : Icons.visibility_rounded,
-                      color: Colors.grey,
+                      color: SpColors.text2,
                     ),
                     onPressed: () {
                       setState(() {
@@ -561,9 +568,10 @@ class _SignupFormState extends State<SignupForm> {
                 const SizedBox(height: 8),
                 Text(
                   'password_min_hint'.tr(),
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  style: const TextStyle(fontSize: 13, color: SpColors.text2),
                 ),
               ],
+            ),
             ),
           ),
           const SizedBox(height: 20),
@@ -573,23 +581,16 @@ class _SignupFormState extends State<SignupForm> {
             key: _termsKey,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
+              color: SpColors.paper,
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: (_submitted && !_agreeToTerms)
-                    ? Colors.red
+                    ? SpColors.danger
                     : (_agreeToTerms
-                        ? mainColor.withValues(alpha: 0.35)
-                        : Colors.grey.shade300),
+                        ? SpColors.green.withValues(alpha: 0.4)
+                        : SpColors.line),
                 width: 1.5,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -604,7 +605,8 @@ class _SignupFormState extends State<SignupForm> {
                           _agreeToTerms = value ?? false;
                         });
                       },
-                      activeColor: mainColor,
+                      activeColor: SpColors.green,
+                      side: const BorderSide(color: SpColors.text2, width: 1.4),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(5),
                       ),
@@ -616,7 +618,7 @@ class _SignupFormState extends State<SignupForm> {
                         child: RichText(
                           text: TextSpan(
                             style: const TextStyle(
-                              color: Colors.black87,
+                              color: SpColors.text2,
                               fontSize: 13.5,
                               height: 1.55,
                               fontWeight: FontWeight.w500,
@@ -626,7 +628,7 @@ class _SignupFormState extends State<SignupForm> {
                               TextSpan(
                                 text: 'terms_of_use'.tr(),
                                 style: TextStyle(
-                                  color: mainColor,
+                                  color: SpColors.green,
                                   fontWeight: FontWeight.bold,
                                   decoration: TextDecoration.underline,
                                 ),
@@ -639,7 +641,7 @@ class _SignupFormState extends State<SignupForm> {
                               TextSpan(
                                 text: 'privacy_policy'.tr(),
                                 style: TextStyle(
-                                  color: mainColor,
+                                  color: SpColors.green,
                                   fontWeight: FontWeight.bold,
                                   decoration: TextDecoration.underline,
                                 ),
@@ -662,7 +664,7 @@ class _SignupFormState extends State<SignupForm> {
                     child: Text(
                       'signup_err_checkbox'.tr(),
                       style: const TextStyle(
-                        color: Colors.red,
+                        color: SpColors.danger,
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                       ),
@@ -678,14 +680,14 @@ class _SignupFormState extends State<SignupForm> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.shade200),
+                color: SpTint.taste.bg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: SpTint.taste.shape),
               ),
               child: Text(
                 _networkErrorText!,
                 style: TextStyle(
-                  color: Colors.red.shade700,
+                  color: SpColors.danger,
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                 ),

@@ -2501,5 +2501,6 @@
   "unfollow_q": "Unfollow {}?",
   "my_followers": "My followers",
   "no_followers": "No followers yet. Share your page and post stories so customers can follow you.",
-  "following_count": {"zero":"Following {} sellers","one":"Following {} seller","other":"Following {} sellers"}
+  "following_count": {"zero":"Following {} sellers","one":"Following {} seller","other":"Following {} sellers"},
+  "remember_me": "Remember me"
 }
