@@ -13,7 +13,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:iconsax/iconsax.dart';
 import 'package:odlua/layout/authentication/login/login.dart';
 import 'package:odlua/layout/authentication/email_verification_screen.dart';
 import 'package:odlua/layout/authentication/widgets/terms_consent_screen.dart';
@@ -529,207 +528,260 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
         final cubit = OdluaCubit.get(context);
         final isGuest = FirebaseAuth.instance.currentUser == null;
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final barBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFFFFDF8);
-        final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFEDE3C8);
         final i = cubit.currentIndex;
+        if (i != 2) _visited.add(i);
+        final screens = cubit.screens;
 
         return Scaffold(
-          body: cubit.screens[i],
-          bottomNavigationBar: HideOnScroll(
-            fromTop: false,
-            child: Container(
-              decoration: BoxDecoration(
-                color: barBg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border(top: BorderSide(color: borderColor)),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF173B2F).withValues(alpha: 0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, -6),
-                  ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: SizedBox(
-                  height: 68,
-                  child: Row(
-                    children: [
-                      _buildNavItem(
-                        index: 0,
-                        currentIndex: i,
-                        isDark: isDark,
-                        icon: Iconsax.home_2,
-                        activeIcon: Iconsax.home_15,
-                        label: 'Home'.tr(),
-                        onTap: () => _onTabTapped(0, cubit, state, isGuest),
-                      ),
-                      _buildNavItem(
-                        index: 1,
-                        currentIndex: i,
-                        isDark: isDark,
-                        icon: Iconsax.discover_1,
-                        activeIcon: Iconsax.discover5,
-                        label: 'Explore'.tr(),
-                        onTap: () => _onTabTapped(1, cubit, state, isGuest),
-                      ),
-                      _buildCenterActionButton(
-                        context: context,
-                        onTap: () => _onTabTapped(2, cubit, state, isGuest),
-                      ),
-                      _buildNavItem(
-                        index: 3,
-                        currentIndex: i,
-                        isDark: isDark,
-                        icon: cubit.isSeller ? Iconsax.shop : Iconsax.receipt_2,
-                        activeIcon: cubit.isSeller ? Iconsax.shop5 : Iconsax.receipt_25,
-                        label: cubit.isSeller ? 'Dashboard'.tr() : 'activity'.tr(),
-                        onTap: () => _onTabTapped(3, cubit, state, isGuest),
-                      ),
-                      _buildNavItem(
-                        index: 4,
-                        currentIndex: i,
-                        isDark: isDark,
-                        icon: Iconsax.user,
-                        activeIcon: Iconsax.profile_circle5,
-                        label: 'Profile'.tr(),
-                        onTap: () => _onTabTapped(4, cubit, state, isGuest),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          // Tabs stay alive: switching back is instant and keeps the scroll
+          // position. A tab is only built the first time it is opened.
+          body: IndexedStack(
+            index: i == 2 ? 0 : i,
+            children: [
+              for (var t = 0; t < screens.length; t++)
+                t == 2 || !_visited.contains(t) ? const SizedBox.shrink() : screens[t],
+            ],
+          ),
+          // Fixed bar (no resize while scrolling = no jank).
+          bottomNavigationBar: _FoodNavBar(
+            index: i,
+            isDark: isDark,
+            items: [
+              _NavSpec(Icons.home_outlined, Icons.home_rounded, 'Home'.tr()),
+              _NavSpec(Icons.restaurant_menu_outlined, Icons.restaurant_menu_rounded, 'Explore'.tr()),
+              _NavSpec(Icons.add_rounded, Icons.add_rounded, 'Add'.tr()),
+              cubit.isSeller
+                  ? _NavSpec(Icons.storefront_outlined, Icons.storefront_rounded, 'Dashboard'.tr())
+                  : _NavSpec(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'activity'.tr()),
+              _NavSpec(Icons.person_outline_rounded, Icons.person_rounded, 'Profile'.tr()),
+            ],
+            onTap: (t) => _onTabTapped(t, cubit, state, isGuest),
           ),
         );
       },
     );
   }
 
+  final Set<int> _visited = {0};
+}
+
+class _NavSpec {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  const _NavSpec(this.icon, this.activeIcon, this.label);
+}
+
+/// Warm, food-app style bottom bar: cream paper, a soft saffron "plate"
+/// that glides to the selected tab, and a raised saffron add button.
+class _FoodNavBar extends StatelessWidget {
+  const _FoodNavBar({
+    required this.index,
+    required this.isDark,
+    required this.items,
+    required this.onTap,
+  });
+
+  final int index;
+  final bool isDark;
+  final List<_NavSpec> items;
+  final ValueChanged<int> onTap;
+
   static const _green = Color(0xFF173B2F);
   static const _saffron = Color(0xFFF4B14C);
-  static const _muted = Color(0xFF7A8A82);
+  static const _plate = Color(0xFFFBEFD6);
+  static const _muted = Color(0xFF8A968F);
+  static const _dur = Duration(milliseconds: 320);
+  static const _curve = Curves.easeOutCubic;
 
-  Widget _buildNavItem({
-    required int index,
-    required int currentIndex,
-    required bool isDark,
-    required IconData icon,
-    required IconData activeIcon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    final sel = currentIndex == index;
-    final activeColor = isDark ? Colors.white : _green;
+  @override
+  Widget build(BuildContext context) {
+    final bg = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final plate = isDark ? Colors.white.withValues(alpha: 0.10) : _plate;
+    final active = isDark ? Colors.white : _green;
 
-    return Expanded(
-      child: Semantics(
-        button: true,
-        selected: sel,
-        label: label,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 32,
-          highlightShape: BoxShape.circle,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Pill behind the active icon, with a small saffron dot.
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                width: sel ? 56 : 40,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: sel ? (isDark ? Colors.white.withValues(alpha: 0.12) : _green) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.none,
-                  children: [
-                    AnimatedScale(
-                      scale: sel ? 1.08 : 1,
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutBack,
-                      child: Icon(
-                        sel ? activeIcon : icon,
-                        size: 22,
-                        color: sel ? Colors.white : _muted,
-                      ),
-                    ),
-                    if (sel)
-                      const PositionedDirectional(
-                        top: 5,
-                        end: 11,
-                        child: SizedBox(
-                          width: 6,
-                          height: 6,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(color: _saffron, shape: BoxShape.circle),
-                          ),
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final slot = c.maxWidth / items.length;
+              const plateW = 64.0;
+              final showPlate = index != 2;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // Gliding plate behind the selected icon + label.
+                  AnimatedPositionedDirectional(
+                    duration: _dur,
+                    curve: _curve,
+                    start: (showPlate ? index : 0) * slot + (slot - plateW) / 2,
+                    top: 6,
+                    width: plateW,
+                    height: 52,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 160),
+                      opacity: showPlate ? 1 : 0,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: plate,
+                          borderRadius: BorderRadius.circular(18),
                         ),
                       ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 200),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: sel ? FontWeight.w800 : FontWeight.w500,
-                      color: sel ? activeColor : _muted,
-                      letterSpacing: -0.1,
                     ),
-                    child: Text(label, maxLines: 1),
                   ),
-                ),
-              ),
-            ],
+                  Row(
+                    children: [
+                      for (var t = 0; t < items.length; t++)
+                        Expanded(
+                          child: t == 2
+                              ? _AddButton(label: items[t].label, onTap: () => onTap(2))
+                              : _NavItem(
+                                  spec: items[t],
+                                  selected: t == index,
+                                  activeColor: active,
+                                  onTap: () {
+                                    if (t != index) HapticFeedback.selectionClick();
+                                    onTap(t);
+                                  },
+                                ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildCenterActionButton({
-    required BuildContext context,
-    required VoidCallback onTap,
-  }) {
-    final isCompact = MediaQuery.sizeOf(context).width < 360;
-    final size = isCompact ? 50.0 : 56.0;
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.spec,
+    required this.selected,
+    required this.activeColor,
+    required this.onTap,
+  });
 
+  final _NavSpec spec;
+  final bool selected;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? activeColor : _FoodNavBar._muted;
     return Semantics(
       button: true,
-      label: 'Add'.tr(),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: isCompact ? 4 : 8),
-        child: Transform.translate(
-          offset: const Offset(0, -14),
-          child: GestureDetector(
-            onTap: onTap,
+      selected: selected,
+      label: spec.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              transitionBuilder: (child, anim) => ScaleTransition(
+                scale: Tween(begin: 0.8, end: 1.0).animate(
+                    CurvedAnimation(parent: anim, curve: Curves.easeOutBack)),
+                child: FadeTransition(opacity: anim, child: child),
+              ),
+              child: Icon(
+                selected ? spec.activeIcon : spec.icon,
+                key: ValueKey(selected),
+                size: 25,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 220),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                  ),
+                  child: Text(spec.label, maxLines: 1),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddButton extends StatefulWidget {
+  const _AddButton({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_AddButton> createState() => _AddButtonState();
+}
+
+class _AddButtonState extends State<_AddButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          widget.onTap();
+        },
+        child: Center(
+          child: AnimatedScale(
+            scale: _down ? 0.9 : 1,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
             child: Container(
-              width: size,
-              height: size,
+              width: 50,
+              height: 50,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _green,
-                border: Border.all(color: _saffron, width: 3),
+                color: _FoodNavBar._saffron,
+                borderRadius: BorderRadius.circular(18),
                 boxShadow: [
                   BoxShadow(
-                    color: _green.withValues(alpha: 0.30),
+                    color: _FoodNavBar._saffron.withValues(alpha: 0.45),
                     blurRadius: 14,
-                    offset: const Offset(0, 6),
+                    offset: const Offset(0, 5),
                   ),
                 ],
               ),
-              child: Icon(Icons.add_rounded, color: Colors.white, size: isCompact ? 26 : 30),
+              child: const Icon(Icons.add_rounded, color: _FoodNavBar._green, size: 30),
             ),
           ),
         ),
