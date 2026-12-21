@@ -7,7 +7,6 @@
 // ─────────────────────────────────────────
 
 import 'dart:async';
-import 'dart:ui' as ui;
 import 'package:odlua/utils/helpers/scroll_visibility.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -587,9 +586,7 @@ class _NavSpec {
   const _NavSpec(this.icon, this.activeIcon, this.label);
 }
 
-/// Floating frosted-glass pill bar (Revolut style): detached from the screen
-/// edges, blurred translucent background, a solid pill that glides to the
-/// selected tab.
+/// Simple flat bottom bar: full width, thin top line, selected tab in green.
 class _GlassNavBar extends StatelessWidget {
   const _GlassNavBar({
     required this.index,
@@ -610,99 +607,47 @@ class _GlassNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final glass = isDark
-        ? const Color(0xFF111827).withValues(alpha: 0.72)
-        : Colors.white.withValues(alpha: 0.78);
-    final edge = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.white.withValues(alpha: 0.9);
-    final pill = isDark ? Colors.white : green;
-    final onPill = isDark ? green : Colors.white;
-    final idle = isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5E6B64);
-    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final bar = isDark ? const Color(0xFF111827) : Colors.white;
+    final line = isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFEDE3C8);
+    final active = isDark ? Colors.white : green;
+    final idle = isDark ? Colors.white.withValues(alpha: 0.55) : const Color(0xFF8A968F);
 
     return ValueListenableBuilder<bool>(
       valueListenable: navBarsVisible,
-      builder: (context, expanded, _) => Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset > 0 ? bottomInset : 14),
-      child: DecoratedBox(
+      builder: (context, expanded, _) => Container(
+        // Flat, full-width bar: no floating, no rounded corners, no shadow.
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(32),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
-              blurRadius: 30,
-              offset: const Offset(0, 10),
-            ),
-          ],
+          color: bar,
+          border: Border(top: BorderSide(color: line, width: 1)),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(32),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-            child: AnimatedContainer(
-              duration: _dur,
-              curve: _curve,
-              height: expanded ? 66 : 54,
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: glass,
-                borderRadius: BorderRadius.circular(32),
-                border: Border.all(color: edge, width: 1),
-              ),
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  final slot = c.maxWidth / items.length;
-                  final onTab = index != 2;
-                  return Stack(
-                    children: [
-                      // Gliding selection pill.
-                      AnimatedPositionedDirectional(
-                        duration: _dur,
-                        curve: _curve,
-                        start: (onTab ? index : 0) * slot,
-                        top: 0,
-                        bottom: 0,
-                        width: slot,
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 180),
-                          opacity: onTab ? 1 : 0,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: pill,
-                              borderRadius: BorderRadius.circular(26),
-                            ),
+        child: SafeArea(
+          top: false,
+          child: AnimatedContainer(
+            duration: _dur,
+            curve: _curve,
+            height: expanded ? 62 : 50,
+            child: Row(
+              children: [
+                for (var t = 0; t < items.length; t++)
+                  Expanded(
+                    child: t == 2
+                        ? _AddButton(label: items[t].label, onTap: () => onTap(2))
+                        : _NavItem(
+                            spec: items[t],
+                            expanded: expanded,
+                            selected: t == index,
+                            selectedColor: active,
+                            idleColor: idle,
+                            onTap: () {
+                              if (t != index) HapticFeedback.selectionClick();
+                              onTap(t);
+                            },
                           ),
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          for (var t = 0; t < items.length; t++)
-                            Expanded(
-                              child: t == 2
-                                  ? _AddButton(label: items[t].label, onTap: () => onTap(2))
-                                  : _NavItem(
-                                      spec: items[t],
-                                      expanded: expanded,
-                                      selected: t == index,
-                                      selectedColor: onPill,
-                                      idleColor: idle,
-                                      onTap: () {
-                                        if (t != index) HapticFeedback.selectionClick();
-                                        onTap(t);
-                                      },
-                                    ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
-              ),
+                  ),
+              ],
             ),
           ),
         ),
-      ),
       ),
     );
   }
