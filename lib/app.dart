@@ -534,12 +534,15 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
         final screens = cubit.screens;
 
         return Scaffold(
-          body: IndexedStack(
-            index: i == 2 ? 0 : i,
-            children: [
-              for (var t = 0; t < screens.length; t++)
-                t == 2 || !_visited.contains(t) ? const SizedBox.shrink() : screens[t],
-            ],
+          body: NotificationListener<ScrollUpdateNotification>(
+            onNotification: _onAnyScroll,
+            child: IndexedStack(
+              index: i == 2 ? 0 : i,
+              children: [
+                for (var t = 0; t < screens.length; t++)
+                  t == 2 || !_visited.contains(t) ? const SizedBox.shrink() : screens[t],
+              ],
+            ),
           ),
           bottomNavigationBar: _GlassNavBar(
             index: i,
@@ -561,6 +564,20 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
   }
 
   final Set<int> _visited = {0};
+
+  /// Scrolling down hides the tab labels, scrolling up shows them again.
+  bool _onAnyScroll(ScrollUpdateNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final d = n.scrollDelta ?? 0;
+    if (n.metrics.pixels <= 8) {
+      navBarsVisible.value = true;
+    } else if (d > 4) {
+      navBarsVisible.value = false;
+    } else if (d < -4) {
+      navBarsVisible.value = true;
+    }
+    return false;
+  }
 }
 
 class _NavSpec {
@@ -604,7 +621,9 @@ class _GlassNavBar extends StatelessWidget {
     final idle = isDark ? Colors.white.withValues(alpha: 0.62) : const Color(0xFF5E6B64);
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    return Padding(
+    return ValueListenableBuilder<bool>(
+      valueListenable: navBarsVisible,
+      builder: (context, expanded, _) => Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, bottomInset > 0 ? bottomInset : 14),
       child: DecoratedBox(
         decoration: BoxDecoration(
@@ -621,8 +640,10 @@ class _GlassNavBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(32),
           child: BackdropFilter(
             filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-            child: Container(
-              height: 66,
+            child: AnimatedContainer(
+              duration: _dur,
+              curve: _curve,
+              height: expanded ? 66 : 54,
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 color: glass,
@@ -662,6 +683,7 @@ class _GlassNavBar extends StatelessWidget {
                                   ? _AddButton(label: items[t].label, onTap: () => onTap(2))
                                   : _NavItem(
                                       spec: items[t],
+                                      expanded: expanded,
                                       selected: t == index,
                                       selectedColor: onPill,
                                       idleColor: idle,
@@ -681,6 +703,7 @@ class _GlassNavBar extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -688,6 +711,7 @@ class _GlassNavBar extends StatelessWidget {
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.spec,
+    required this.expanded,
     required this.selected,
     required this.selectedColor,
     required this.idleColor,
@@ -695,6 +719,7 @@ class _NavItem extends StatelessWidget {
   });
 
   final _NavSpec spec;
+  final bool expanded;
   final bool selected;
   final Color selectedColor;
   final Color idleColor;
@@ -718,19 +743,30 @@ class _NavItem extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(selected ? spec.activeIcon : spec.icon, size: 23, color: c),
-              const SizedBox(height: 2),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    spec.label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.1,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: c,
+              ClipRect(
+                child: AnimatedAlign(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  heightFactor: expanded ? 1 : 0,
+                  child: AnimatedOpacity(
+                    duration: Duration(milliseconds: expanded ? 260 : 140),
+                    opacity: expanded ? 1 : 0,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 2, 2, 0),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          spec.label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.1,
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            color: c,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
