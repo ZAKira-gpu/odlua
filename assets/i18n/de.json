@@ -2496,5 +2496,10 @@
   "story_sellers_only": "Stories sind nur für freigegebene Anbieter.",
   "slr_followers": {"zero":"{} Follower","one":"{} Follower","other":"{} Follower"},
   "following_tab": "Gefolgt",
-  "no_following": "Du folgst noch keinem Anbieter. Tippe auf einer Anbieterseite auf „Folgen“, um von neuen Stories und besonderen Tagen zu erfahren."
+  "no_following": "Du folgst noch keinem Anbieter. Tippe auf einer Anbieterseite auf „Folgen“, um von neuen Stories und besonderen Tagen zu erfahren.",
+  "unfollow": "Nicht mehr folgen",
+  "unfollow_q": "{} nicht mehr folgen?",
+  "my_followers": "Meine Follower",
+  "no_followers": "Noch keine Follower. Teile deine Seite und poste Stories, damit Kunden dir folgen können.",
+  "following_count": {"zero":"Du folgst {} Anbietern","one":"Du folgst {} Anbieter","other":"Du folgst {} Anbietern"}
 }

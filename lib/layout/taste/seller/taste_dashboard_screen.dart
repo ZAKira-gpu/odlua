@@ -15,6 +15,7 @@ import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
 import 'package:odlua/layout/taste/kitchen_page.dart';
+import 'package:odlua/layout/follow/follow_list_screen.dart';
 import 'package:odlua/layout/taste/seller/new_order_alert_screen.dart';
 import 'package:odlua/layout/taste/seller/seller_order_details_screen.dart';
 import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
@@ -149,6 +150,16 @@ class _TasteDashboardScreenState extends State<TasteDashboardScreen> {
               ],
             ),
           ),
+          BoCircleButton(
+            icon: Icons.people_outline_rounded,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) =>
+                      const FollowListScreen(mode: FollowListMode.followers)),
+            ),
+          ),
+          const SizedBox(width: 8),
           BoCircleButton(
             icon: Icons.edit_outlined,
             onTap: () => Navigator.push(

@@ -2496,5 +2496,10 @@
   "story_sellers_only": "Les stories sont réservées aux vendeurs validés.",
   "slr_followers": {"zero":"{} abonné","one":"{} abonné","other":"{} abonnés"},
   "following_tab": "Abonnements",
-  "no_following": "Vous ne suivez encore aucun vendeur. Touchez « Suivre » sur la page d'un vendeur pour être informé des nouvelles stories et des jours spéciaux."
+  "no_following": "Vous ne suivez encore aucun vendeur. Touchez « Suivre » sur la page d'un vendeur pour être informé des nouvelles stories et des jours spéciaux.",
+  "unfollow": "Ne plus suivre",
+  "unfollow_q": "Ne plus suivre {} ?",
+  "my_followers": "Mes abonnés",
+  "no_followers": "Pas encore d’abonnés. Partagez votre page et publiez des stories pour que les clients vous suivent.",
+  "following_count": {"zero":"{} vendeur suivi","one":"{} vendeur suivi","other":"{} vendeurs suivis"}
 }

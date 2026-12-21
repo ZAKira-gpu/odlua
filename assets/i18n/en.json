@@ -2496,5 +2496,10 @@
   "story_sellers_only": "Stories are for approved sellers only.",
   "slr_followers": {"zero":"{} followers","one":"{} follower","other":"{} followers"},
   "following_tab": "Following",
-  "no_following": "You are not following any seller yet. Tap Follow on a seller page to hear about new stories and special days."
+  "no_following": "You are not following any seller yet. Tap Follow on a seller page to hear about new stories and special days.",
+  "unfollow": "Unfollow",
+  "unfollow_q": "Unfollow {}?",
+  "my_followers": "My followers",
+  "no_followers": "No followers yet. Share your page and post stories so customers can follow you.",
+  "following_count": {"zero":"Following {} sellers","one":"Following {} seller","other":"Following {} sellers"}
 }

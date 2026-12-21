@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:odlua/layout/seller/chef_order_management/chef_order_management_screen.dart';
 import 'package:odlua/layout/dishes/listings/listings_screen.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:odlua/layout/follow/follow_list_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
@@ -96,6 +97,17 @@ class _ChefDashboardScreenState extends State<ChefDashboardScreen>
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         actions: [
+          IconButton(
+            tooltip: 'my_followers'.tr(),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) =>
+                      const FollowListScreen(mode: FollowListMode.followers)),
+            ),
+            icon: const Icon(Iconsax.profile_2user,
+                color: Color(0xFF173B2F), size: 20),
+          ),
           // Audio Alert Toggle
           Padding(
             padding: const EdgeInsets.only(right: 8),

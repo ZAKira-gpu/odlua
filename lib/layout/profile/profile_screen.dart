@@ -15,6 +15,7 @@ import 'package:odlua/layout/authentication/login/login.dart';
 import 'package:odlua/layout/authentication/phone_verification_screen.dart';
 import 'package:odlua/layout/client_orders/client_orders_screen.dart';
 import 'package:odlua/layout/favorites/favorites_screen.dart';
+import 'package:odlua/layout/follow/follow_list_screen.dart';
 import 'package:odlua/layout/profile/allergy_tags/allergy_tags_screen.dart';
 import 'package:odlua/layout/profile/delete_account/delete_account_screen.dart';
 import 'package:odlua/layout/profile/personal_data/personal_data_screen.dart';
@@ -149,6 +150,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         context,
                         MaterialPageRoute(
                             builder: (_) => const FavoritesScreen()),
+                      ),
+                    ),
+
+                    _buildCard(
+                      icon: Iconsax.profile_2user,
+                      title: 'following_tab'.tr(),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const FollowListScreen()),
                       ),
                     ),
 

@@ -3220,3 +3220,76 @@ exports.onSellerSpecialDayChanged = onDocumentUpdated("users/{uid}", async (even
   if (day === String(before.specialDay || "") && note === String(before.specialNote || "").trim()) return;
   await pushFollowers(event.params.uid, "special", note);
 });
+
+// New follower → push to the seller in their language.
+const NEW_FOLLOWER_TEXT = {
+  en: ["New follower", "{name} started following you"],
+  de: ["Neuer Follower", "{name} folgt dir jetzt"],
+  fr: ["Nouvel abonné", "{name} vous suit désormais"],
+  ar: ["متابع جديد", "{name} بدأ بمتابعتك"],
+};
+
+exports.onFollowCreated = onDocumentCreated("follows/{id}", async (event) => {
+  const f = (event.data && event.data.data()) || {};
+  const sellerId = String(f.sellerId || "");
+  const followerId = String(f.followerId || "");
+  if (!sellerId || !followerId || sellerId === followerId) return;
+  const db = admin.firestore();
+  const [followerSnap, sellerSnap] = await Promise.all([
+    db.doc(`users/${followerId}`).get(),
+    db.doc(`users/${sellerId}`).get(),
+  ]);
+  const follower = followerSnap.data() || {};
+  const seller = sellerSnap.data() || {};
+  const name = follower.name || follower.displayName || follower.firstName || "Someone";
+  const tokens = [...new Set([
+    seller.fcmToken,
+    ...(Array.isArray(seller.fcmTokens) ? seller.fcmTokens : []),
+  ].filter((t) => typeof t === "string" && t.length > 0))];
+  if (!tokens.length) return;
+  const lang = String(seller.language || seller.languageCode || "de").slice(0, 2);
+  const t = NEW_FOLLOWER_TEXT[lang] || NEW_FOLLOWER_TEXT.de;
+  const title = t[0];
+  const body = t[1].replace("{name}", name);
+  try {
+    const res = await admin.messaging().sendEachForMulticast({
+      tokens,
+      notification: { title, body },
+      data: {
+        type: "new_follower",
+        sellerId,
+        followerId,
+        title,
+        body,
+        click_action: "FLUTTER_NOTIFICATION_CLICK",
+      },
+      android: {
+        priority: "high",
+        notification: {
+          channelId: "odlua_channel",
+          sound: "default",
+          clickAction: "FLUTTER_NOTIFICATION_CLICK",
+          icon: "ic_notification",
+          color: "#173B2F",
+          tag: `follower_${sellerId}`,
+        },
+      },
+      apns: {
+        headers: { "apns-priority": "10", "apns-push-type": "alert" },
+        payload: { aps: { alert: { title, body }, sound: "default" } },
+      },
+    });
+    const dead = [];
+    res.responses.forEach((r, i) => {
+      const code = r.error && r.error.code;
+      if (code === "messaging/registration-token-not-registered" ||
+          code === "messaging/invalid-registration-token") dead.push(tokens[i]);
+    });
+    if (dead.length) {
+      await db.doc(`users/${sellerId}`).update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+    }
+    logger.info(`New-follower push for ${sellerId}: ${res.successCount} delivered`);
+  } catch (e) {
+    logger.warn(`New-follower push to ${sellerId} failed: ${e.message}`);
+  }
+});
