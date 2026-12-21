@@ -25,6 +25,7 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
   final _cart = TasteCart.instance;
   final _address = TextEditingController();
   String _mode = 'pickup';
+  String _pay = 'cash';
   DateTime? _later;
   bool _sending = false;
 
@@ -33,6 +34,9 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
     super.initState();
     final k = _cart.kitchen;
     if (k != null && !k.offersPickup && k.offersDelivery) _mode = 'delivery';
+    if (k != null && k.payments.isNotEmpty && !k.payments.contains('cash')) {
+      _pay = k.payments.first;
+    }
     _prefillAddress();
   }
 
@@ -112,6 +116,7 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
         fulfillment: _mode,
         deliveryAddress: _address.text.trim(),
         scheduledFor: _later,
+        paymentMethod: _pay,
       );
       _cart.clear();
       if (!mounted) return;
@@ -150,8 +155,13 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                if (k.offersDelivery && k.offersPickup) _segmented(k),
-                if (k.offersDelivery && k.offersPickup) const SizedBox(height: 14),
+                _segmented(k),
+                if (!k.offersDelivery) ...[
+                  const SizedBox(height: 6),
+                  Text('ts_no_delivery'.tr(args: [k.name]),
+                      style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
+                ],
+                const SizedBox(height: 14),
                 if (_mode == 'pickup')
                   BoCard(
                     padding: EdgeInsets.zero,
@@ -219,31 +229,9 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
                 const SizedBox(height: 20),
                 Text('ts_payment'.tr(), style: _h),
                 const SizedBox(height: 8),
-                TsOptionCard(
-                  selected: true,
-                  child: _optRow(
-                    true,
-                    'ts_pay_at'.tr(args: [k.name]),
-                    k.payments.isEmpty ? null : k.payments.map((p) => 'bo_pay_$p'.tr().toLowerCase()).join(' / '),
-                  ),
-                ),
+                _payOption(k, 'cash', Icons.payments_outlined),
                 const SizedBox(height: 8),
-                Opacity(
-                  opacity: 0.6,
-                  child: TsDashedBox(
-                    child: Row(
-                      children: [
-                        tsRadioDot(false),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text('ts_in_app_payment'.tr(),
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: BoColors.muted)),
-                        ),
-                        Text('ts_coming_soon'.tr(), style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
-                      ],
-                    ),
-                  ),
-                ),
+                _payOption(k, 'card', Icons.credit_card_rounded),
                 const SizedBox(height: 20),
                 BoCard(
                   child: Column(
@@ -292,12 +280,45 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
 
   static const _h = TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text);
 
+  Widget _payOption(TasteKitchen k, String method, IconData icon) {
+    final accepted = k.payments.isEmpty || k.payments.contains(method);
+    final sel = _pay == method;
+    final when = _mode == 'delivery' ? 'ts_pay_on_delivery'.tr() : 'ts_pay_on_pickup'.tr();
+    return Opacity(
+      opacity: accepted ? 1 : 0.5,
+      child: TsOptionCard(
+        selected: sel && accepted,
+        onTap: accepted ? () => setState(() => _pay = method) : null,
+        child: Row(
+          children: [
+            tsRadioDot(sel && accepted),
+            const SizedBox(width: 12),
+            Icon(icon, color: BoColors.text, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('bo_pay_$method'.tr(),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BoColors.text)),
+                  Text(accepted ? when : 'ts_pay_not_accepted'.tr(args: [k.name]),
+                      style: const TextStyle(fontSize: 13, color: BoColors.muted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _segmented(TasteKitchen k) {
     Widget seg(String mode, String label) {
       final sel = _mode == mode;
+      final enabled = mode == 'delivery' ? k.offersDelivery : k.offersPickup;
       return Expanded(
         child: GestureDetector(
-          onTap: () => setState(() => _mode = mode),
+          onTap: enabled ? () => setState(() => _mode = mode) : null,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(vertical: 11),
@@ -309,7 +330,9 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
             child: Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontWeight: FontWeight.w700, color: sel ? Colors.white : BoColors.text)),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: sel ? Colors.white : (enabled ? BoColors.text : BoColors.muted.withValues(alpha: 0.5)))),
           ),
         ),
       );
@@ -324,7 +347,7 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
       ),
       child: Row(children: [
         seg('pickup', 'ts_pickup'.tr()),
-        seg('delivery', 'ts_delivery_by'.tr(args: [k.name])),
+        seg('delivery', 'ts_delivery'.tr()),
       ]),
     );
   }

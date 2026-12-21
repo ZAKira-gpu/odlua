@@ -130,6 +130,7 @@ class TasteService {
     required String fulfillment,
     required String deliveryAddress,
     required DateTime? scheduledFor,
+    String paymentMethod = 'cash',
   }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('not_signed_in');
@@ -176,7 +177,7 @@ class TasteService {
       'schedule': scheduledFor == null ? 'asap' : 'later',
       if (scheduledFor != null) 'scheduledFor': Timestamp.fromDate(scheduledFor),
       'note': note.trim(),
-      'paymentMethod': 'pay_at_shop',
+      'paymentMethod': paymentMethod,
       'status': TasteOrderStatus.pending,
       'pickupCode': code,
       // Taste orders are menus: no stock to decrement and no "heart" review.

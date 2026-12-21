@@ -433,6 +433,7 @@ class TasteOrder {
   final DateTime? cancelledAt;
   final String cancelledBy;
   final bool reviewed;
+  final String paymentMethod;
 
   TasteOrder({
     required this.id,
@@ -464,6 +465,7 @@ class TasteOrder {
     required this.cancelledAt,
     required this.cancelledBy,
     required this.reviewed,
+    this.paymentMethod = 'cash',
   });
 
   factory TasteOrder.fromDoc(DocumentSnapshot doc) {
@@ -521,6 +523,7 @@ class TasteOrder {
       cancelledAt: _dt(m['cancelledAt']),
       cancelledBy: (m['cancelledBy'] ?? '').toString(),
       reviewed: m['reviewed'] == true,
+      paymentMethod: (m['paymentMethod'] ?? 'cash').toString() == 'card' ? 'card' : 'cash',
     );
   }
 

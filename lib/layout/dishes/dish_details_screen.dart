@@ -7,6 +7,7 @@
 
 import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:odlua/utils/helpers/user_photo.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -815,13 +816,11 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
                             CircleAvatar(
                               radius: 24,
                               backgroundColor: Colors.grey.shade200,
-                              backgroundImage: _chefData?['profileImageUrl'] != null &&
-                                      (_chefData!['profileImageUrl'] as String).isNotEmpty
+                              backgroundImage: UserPhoto.pick(_chefData).isNotEmpty
                                   ? CachedNetworkImageProvider(
-                                      _chefData!['profileImageUrl'])
+                                      UserPhoto.pick(_chefData), maxWidth: 200)
                                   : null,
-                              child: _chefData?['profileImageUrl'] == null ||
-                                      (_chefData!['profileImageUrl'] as String).isEmpty
+                              child: UserPhoto.pick(_chefData).isEmpty
                                   ? Icon(Iconsax.personalcard,
                                       color: Colors.grey.shade500)
                                   : null,

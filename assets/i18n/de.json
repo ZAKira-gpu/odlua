@@ -2502,5 +2502,9 @@
   "my_followers": "Meine Follower",
   "no_followers": "Noch keine Follower. Teile deine Seite und poste Stories, damit Kunden dir folgen können.",
   "following_count": {"zero":"Du folgst {} Anbietern","one":"Du folgst {} Anbieter","other":"Du folgst {} Anbietern"},
-  "remember_me": "Angemeldet bleiben"
+  "remember_me": "Angemeldet bleiben",
+  "ts_no_delivery": "{} bietet nur Abholung an",
+  "ts_pay_on_pickup": "Bei Abholung bezahlen",
+  "ts_pay_on_delivery": "Bei Lieferung bezahlen",
+  "ts_pay_not_accepted": "Wird von {} nicht akzeptiert"
 }

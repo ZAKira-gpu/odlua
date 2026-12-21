@@ -16,6 +16,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/helpers/user_photo.dart';
 import 'package:odlua/utils/models/chat_models.dart';
 import 'package:odlua/utils/services/chat_controller.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
@@ -54,6 +55,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
   final ScrollController _scrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
   bool _showThankYouHearts = false;
+  String _photo = '';
   final Set<String> _reconciledOrderKeys = {};
 
   void _triggerHeartsAnimation() {
@@ -77,6 +79,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
     );
     _controller.addListener(_onStateChange);
     _controller.initialize();
+    _photo = (widget.recipientImage ?? '').trim();
+    // Always use the person's current picture from their profile.
+    UserPhoto.of(widget.recipientId).then((url) {
+      if (mounted && url.isNotEmpty && url != _photo) setState(() => _photo = url);
+    });
   }
 
   @override
@@ -792,9 +799,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen>
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(21),
-        child: widget.recipientImage != null
-            ? CachedNetworkImage(memCacheWidth: 600, 
-                imageUrl: widget.recipientImage!,
+        child: _photo.isNotEmpty
+            ? CachedNetworkImage(memCacheWidth: 200,
+                imageUrl: _photo,
                 fit: BoxFit.cover,
                 placeholder: (_, __) => _buildAvatarPlaceholder(size: 18),
                 errorWidget: (_, __, ___) => _buildAvatarPlaceholder(size: 18),

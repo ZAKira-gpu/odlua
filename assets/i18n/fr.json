@@ -2502,5 +2502,9 @@
   "my_followers": "Mes abonnés",
   "no_followers": "Pas encore d’abonnés. Partagez votre page et publiez des stories pour que les clients vous suivent.",
   "following_count": {"zero":"{} vendeur suivi","one":"{} vendeur suivi","other":"{} vendeurs suivis"},
-  "remember_me": "Se souvenir de moi"
+  "remember_me": "Se souvenir de moi",
+  "ts_no_delivery": "{} propose uniquement le retrait",
+  "ts_pay_on_pickup": "Payer au retrait",
+  "ts_pay_on_delivery": "Payer à la livraison",
+  "ts_pay_not_accepted": "Non accepté par {}"
 }

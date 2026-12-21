@@ -2502,5 +2502,9 @@
   "my_followers": "My followers",
   "no_followers": "No followers yet. Share your page and post stories so customers can follow you.",
   "following_count": {"zero":"Following {} sellers","one":"Following {} seller","other":"Following {} sellers"},
-  "remember_me": "Remember me"
+  "remember_me": "Remember me",
+  "ts_no_delivery": "{} offers pickup only",
+  "ts_pay_on_pickup": "Pay when you pick up",
+  "ts_pay_on_delivery": "Pay when it arrives",
+  "ts_pay_not_accepted": "Not accepted by {}"
 }

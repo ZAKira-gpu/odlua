@@ -18,6 +18,7 @@ import 'package:odlua/utils/constants/image_strings.dart';
 import 'package:odlua/utils/models/chat_models.dart';
 import 'package:odlua/utils/services/chat_controller.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
+import 'package:odlua/utils/helpers/user_photo.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
 import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dart';
 import 'package:odlua/layout/chat/chat_user_search_screen/chat_user_search_screen.dart';
@@ -561,7 +562,14 @@ class _ChatListScreenState extends State<ChatListScreen>
                   stream: _onlineStreamFor(otherParticipantId),
                   builder: (context, snapshot) {
                     final isOnline = !snapshot.hasError && (snapshot.data ?? false);
-                    return _buildAvatar(userPhoto, isOnline, unreadCount);
+                    return FutureBuilder<String>(
+                      future: UserPhoto.of(otherParticipantId),
+                      builder: (context, ph) {
+                        final live = ph.data ?? '';
+                        return _buildAvatar(
+                            live.isNotEmpty ? live : userPhoto, isOnline, unreadCount);
+                      },
+                    );
                   },
                 ),
                 const SizedBox(width: 14),

@@ -105,6 +105,7 @@ class _SellerOrderDetailsScreenState extends State<SellerOrderDetailsScreen> {
                     Text(
                       [
                         o.isDelivery ? 'ts_delivery'.tr() : 'ts_pickup'.tr(),
+                        'bo_pay_${o.paymentMethod}'.tr(),
                         'ts_ordered_at'.tr(args: [hhmm(o.createdAt)]),
                         if (when.isNotEmpty) when,
                       ].join(' · '),
