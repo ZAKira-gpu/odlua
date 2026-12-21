@@ -226,11 +226,17 @@ class TasteService {
   Future<void> acceptOrder(TasteOrder o, int readyInMinutes) {
     final readyAt = DateTime.now().add(Duration(minutes: readyInMinutes));
     return _update(o.id, {
-      'status': TasteOrderStatus.preparing,
+      'status': TasteOrderStatus.accepted,
       'acceptedAt': FieldValue.serverTimestamp(),
       'readyAt': Timestamp.fromDate(readyAt),
     });
   }
+
+  /// Seller started cooking the accepted order.
+  Future<void> startPreparing(TasteOrder o) => _update(o.id, {
+        'status': TasteOrderStatus.preparing,
+        'preparingAt': FieldValue.serverTimestamp(),
+      });
 
   Future<void> declineOrder(TasteOrder o, {String by = 'chef'}) => _update(o.id, {
         'status': TasteOrderStatus.cancelled,
@@ -249,9 +255,11 @@ class TasteService {
         'readyMarkedAt': FieldValue.serverTimestamp(),
       });
 
-  Future<void> markPickedUp(TasteOrder o) => _update(o.id, {
+  /// Completes the order. The customer confirms it once they have the food.
+  Future<void> markPickedUp(TasteOrder o, {String by = 'customer'}) => _update(o.id, {
         'status': TasteOrderStatus.completed,
         'completedAt': FieldValue.serverTimestamp(),
+        'completedBy': by,
       });
 
   Future<void> markNotPickedUp(TasteOrder o) => _update(o.id, {

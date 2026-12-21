@@ -279,10 +279,10 @@ class _OrderCard extends StatelessWidget {
     if (isNew) {
       final left = o.acceptDeadline?.difference(DateTime.now()).inMinutes ?? kAcceptWindowMinutes;
       line2 = 'ts_accept_within'.tr(args: ['${left.clamp(0, kAcceptWindowMinutes)}']);
-    } else if (o.status == TasteOrderStatus.preparing) {
+    } else if (o.status == TasteOrderStatus.accepted || o.status == TasteOrderStatus.preparing) {
       line2 = 'ts_ready_at'.tr(args: [hhmm(o.readyAt)]);
     } else if (o.status == TasteOrderStatus.ready) {
-      line2 = o.isDelivery ? 'ts_waiting_delivery'.tr() : 'ts_waiting_pickup'.tr();
+      line2 = 'ts_waiting_customer_confirm'.tr();
     } else {
       line2 = hhmm(o.completedAt ?? o.cancelledAt ?? o.createdAt);
     }
@@ -305,12 +305,12 @@ class _OrderCard extends StatelessWidget {
               builder: (_) => NewOrderAlertScreen(order: o, defaultMinutes: kitchen.prepMinutes)),
         ),
       );
+    } else if (o.status == TasteOrderStatus.accepted) {
+      action = TsSmallButton(label: 'ts_start_preparing'.tr(), onTap: () => TasteService.instance.startPreparing(o));
     } else if (o.status == TasteOrderStatus.preparing) {
-      action = TsSmallButton(label: 'ts_mark_ready_short'.tr(), onTap: () => TasteService.instance.markReady(o));
-    } else if (o.status == TasteOrderStatus.ready) {
       action = TsSmallButton(
-        label: o.isDelivery ? 'ts_delivered'.tr() : 'ts_picked_up'.tr(),
-        onTap: () => TasteService.instance.markPickedUp(o),
+        label: o.isDelivery ? 'ts_mark_on_way_short'.tr() : 'ts_mark_ready_short'.tr(),
+        onTap: () => TasteService.instance.markReady(o),
       );
     }
 

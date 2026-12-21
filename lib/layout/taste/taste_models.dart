@@ -373,13 +373,14 @@ class CartLine {
 
 abstract final class TasteOrderStatus {
   static const pending = 'pending';
+  static const accepted = 'accepted';
   static const preparing = 'preparing';
   static const ready = 'ready';
   static const completed = 'completed';
   static const cancelled = 'cancelled';
   static const notPickedUp = 'not_picked_up';
 
-  static const active = {pending, preparing, ready};
+  static const active = {pending, accepted, preparing, ready};
 }
 
 class TasteOrderItem {
@@ -427,6 +428,7 @@ class TasteOrder {
   final String pickupCode;
   final DateTime? createdAt;
   final DateTime? acceptedAt;
+  final DateTime? preparingAt;
   final DateTime? readyAt;
   final DateTime? readyMarkedAt;
   final DateTime? completedAt;
@@ -466,6 +468,7 @@ class TasteOrder {
     required this.cancelledBy,
     required this.reviewed,
     this.paymentMethod = 'cash',
+    this.preparingAt,
   });
 
   factory TasteOrder.fromDoc(DocumentSnapshot doc) {
@@ -510,13 +513,14 @@ class TasteOrder {
       note: (m['note'] ?? '').toString(),
       status: switch (rawStatus) {
         // Older order flows use other words for the same steps.
-        'accepted' || 'confirmed' || 'paid' => TasteOrderStatus.preparing,
+        'accepted' || 'confirmed' || 'paid' => TasteOrderStatus.accepted,
         'rejected' || 'declined' => TasteOrderStatus.cancelled,
         _ => rawStatus,
       },
       pickupCode: (m['pickupCode'] ?? '').toString(),
       createdAt: _dt(m['createdAt']),
       acceptedAt: _dt(m['acceptedAt']),
+      preparingAt: _dt(m['preparingAt']),
       readyAt: _dt(m['readyAt']),
       readyMarkedAt: _dt(m['readyMarkedAt']),
       completedAt: _dt(m['completedAt']),

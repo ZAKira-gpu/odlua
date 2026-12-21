@@ -72,6 +72,11 @@ class _TasteOrderStatusScreenState extends State<TasteOrderStatusScreen> {
           'ts_st_pending_sub'.tr(args: [hhmm(o.acceptDeadline)]),
           '🧾'
         ),
+      TasteOrderStatus.accepted => (
+          'ts_st_accepted'.tr(args: [o.kitchenName]),
+          'ts_ready_at'.tr(args: [hhmm(o.readyAt)]),
+          '👍'
+        ),
       TasteOrderStatus.preparing => (
           'ts_st_preparing'.tr(args: [o.kitchenName]),
           'ts_ready_at'.tr(args: [hhmm(o.readyAt)]),
@@ -131,6 +136,25 @@ class _TasteOrderStatusScreenState extends State<TasteOrderStatusScreen> {
         ],
         const SizedBox(height: 20),
         if (!cancelled) BoCard(child: _timeline(o)),
+        // The customer closes the order once the food is in their hands.
+        if (o.status == TasteOrderStatus.ready) ...[
+          const SizedBox(height: 14),
+          BoPrimaryButton(
+            label: o.isDelivery ? 'ts_confirm_delivered'.tr() : 'ts_confirm_picked'.tr(),
+            onPressed: () async {
+              final ok = await tsConfirm(context,
+                  title: o.isDelivery ? 'ts_confirm_delivered'.tr() : 'ts_confirm_picked'.tr(),
+                  message: 'ts_confirm_receipt_msg'.tr(),
+                  confirm: 'ts_confirm'.tr());
+              if (!ok) return;
+              try {
+                await TasteService.instance.markPickedUp(o, by: 'customer');
+              } catch (_) {
+                if (mounted) boSnack(context, 'ts_action_failed'.tr());
+              }
+            },
+          ),
+        ],
         if (o.status == TasteOrderStatus.completed && !o.reviewed) ...[
           const SizedBox(height: 14),
           BoPrimaryButton(
@@ -226,21 +250,27 @@ class _TasteOrderStatusScreenState extends State<TasteOrderStatusScreen> {
   Widget _timeline(TasteOrder o) {
     const order = [
       TasteOrderStatus.pending,
+      TasteOrderStatus.accepted,
       TasteOrderStatus.preparing,
       TasteOrderStatus.ready,
       TasteOrderStatus.completed,
     ];
-    final idx = o.status == TasteOrderStatus.notPickedUp ? 2 : order.indexOf(o.status);
+    final idx = o.status == TasteOrderStatus.notPickedUp ? 3 : order.indexOf(o.status);
     final steps = <(String, String)>[
       ('ts_tl_sent'.tr(), hhmm(o.createdAt)),
       ('ts_tl_accepted'.tr(args: [o.kitchenName]), o.acceptedAt != null ? hhmm(o.acceptedAt) : ''),
-      ('ts_tl_preparing'.tr(), o.readyAt != null ? 'ts_tl_ready_approx'.tr(args: [hhmm(o.readyAt)]) : ''),
+      (
+        'ts_tl_preparing'.tr(),
+        o.preparingAt != null
+            ? hhmm(o.preparingAt)
+            : (o.readyAt != null ? 'ts_tl_ready_approx'.tr(args: [hhmm(o.readyAt)]) : '')
+      ),
       (o.isDelivery ? 'ts_tl_on_way'.tr() : 'ts_tl_ready'.tr(), o.readyMarkedAt != null ? hhmm(o.readyMarkedAt) : ''),
       (o.isDelivery ? 'ts_tl_delivered'.tr() : 'ts_tl_picked'.tr(), o.completedAt != null ? hhmm(o.completedAt) : ''),
     ];
-    // Step i is done when: sent(0) always; accepted(1)/preparing(2) when idx>=1; ready(3) idx>=2; picked(4) idx>=3.
-    bool done(int i) => switch (i) { 0 => true, 1 || 2 => idx >= 1, 3 => idx >= 2, _ => idx >= 3 };
-    bool current(int i) => done(i) && (i == steps.length - 1 || !done(i + 1) || (i == 2 && idx == 1));
+    // Steps map 1:1 to statuses: sent, accepted, preparing, ready/on the way, picked up/delivered.
+    bool done(int i) => i == 0 || idx >= i;
+    bool current(int i) => done(i) && (i == steps.length - 1 || !done(i + 1));
     return Column(
       children: [
         for (var i = 0; i < steps.length; i++)

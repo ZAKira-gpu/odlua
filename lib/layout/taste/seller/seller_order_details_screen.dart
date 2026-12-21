@@ -16,6 +16,7 @@ import 'package:odlua/layout/taste/taste_widgets.dart';
   if (o.isExpired) return ('ts_st_pill_expired'.tr(), BoColors.border, BoColors.muted);
   return switch (o.status) {
     TasteOrderStatus.pending => ('ts_st_pill_new'.tr(), TsColors.amber, BoColors.green),
+    TasteOrderStatus.accepted => ('ts_st_pill_accepted'.tr(), BoColors.green, Colors.white),
     TasteOrderStatus.preparing => ('ts_st_pill_preparing'.tr(), BoColors.terracotta, Colors.white),
     TasteOrderStatus.ready => ('ts_st_pill_ready'.tr(), TsColors.openGreen, Colors.white),
     TasteOrderStatus.completed => ('ts_st_pill_done'.tr(), BoColors.green, Colors.white),
@@ -188,7 +189,7 @@ class _SellerOrderDetailsScreenState extends State<SellerOrderDetailsScreen> {
             ],
           ),
         ),
-        if (o.status == TasteOrderStatus.preparing) ...[
+        if (o.status == TasteOrderStatus.accepted || o.status == TasteOrderStatus.preparing) ...[
           const SizedBox(height: 12),
           BoCard(
             child: Row(
@@ -241,15 +242,25 @@ class _SellerOrderDetailsScreenState extends State<SellerOrderDetailsScreen> {
         ),
       ));
     }
+    if (o.status == TasteOrderStatus.accepted) {
+      return wrap(
+        BoPrimaryButton(
+          label: 'ts_start_preparing'.tr(),
+          color: BoColors.terracotta,
+          loading: _busy,
+          onPressed: () => _run(() => TasteService.instance.startPreparing(o)),
+        ),
+      );
+    }
     if (o.status == TasteOrderStatus.preparing) {
       return wrap(
         BoPrimaryButton(
-          label: 'ts_mark_ready'.tr(),
+          label: o.isDelivery ? 'ts_mark_on_way'.tr() : 'ts_mark_ready'.tr(),
           color: BoColors.terracotta,
           loading: _busy,
           onPressed: () => _run(() => TasteService.instance.markReady(o)),
         ),
-        'ts_then_picked'.tr(),
+        'ts_then_customer_confirms'.tr(),
       );
     }
     if (o.status == TasteOrderStatus.ready) {
@@ -278,10 +289,17 @@ class _SellerOrderDetailsScreenState extends State<SellerOrderDetailsScreen> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: BoPrimaryButton(
-              label: o.isDelivery ? 'ts_delivered'.tr() : 'ts_picked_up'.tr(),
-              loading: _busy,
-              onPressed: () => _run(() => TasteService.instance.markPickedUp(o)),
+            child: Container(
+              height: 54,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: BoColors.bg,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text('ts_waiting_customer_confirm'.tr(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.muted)),
             ),
           ),
         ],

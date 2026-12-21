@@ -1234,7 +1234,13 @@ exports.sendOrderNotification = onDocumentUpdated(
             break;
           case "completed":
           case "delivered":
-            step = isDelivery ? "delivered" : "picked_up";
+            if (afterData.completedBy === "customer" && afterData.type === "taste") {
+              // The customer confirmed receipt: tell the seller.
+              step = "confirmed_by_customer";
+              recipientId = chefId;
+            } else {
+              step = isDelivery ? "delivered" : "picked_up";
+            }
             break;
           case "not_picked_up":
             step = isDelivery ? "not_delivered" : "not_picked_up";
@@ -1277,10 +1283,10 @@ exports.sendOrderNotification = onDocumentUpdated(
             ar: ["✅ تم قبول الطلب", `${k || "البائع"} قبل طلبك ${d}`],
           },
           preparing: {
-            en: ["👨‍🍳 Order accepted – preparing", `${k || "The kitchen"} accepted your order and started preparing it`],
-            de: ["👨‍🍳 Angenommen – wird zubereitet", `${k || "Die Küche"} hat deine Bestellung angenommen und bereitet sie zu`],
-            fr: ["👨‍🍳 Acceptée – en préparation", `${k || "La cuisine"} a accepté ta commande et la prépare`],
-            ar: ["👨‍🍳 تم القبول – قيد التحضير", `${k || "المطبخ"} قبل طلبك وبدأ تحضيره`],
+            en: ["👨‍🍳 Preparing your order", `${k || "The kitchen"} started preparing your order`],
+            de: ["👨‍🍳 Wird zubereitet", `${k || "Die Küche"} hat mit der Zubereitung deiner Bestellung begonnen`],
+            fr: ["👨‍🍳 En préparation", `${k || "La cuisine"} a commencé à préparer ta commande`],
+            ar: ["👨‍🍳 قيد التحضير", `${k || "المطبخ"} بدأ تحضير طلبك`],
           },
           ready: {
             en: ["🛍️ Ready for pickup", code ? `Your order is ready. Show code ${code} at ${k || "the kitchen"}` : "Your order is ready for pickup"],
@@ -1324,6 +1330,12 @@ exports.sendOrderNotification = onDocumentUpdated(
             fr: ["❌ Commande refusée", `${k || "Le vendeur"} n'a pas pu accepter ta commande ${d}`],
             ar: ["❌ تم رفض الطلب", `${k || "البائع"} لم يتمكن من قبول طلبك ${d}`],
           },
+          confirmed_by_customer: {
+            en: ["✅ Order completed", `${afterData.customerName || "The customer"} confirmed they received order ${d}`],
+            de: ["✅ Bestellung abgeschlossen", `${afterData.customerName || "Der Kunde"} hat den Erhalt der Bestellung ${d} bestätigt`],
+            fr: ["✅ Commande terminée", `${afterData.customerName || "Le client"} a confirmé avoir reçu la commande ${d}`],
+            ar: ["✅ اكتمل الطلب", `${afterData.customerName || "الزبون"} أكد استلام الطلب ${d}`],
+          },
           cancelled_by_customer: {
             en: ["❌ Order cancelled", `${afterData.customerName || "The customer"} cancelled the order ${d}`],
             de: ["❌ Bestellung storniert", `${afterData.customerName || "Der Kunde"} hat die Bestellung ${d} storniert`],
@@ -1338,6 +1350,7 @@ exports.sendOrderNotification = onDocumentUpdated(
           on_the_way: "order_ready", delivered: "order_completed", picked_up: "order_completed",
           not_picked_up: "order_update", not_delivered: "order_update",
           cancelled: "order_cancelled", cancelled_by_customer: "order_cancelled",
+          confirmed_by_customer: "order_completed",
         };
         const toSeller = recipientId === chefId;
 

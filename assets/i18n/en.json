@@ -2494,17 +2494,36 @@
   "story_pick_media": "Add a photo or video first",
   "story_video_too_big": "Video is too large (max 40 MB)",
   "story_sellers_only": "Stories are for approved sellers only.",
-  "slr_followers": {"zero":"{} followers","one":"{} follower","other":"{} followers"},
+  "slr_followers": {
+    "zero": "{} followers",
+    "one": "{} follower",
+    "other": "{} followers"
+  },
   "following_tab": "Following",
   "no_following": "You are not following any seller yet. Tap Follow on a seller page to hear about new stories and special days.",
   "unfollow": "Unfollow",
   "unfollow_q": "Unfollow {}?",
   "my_followers": "My followers",
   "no_followers": "No followers yet. Share your page and post stories so customers can follow you.",
-  "following_count": {"zero":"Following {} sellers","one":"Following {} seller","other":"Following {} sellers"},
+  "following_count": {
+    "zero": "Following {} sellers",
+    "one": "Following {} seller",
+    "other": "Following {} sellers"
+  },
   "remember_me": "Remember me",
   "ts_no_delivery": "{} offers pickup only",
   "ts_pay_on_pickup": "Pay when you pick up",
   "ts_pay_on_delivery": "Pay when it arrives",
-  "ts_pay_not_accepted": "Not accepted by {}"
+  "ts_pay_not_accepted": "Not accepted by {}",
+  "ts_st_pill_accepted": "Accepted",
+  "ts_st_accepted": "{} accepted your order",
+  "ts_start_preparing": "Start preparing",
+  "ts_mark_on_way": "Send out for delivery",
+  "ts_mark_on_way_short": "On the way",
+  "ts_then_customer_confirms": "Then the customer confirms when they have it",
+  "ts_waiting_customer_confirm": "Waiting for the customer to confirm",
+  "ts_confirm_picked": "I picked it up",
+  "ts_confirm_delivered": "I received my order",
+  "ts_confirm_receipt_msg": "Confirm that you have your order? This completes it.",
+  "ts_confirm": "Confirm"
 }
