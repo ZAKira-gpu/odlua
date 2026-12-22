@@ -21,6 +21,7 @@ import 'package:odlua/layout/force_update_screen.dart';
 import 'package:odlua/layout/onboarding/onboarding.dart';
 import 'package:odlua/layout/splash/animated_splash_screen.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
+import 'package:odlua/utils/helpers/language_sync.dart';
 import 'package:odlua/utils/cubit/states.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/theme/theme.dart';
@@ -150,11 +151,24 @@ class _MainAppWithDeepLinkHandler extends StatefulWidget {
 class _MainAppWithDeepLinkHandlerState
     extends State<_MainAppWithDeepLinkHandler> {
   late bool _hasSeenOnboarding;
+  String _langCode = '';
+  StreamSubscription<User?>? _langAuthSub;
+
+  @override
+  void dispose() {
+    _langAuthSub?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     _hasSeenOnboarding = widget.hasSeenOnboarding;
+    // Keep the user's app language on their profile so push notifications
+    // from the server arrive in the same language (also right after login).
+    _langAuthSub = FirebaseAuth.instance.authStateChanges().listen((u) {
+      if (u != null && _langCode.isNotEmpty) LanguageSync.save(_langCode);
+    });
     // Re-trigger pending deep links after first frame (when navigator is ready)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // This ensures the navigatorKey is now attached to a MaterialApp
@@ -174,6 +188,10 @@ class _MainAppWithDeepLinkHandlerState
   @override
   Widget build(BuildContext context) {
     final currentLocale = context.locale;
+    if (_langCode != currentLocale.languageCode) {
+      _langCode = currentLocale.languageCode;
+      LanguageSync.save(_langCode);
+    }
     return BlocBuilder<OdluaCubit, OdluaStates>(
       builder: (context, state) {
         final isCreamTheme = OdluaCubit.get(context).isCreamTheme;

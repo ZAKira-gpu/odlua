@@ -675,6 +675,119 @@ exports.testNotification = onRequest(async (req, res) => {
 // --------------------------
 // 💬 Chat Message Trigger - PRODUCTION READY
 // --------------------------
+/**
+ * Returns the 2-letter app language saved on a user doc (default en).
+ * @param {object} u user document data
+ * @return {string} language code
+ */
+function userLang(u) {
+  const l = String((u && (u.language || u.languageCode)) || "en").slice(0, 2);
+  return ["en", "de", "fr", "ar"].includes(l) ? l : "en";
+}
+
+const CHAT_EVENT_TEXT = {
+  request_accepted_msg: {
+    en: "Request accepted! Let's arrange pickup.",
+    de: "Anfrage angenommen! Lass uns die Abholung vereinbaren.",
+    fr: "Demande acceptée ! Organisons le retrait.",
+    ar: "تم قبول طلبك! لنرتب موعد الاستلام.",
+  },
+  request_declined_msg: {
+    en: "Request was declined.",
+    de: "Anfrage wurde abgelehnt.",
+    fr: "La demande a été refusée.",
+    ar: "تم الاعتذار عن الطلب.",
+  },
+  not_picked_up_msg: {
+    en: "The portion was not picked up.",
+    de: "Die Portion wurde nicht abgeholt.",
+    fr: "La portion n'a pas été récupérée.",
+    ar: "لم يتم استلام الحصة.",
+  },
+  portion_picked_up_thanks: {
+    en: "Portion picked up! Thank you ❤️",
+    de: "Portion abgeholt! Vielen Dank ❤️",
+    fr: "Portion récupérée ! Merci beaucoup ❤️",
+    ar: "تم استلام الوجبة بنجاح! شكراً لك ❤️",
+  },
+  portion_request_sent: {
+    en: "Portion request sent to cook!",
+    de: "Portionsanfrage gesendet!",
+    fr: "Demande de portion envoyée !",
+    ar: "تم إرسال طلب الحصة للطاهي!",
+  },
+};
+
+const RESERVATION_TEXT = {
+  en: {
+    newTitle: "New Reservation Request", newBody: (d) => `Someone wants to reserve "${d}"`,
+    confTitle: "Reservation Confirmed!", confBody: (d) => `Your reservation for "${d}" has been confirmed`,
+    declTitle: "Reservation Declined", declBody: (d) => `Your reservation for "${d}" was declined`,
+    expTitle: "Reservation Expired", expBody: (d) => `Your reservation for "${d}" has expired`,
+    compTitle: "Reservation Completed", compBody: (d) => `Reservation for "${d}" has been completed`,
+    cancTitle: "Reservation Cancelled",
+    cancByCustomer: (d) => `Customer cancelled reservation for "${d}"`,
+    cancByChef: (d) => `The cook cancelled your reservation for "${d}"`,
+    aDish: "a dish",
+  },
+  de: {
+    newTitle: "Neue Reservierungsanfrage", newBody: (d) => `Jemand möchte „${d}“ reservieren`,
+    confTitle: "Reservierung bestätigt!", confBody: (d) => `Deine Reservierung für „${d}“ wurde bestätigt`,
+    declTitle: "Reservierung abgelehnt", declBody: (d) => `Deine Reservierung für „${d}“ wurde abgelehnt`,
+    expTitle: "Reservierung abgelaufen", expBody: (d) => `Deine Reservierung für „${d}“ ist abgelaufen`,
+    compTitle: "Reservierung abgeschlossen", compBody: (d) => `Die Reservierung für „${d}“ wurde abgeschlossen`,
+    cancTitle: "Reservierung storniert",
+    cancByCustomer: (d) => `Der Kunde hat die Reservierung für „${d}“ storniert`,
+    cancByChef: (d) => `Der Koch hat deine Reservierung für „${d}“ storniert`,
+    aDish: "ein Gericht",
+  },
+  fr: {
+    newTitle: "Nouvelle demande de réservation", newBody: (d) => `Quelqu'un souhaite réserver « ${d} »`,
+    confTitle: "Réservation confirmée !", confBody: (d) => `Votre réservation pour « ${d} » a été confirmée`,
+    declTitle: "Réservation refusée", declBody: (d) => `Votre réservation pour « ${d} » a été refusée`,
+    expTitle: "Réservation expirée", expBody: (d) => `Votre réservation pour « ${d} » a expiré`,
+    compTitle: "Réservation terminée", compBody: (d) => `La réservation pour « ${d} » est terminée`,
+    cancTitle: "Réservation annulée",
+    cancByCustomer: (d) => `Le client a annulé la réservation pour « ${d} »`,
+    cancByChef: (d) => `Le cuisinier a annulé votre réservation pour « ${d} »`,
+    aDish: "un plat",
+  },
+  ar: {
+    newTitle: "طلب حجز جديد", newBody: (d) => `شخص ما يريد حجز "${d}"`,
+    confTitle: "تم تأكيد الحجز!", confBody: (d) => `تم تأكيد حجزك لـ "${d}"`,
+    declTitle: "تم رفض الحجز", declBody: (d) => `تم رفض حجزك لـ "${d}"`,
+    expTitle: "انتهت صلاحية الحجز", expBody: (d) => `انتهت صلاحية حجزك لـ "${d}"`,
+    compTitle: "اكتمل الحجز", compBody: (d) => `اكتمل الحجز لـ "${d}"`,
+    cancTitle: "تم إلغاء الحجز",
+    cancByCustomer: (d) => `ألغى الزبون الحجز لـ "${d}"`,
+    cancByChef: (d) => `ألغى الطاهي حجزك لـ "${d}"`,
+    aDish: "طبق",
+  },
+};
+
+const ORDER_CANCEL_TEXT = {
+  en: {
+    title: "Order cancelled",
+    chef: (d, r) => `The cook cancelled your order for "${d}"${r ? ` – ${r}` : ""}`,
+    consumer: (d, r) => `The customer cancelled the order for "${d}"${r ? ` – ${r}` : ""}`,
+  },
+  de: {
+    title: "Bestellung storniert",
+    chef: (d, r) => `Der Koch hat deine Bestellung für „${d}“ storniert${r ? ` – ${r}` : ""}`,
+    consumer: (d, r) => `Der Kunde hat die Bestellung für „${d}“ storniert${r ? ` – ${r}` : ""}`,
+  },
+  fr: {
+    title: "Commande annulée",
+    chef: (d, r) => `Le cuisinier a annulé votre commande pour « ${d} »${r ? ` – ${r}` : ""}`,
+    consumer: (d, r) => `Le client a annulé la commande pour « ${d} »${r ? ` – ${r}` : ""}`,
+  },
+  ar: {
+    title: "تم إلغاء الطلب",
+    chef: (d, r) => `ألغى الطاهي طلبك لـ "${d}"${r ? ` – ${r}` : ""}`,
+    consumer: (d, r) => `ألغى الزبون الطلب لـ "${d}"${r ? ` – ${r}` : ""}`,
+  },
+};
+
 exports.sendChatNotification = onDocumentCreated(
     "chats/{chatId}/messages/{messageId}",
     async (event) => {
@@ -769,7 +882,12 @@ exports.sendChatNotification = onDocumentCreated(
           return null;
         }
 
-        const messageText = messageData.text || "";
+        let messageText = messageData.text || "";
+        const eventText = messageData.messageKey &&
+          CHAT_EVENT_TEXT[messageData.messageKey];
+        if (eventText) {
+          messageText = eventText[userLang(recipientData)] || messageText;
+        }
         const truncatedBody =
         messageText.length > 100 ?
           `${messageText.substring(0, 100)}...` :
@@ -862,75 +980,81 @@ exports.sendReservationNotification = onDocumentUpdated(
         let emoji = "🍽️";
 
         const status = afterData.status;
-        const dishName = afterData.dishName || "a dish";
+        const rawDishName = afterData.dishName || "";
         const customerId = afterData.customerId;
         const chefId = afterData.chefId;
 
-        switch (status) {
-          case "reserved":
-          case "pending":
-            recipientId = chefId;
-            title = "New Reservation Request";
-            body = `Someone wants to reserve "${dishName}"`;
-            notificationType = "reservation_request";
-            emoji = "📋";
-            break;
-
-          case "confirmed":
-          case "accepted":
-            recipientId = customerId;
-            title = "Reservation Confirmed!";
-            body = `Your reservation for "${dishName}" has been confirmed`;
-            notificationType = "reservation_confirmed";
-            emoji = "✅";
-            break;
-
-          case "declined":
-            recipientId = customerId;
-            title = "Reservation Declined";
-            body = `Your reservation for "${dishName}" was declined`;
-            if (afterData.declineReason) {
-              body += ` - ${afterData.declineReason}`;
-            }
-            notificationType = "reservation_declined";
-            emoji = "❌";
-            break;
-
-          case "expired":
-            recipientId = customerId;
-            title = "Reservation Expired";
-            body = `Your reservation for "${dishName}" has expired`;
-            notificationType = "reservation_expired";
-            emoji = "⏰";
-            break;
-
-          case "completed":
-            recipientId = chefId;
-            title = "Reservation Completed";
-            body = `Reservation for "${dishName}" has been completed`;
-            notificationType = "reservation_completed";
-            emoji = "🎉";
-            break;
-
-          case "cancelled": {
-          // ✅ wrapped in braces to allow const declaration safely
-            const cancelledBy = afterData.cancelledBy;
-            if (cancelledBy === "customer") {
+        const buildTexts = (T, dishName) => {
+          switch (status) {
+            case "reserved":
+            case "pending":
               recipientId = chefId;
-              title = "Reservation Cancelled";
-              body = `Customer cancelled reservation for "${dishName}"`;
-            } else {
-              recipientId = customerId;
-              title = "Reservation Cancelled";
-              body = `Chef cancelled reservation for "${dishName}"`;
-            }
-            notificationType = "reservation_cancelled";
-            emoji = "🚫";
-            break;
-          }
+              title = T.newTitle;
+              body = T.newBody(dishName);
+              notificationType = "reservation_request";
+              emoji = "📋";
+              break;
 
-          default:
-            return null;
+            case "confirmed":
+            case "accepted":
+              recipientId = customerId;
+              title = T.confTitle;
+              body = T.confBody(dishName);
+              notificationType = "reservation_confirmed";
+              emoji = "✅";
+              break;
+
+            case "declined":
+              recipientId = customerId;
+              title = T.declTitle;
+              body = T.declBody(dishName);
+              if (afterData.declineReason) {
+                body += ` - ${afterData.declineReason}`;
+              }
+              notificationType = "reservation_declined";
+              emoji = "❌";
+              break;
+
+            case "expired":
+              recipientId = customerId;
+              title = T.expTitle;
+              body = T.expBody(dishName);
+              notificationType = "reservation_expired";
+              emoji = "⏰";
+              break;
+
+            case "completed":
+              recipientId = chefId;
+              title = T.compTitle;
+              body = T.compBody(dishName);
+              notificationType = "reservation_completed";
+              emoji = "🎉";
+              break;
+
+            case "cancelled": {
+            // ✅ wrapped in braces to allow const declaration safely
+              const cancelledBy = afterData.cancelledBy;
+              if (cancelledBy === "customer") {
+                recipientId = chefId;
+                title = T.cancTitle;
+                body = T.cancByCustomer(dishName);
+              } else {
+                recipientId = customerId;
+                title = T.cancTitle;
+                body = T.cancByChef(dishName);
+              }
+              notificationType = "reservation_cancelled";
+              emoji = "🚫";
+              break;
+            }
+
+            default:
+              return false;
+          }
+          return true;
+        };
+        if (!buildTexts(RESERVATION_TEXT.en, rawDishName || "a dish")) {
+          return null;
         }
         if (!recipientId) {
           logger.log("❌ No recipient ID for reservation notification");
@@ -950,6 +1074,8 @@ exports.sendReservationNotification = onDocumentUpdated(
         }
 
         const recipientData = recipientDoc.data() || {};
+        const resT = RESERVATION_TEXT[userLang(recipientData)];
+        buildTexts(resT, rawDishName || resT.aDish);
 
         // Check notification settings
         if (recipientData.notificationSettings?.reservations === false) {
@@ -976,7 +1102,7 @@ exports.sendReservationNotification = onDocumentUpdated(
             type: notificationType,
             reservationId: event.params.reservationId,
             status: status,
-            dishName: dishName,
+            dishName: rawDishName,
             timestamp: new Date().toISOString(),
             click_action: "FLUTTER_NOTIFICATION_CLICK",
             navigationRoute: "/reservations",
@@ -1088,14 +1214,14 @@ exports.sendNewOrderNotification = onDocumentCreated(
           return null;
         }
 
-        const lang = String(chefData.language || chefData.languageCode || "de").slice(0, 2);
+        const lang = String(chefData.language || chefData.languageCode || "en").slice(0, 2);
         const NEW_ORDER_TEXT = {
           en: ["🎉 New order!", `${customerName} ordered ${quantity}x "${dishName}"`],
           de: ["🎉 Neue Bestellung!", `${customerName} hat ${quantity}x "${dishName}" bestellt`],
           fr: ["🎉 Nouvelle commande !", `${customerName} a commandé ${quantity}x « ${dishName} »`],
           ar: ["🎉 طلب جديد!", `${customerName} طلب ${quantity}x "${dishName}"`],
         };
-        const [title, body] = NEW_ORDER_TEXT[lang] || NEW_ORDER_TEXT.de;
+        const [title, body] = NEW_ORDER_TEXT[lang] || NEW_ORDER_TEXT.en;
 
         const message = {
           tokens,
@@ -1272,7 +1398,7 @@ exports.sendOrderNotification = onDocumentUpdated(
         ].filter((t) => typeof t === "string" && t.length > 0))];
         if (!tokens.length) return null;
 
-        const lang = String(r.language || r.languageCode || "de").slice(0, 2);
+        const lang = String(r.language || r.languageCode || "en").slice(0, 2);
         const d = dishName ? `"${dishName}"` : "";
         const k = kitchen || "";
         const T = {
@@ -2631,10 +2757,11 @@ exports.onReservationCancelled = onDocumentUpdated(
               
               if (fcmToken) {
                 // Build notification message
-                const title = "order_cancelled_title".tr();
-                const body = cancelledBy === "chef"
-                  ? `order_cancelled_chef_body`.tr({ dishName, reason: reasonText })
-                  : `order_cancelled_consumer_body`.tr({ dishName, reason: reasonText });
+                const cT = ORDER_CANCEL_TEXT[userLang(userData)];
+                const title = cT.title;
+                const body = cancelledBy === "chef" ?
+                  cT.chef(dishName, reasonText) :
+                  cT.consumer(dishName, reasonText);
                 
                 const message = {
                   token: fcmToken,
@@ -2990,7 +3117,7 @@ async function sendDecisionEmail(uid, user, app, status, lang) {
     logger.info(`No email for ${uid}; skipping decision email.`);
     return;
   }
-  const t = EMAIL_TEXT[status][lang] || EMAIL_TEXT[status].de;
+  const t = EMAIL_TEXT[status][lang] || EMAIL_TEXT[status].en;
   const vars = {
     name: escapeHtml(user.name || user.firstName || user.username || app.businessName || ""),
     biz: escapeHtml(app.businessName || "Odlua"),
@@ -3111,9 +3238,9 @@ exports.onBusinessApplicationDecision = onDocumentUpdated(
         logger.info(`Business approval revoked for ${uid}`);
       }
 
-      const lang = String(user.language || user.languageCode || "de").slice(0, 2);
+      const lang = String(user.language || user.languageCode || "en").slice(0, 2);
       const texts = APPLICATION_TEXT[status];
-      const [title, body] = texts[lang] || texts.de;
+      const [title, body] = texts[lang] || texts.en;
 
       await sendDecisionEmail(uid, user, after, status, lang);
 
@@ -3230,8 +3357,8 @@ async function pushFollowers(sellerId, kind, note) {
       ...(Array.isArray(user.fcmTokens) ? user.fcmTokens : []),
     ].filter((t) => typeof t === "string" && t.length > 0))];
     if (!tokens.length) continue;
-    const lang = String(user.language || user.languageCode || "de").slice(0, 2);
-    const t = FOLLOW_TEXT[kind][lang] || FOLLOW_TEXT[kind].de;
+    const lang = String(user.language || user.languageCode || "en").slice(0, 2);
+    const t = FOLLOW_TEXT[kind][lang] || FOLLOW_TEXT[kind].en;
     const title = t[0].replace("{name}", name);
     const body = t[1].replace("{note}", note || "").replace("{name}", name) || title;
     try {
@@ -3320,8 +3447,8 @@ exports.onFollowCreated = onDocumentCreated("follows/{id}", async (event) => {
     ...(Array.isArray(seller.fcmTokens) ? seller.fcmTokens : []),
   ].filter((t) => typeof t === "string" && t.length > 0))];
   if (!tokens.length) return;
-  const lang = String(seller.language || seller.languageCode || "de").slice(0, 2);
-  const t = NEW_FOLLOWER_TEXT[lang] || NEW_FOLLOWER_TEXT.de;
+  const lang = String(seller.language || seller.languageCode || "en").slice(0, 2);
+  const t = NEW_FOLLOWER_TEXT[lang] || NEW_FOLLOWER_TEXT.en;
   const title = t[0];
   const body = t[1].replace("{name}", name);
   try {
