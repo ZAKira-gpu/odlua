@@ -13,6 +13,7 @@ import {
   query, where, orderBy, limit, startAfter, serverTimestamp, onSnapshot, getCountFromServer, Timestamp, deleteField, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getStorage, ref, getDownloadURL, uploadBytesResumable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 
 const app = initializeApp({
   apiKey: 'AIzaSyBh9lb4AUieEVj06j7Grpjimr1T8OUMLMk',
@@ -25,6 +26,7 @@ const app = initializeApp({
 const auth = getAuth(app);
 const db = getFirestore(app);
 const storage = getStorage(app);
+const functions = getFunctions(app);
 
 const PAGE = 25;
 const $ = (id) => document.getElementById(id);
@@ -285,8 +287,20 @@ async function openApplication(d) {
       <p class="muted" style="font-size:13px">The business gets a push notification. Approving publishes their page (store starts paused). Declining an approved business removes its seller dashboard; you can approve again any time.</p>
     </div>`);
   $('drawerBody').querySelectorAll('[data-path]').forEach((b) => (b.onclick = () => run(b, async () => {
-    const url = b.dataset.path ? await getDownloadURL(ref(storage, b.dataset.path)) : b.dataset.url;
-    window.open(url, '_blank', 'noopener');
+    // Open the tab synchronously so the popup blocker allows it.
+    const win = window.open('', '_blank');
+    try {
+      let url = b.dataset.url;
+      if (b.dataset.path) {
+        const res = await httpsCallable(functions, 'adminGetBusinessDocument')({ path: b.dataset.path });
+        const bytes = Uint8Array.from(atob(res.data.data), (c) => c.charCodeAt(0));
+        url = URL.createObjectURL(new Blob([bytes], { type: res.data.contentType }));
+      }
+      if (win) win.location.href = url; else window.open(url, '_blank', 'noopener');
+    } catch (err) {
+      if (win) win.close();
+      throw err;
+    }
   })));
   const decide = (status) => async (e) => {
     const reason = $('reason').value.trim();

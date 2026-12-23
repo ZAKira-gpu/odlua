@@ -2509,6 +2509,37 @@ exports.deleteExpiredDishes = onSchedule("every 60 minutes", async (event) => {
 /**
  * Manual callable function to delete a specific expired dish
  */
+// Admin dashboard: return a business document (ID, registrations) so
+// reviewers can open it without relying on Storage cross-service rules.
+exports.adminGetBusinessDocument = onCall(async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) {
+    throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
+  }
+  const adminDoc = await admin.firestore().collection("admins").doc(uid).get();
+  if (!adminDoc.exists) {
+    throw new functions.https.HttpsError("permission-denied", "Admins only.");
+  }
+  const path = String((request.data && request.data.path) || "");
+  if (!/^business_documents\/[^/]+\/[^/]+$/.test(path)) {
+    throw new functions.https.HttpsError("invalid-argument", "Bad path.");
+  }
+  const file = admin.storage().bucket().file(path);
+  const [exists] = await file.exists();
+  if (!exists) {
+    throw new functions.https.HttpsError("not-found", "File not found.");
+  }
+  const [meta] = await file.getMetadata();
+  if (Number(meta.size || 0) > 8 * 1024 * 1024) {
+    throw new functions.https.HttpsError("out-of-range", "File too large.");
+  }
+  const [buf] = await file.download();
+  return {
+    contentType: meta.contentType || "application/octet-stream",
+    data: buf.toString("base64"),
+  };
+});
+
 exports.deleteExpiredDish = onCall(async (request) => {
   try {
     const { dishId } = request.data;
