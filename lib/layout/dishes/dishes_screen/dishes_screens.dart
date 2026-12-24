@@ -19,7 +19,7 @@ import 'package:odlua/layout/dishes/dish_details_screen.dart';
 import 'package:odlua/layout/dishes/dishes_screen/widgets/compact_dish_card.dart';
 import 'package:odlua/layout/dishes/dishes_screen/widgets/compact_filter_sheet.dart';
 import 'package:odlua/layout/home/widgets/header/location_selection_modal.dart';
-import 'package:odlua/layout/home/widgets/stories/home_stories_widget.dart';
+import 'package:odlua/layout/home/widgets/stories/seller_stories_bar.dart';
 import 'package:odlua/utils/components/odlua_empty_state.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/models/dish_model.dart';
@@ -777,13 +777,13 @@ class _DishesScreenState extends State<DishesScreen> {
   Widget _buildKitchensNearYouRow() {
     // Only show for 'all' or 'share' filter, and only when not searching
     if (_searchQuery.isNotEmpty) return const SizedBox.shrink();
-    if (_selectedFilter == 'taste' || _selectedFilter == 'discover') {
-      return const SizedBox.shrink();
-    }
 
-    return HomeStoriesWidget(
-      compact: true,
-      backgroundColor: surfaceColor,
+    // Same bar as home: one combined odlua tutorials bubble first, then
+    // seller stories.
+    return Container(
+      color: surfaceColor,
+      padding: const EdgeInsets.only(top: 12),
+      child: const SellerStoriesBar(),
     );
   }
 
