@@ -18,7 +18,6 @@ import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:odlua/layout/stories/story_viewer_screen.dart';
 import 'package:odlua/layout/taste/ask_sheet.dart';
 import 'package:odlua/layout/taste/dish_sheet.dart';
-import 'package:odlua/layout/taste/kitchen_page.dart' show kBakerySections, kRestaurantSections, sectionLabel;
 import 'package:odlua/layout/taste/taste_cart_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
@@ -286,7 +285,7 @@ class _SellerPageState extends State<SellerPage> {
                         if (_aboutOpen) SliverToBoxAdapter(child: _about(k, x)),
                         SliverToBoxAdapter(child: _Wave(color: x.tint.bg)),
                         if (_stories.isNotEmpty) SliverToBoxAdapter(child: _storiesRow(k, x)),
-                        SliverPersistentHeader(pinned: true, delegate: _TabsDelegate(child: _tabs())),
+                        SliverPersistentHeader(pinned: true, delegate: _TabsDelegate(child: _tabs(k))),
                         ..._tabContent(k, x, dishes, loading),
                         SliverToBoxAdapter(child: SizedBox(height: showCart ? 24 : 40)),
                       ],
@@ -382,11 +381,6 @@ class _SellerPageState extends State<SellerPage> {
                             Text(k.name,
                                 style: const TextStyle(
                                     fontSize: 26, height: 1.25, fontWeight: FontWeight.w900, color: SpColors.green)),
-                            if (x.roots.isNotEmpty) ...[
-                              const SizedBox(height: 2),
-                              Text(x.roots,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SpColors.roots)),
-                            ],
                             if (k.verified) ...[
                               const SizedBox(height: 8),
                               _chip(
@@ -1034,7 +1028,7 @@ class _SellerPageState extends State<SellerPage> {
   }
 
   // ── 4. Tabs ─────────────────────────────────
-  Widget _tabs() {
+  Widget _tabs(TasteKitchen k) {
     Widget tab(String id, String label) {
       final sel = _tab == id;
       return Semantics(
@@ -1067,7 +1061,7 @@ class _SellerPageState extends State<SellerPage> {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Row(children: [
-        tab('menu', 'slr_tab_menu'.tr()),
+        tab('menu', k.menuTitle),
         const SizedBox(width: 6),
         tab('reviews', 'slr_tab_reviews'.tr()),
         const SizedBox(width: 6),
@@ -1119,7 +1113,7 @@ class _SellerPageState extends State<SellerPage> {
   Widget _signatureCard(TasteKitchen k, SellerExtras x, TasteDish d) {
     final story = x.signatureStory.isNotEmpty ? x.signatureStory : d.description;
     final tags = <String>[
-      sectionLabel(d.section),
+      k.sectionName(d.section),
       if (d.portionInfo.isNotEmpty) d.portionInfo,
     ];
     return Padding(
@@ -1230,11 +1224,8 @@ class _SellerPageState extends State<SellerPage> {
   }
 
   // ── 6. Menu ─────────────────────────────────
-  List<String> _sectionsFor(TasteKitchen k, List<TasteDish> dishes) {
-    final base = k.isBakery ? kBakerySections : kRestaurantSections;
-    final present = dishes.map((d) => d.section).toSet();
-    return [...base.where(present.contains), ...present.where((s) => !base.contains(s))];
-  }
+  List<String> _sectionsFor(TasteKitchen k, List<TasteDish> dishes) =>
+      k.sectionsFor(dishes.map((d) => d.section));
 
   List<Widget> _menuSlivers(TasteKitchen k, SellerExtras x, List<TasteDish> dishes) {
     final cats = ['all', ..._sectionsFor(k, dishes)];
@@ -1263,7 +1254,7 @@ class _SellerPageState extends State<SellerPage> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
                       alignment: Alignment.center,
-                      child: Text(c == 'all' ? 'slr_all'.tr() : sectionLabel(c),
+                      child: Text(c == 'all' ? 'slr_all'.tr() : k.sectionName(c),
                           style: TextStyle(
                               fontSize: 13, fontWeight: FontWeight.w700, color: sel ? SpColors.paper : SpColors.green)),
                     ),

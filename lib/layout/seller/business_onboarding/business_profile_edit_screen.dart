@@ -883,7 +883,6 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
             Expanded(
               child: Column(children: [
                 _field(_personName, 'slr_edit_person'.tr(), maxLength: 30),
-                _field(_roots, 'slr_edit_roots'.tr(), maxLength: 60),
               ]),
             ),
           ]),

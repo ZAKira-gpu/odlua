@@ -151,11 +151,15 @@ class OdluaCubit extends Cubit<OdluaStates> {
 
   bool get isSeller => userModel?.isSeller == true;
 
-  /// Approved restaurant / bakery: uses the Taste dashboard.
+  /// Approved restaurant / bakery / Discover business (farm, beekeeper,
+  /// producer, shop): uses the full seller dashboard (orders, menu, offers).
   bool get isTasteSeller {
     final u = userModel;
     if (u == null || !u.businessApproved) return false;
-    return u.businessPillar == 'taste' || kTasteBusinessTypes.contains(u.businessType);
+    return u.businessPillar == 'taste' ||
+        u.businessPillar == 'discover' ||
+        kTasteBusinessTypes.contains(u.businessType) ||
+        kDiscoverBusinessTypes.contains(u.businessType);
   }
 
   List<Widget> get screens => [

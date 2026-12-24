@@ -1,16 +1,13 @@
 // ─────────────────────────────────────────
 // KitchenPage — kept as an entry point for existing callers; it now opens
-// the unified SellerPage. Also exports the menu section constants.
+// the unified SellerPage. Also re-exports the menu section helpers.
 // ─────────────────────────────────────────
 
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/layout/seller/seller_page/seller_page.dart';
 
-const kRestaurantSections = ['starters', 'mains', 'desserts', 'soft_drinks'];
-const kBakerySections = ['bread', 'pastries', 'cakes_sweets', 'savoury'];
-
-String sectionLabel(String key) => 'menu_sec_$key'.tr();
+export 'package:odlua/layout/taste/taste_models.dart'
+    show kRestaurantSections, kBakerySections, kShopSections, sectionLabel;
 
 class KitchenPage extends StatelessWidget {
   final String kitchenId;

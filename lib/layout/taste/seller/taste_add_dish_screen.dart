@@ -13,7 +13,6 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/taste/dish_sheet.dart';
-import 'package:odlua/layout/taste/kitchen_page.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_widgets.dart';
 
@@ -38,7 +37,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
   final _photos = <XFile>[];
   late final List<String> _existing = List.of(widget.dish?.images ?? const []);
   late String _soldAs = widget.dish?.soldAs ?? 'portion';
-  late String _section;
+  String _section = '';
   late Set<String> _allergens = {...?widget.dish?.allergens};
   late bool _allergensSet = widget.dish != null;
   late final Map<String, bool> _diet = {
@@ -51,12 +50,19 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
   bool _more = false;
   bool _saving = false;
 
-  List<String> get _sections => widget.kitchen.isBakery ? kBakerySections : kRestaurantSections;
+  List<String> get _sections {
+    final s = widget.kitchen.sections;
+    // Keep the dish's current section selectable even if it was removed.
+    return _section.isNotEmpty && !s.contains(_section) ? [...s, _section] : s;
+  }
 
   @override
   void initState() {
     super.initState();
-    _section = widget.dish?.section ?? widget.initialSection ?? _sections[widget.kitchen.isBakery ? 0 : 1];
+    final secs = widget.kitchen.sections;
+    _section = widget.dish?.section ??
+        widget.initialSection ??
+        (secs.contains('mains') ? 'mains' : (secs.isNotEmpty ? secs.first : 'mains'));
     _more = (widget.dish?.description.isNotEmpty ?? false) || (widget.dish?.sizes.isNotEmpty ?? false);
   }
 
@@ -264,7 +270,9 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
       body: Column(
         children: [
           TsTopBar(
-            title: widget.dish == null ? 'ts_add_dish'.tr() : 'ts_edit_dish'.tr(),
+            title: widget.dish == null
+                ? (widget.kitchen.isDiscover ? 'ts_add_product' : 'ts_add_dish').tr()
+                : (widget.kitchen.isDiscover ? 'ts_edit_product' : 'ts_edit_dish').tr(),
             close: true,
             centerTitle: true,
           ),
@@ -322,7 +330,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                 ),
                 const SizedBox(height: 12),
                 _box(
-                  'ts_dish_name'.tr(),
+                  (widget.kitchen.isDiscover ? 'ts_product_name' : 'ts_dish_name').tr(),
                   TextField(
                     controller: _name,
                     maxLength: 60,
@@ -383,7 +391,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                       children: [
                         for (final s in _sections)
                           BoChip(
-                              label: sectionLabel(s),
+                              label: widget.kitchen.sectionName(s),
                               selected: _section == s,
                               onTap: () => setState(() => _section = s)),
                       ],

@@ -594,7 +594,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => isTasteBusiness(_user)
+                    builder: (_) => isTasteBusiness(_user) || isDiscoverBusiness(_user)
                         ? KitchenPage(kitchenId: _uid)
                         : ChefProfileScreen(chefId: _uid),
                   ),

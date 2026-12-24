@@ -12,6 +12,31 @@ import 'package:easy_localization/easy_localization.dart';
 
 const kTasteBusinessTypes = {'cultural_restaurant', 'bakery'};
 
+/// Discover businesses (farm, beekeeper, producer, shop). They use the same
+/// seller dashboard as Taste kitchens but are not listed on the Taste page.
+const kDiscoverBusinessTypes = {'farm', 'beekeeper', 'producer', 'shop', 'artisanal'};
+
+/// Default menu sections per business family.
+const kRestaurantSections = ['starters', 'mains', 'desserts', 'soft_drinks'];
+const kBakerySections = ['bread', 'pastries', 'cakes_sweets', 'savoury'];
+const kShopSections = ['products'];
+
+/// Label of a built-in section key. Custom sections (no translation) show
+/// the key itself.
+String sectionLabel(String key) {
+  for (final k in ['menu_sec_$key', 'discover_$key']) {
+    final t = k.tr();
+    if (t != k) return t;
+  }
+  return key;
+}
+
+bool isDiscoverBusiness(Map<String, dynamic> u) {
+  final type = (u['businessType'] ?? '').toString();
+  final pillar = (u['businessPillar'] ?? '').toString();
+  return pillar == 'discover' || kDiscoverBusinessTypes.contains(type);
+}
+
 /// Minutes a kitchen has to accept a new order.
 const kAcceptWindowMinutes = 10;
 
@@ -159,6 +184,47 @@ class TasteKitchen {
   }
 
   bool get isBakery => businessType == 'bakery';
+  bool get isDiscover =>
+      raw['businessPillar'] == 'discover' || kDiscoverBusinessTypes.contains(businessType);
+
+  /// Title of the menu as chosen by the seller ("Menu", "Products", ...).
+  String get menuTitle {
+    final t = (raw['menuTitle'] ?? '').toString().trim();
+    if (t.isNotEmpty) return t;
+    return isDiscover ? 'ts_products'.tr() : 'ts_tab_menu'.tr();
+  }
+
+  List<String> get defaultSections =>
+      isDiscover ? kShopSections : (isBakery ? kBakerySections : kRestaurantSections);
+
+  /// Ordered section keys (custom list from the seller, else defaults).
+  List<String> get sections {
+    final custom = _sl(raw['menuSections']);
+    return custom.isNotEmpty ? custom : defaultSections;
+  }
+
+  Map<String, String> get sectionNames {
+    final m = raw['menuSectionNames'];
+    if (m is! Map) return const {};
+    return {
+      for (final e in m.entries)
+        if (e.value.toString().trim().isNotEmpty) e.key.toString(): e.value.toString().trim(),
+    };
+  }
+
+  /// Display name of a section: the seller's name if set, else the built-in label.
+  String sectionName(String key) => sectionNames[key] ?? sectionLabel(key);
+
+  /// Sections to show for a list of dishes: configured order first (only the
+  /// ones with dishes unless [includeEmpty]), then any other categories found.
+  List<String> sectionsFor(Iterable<String> present, {bool includeEmpty = false}) {
+    final p = present.toSet();
+    final base = sections;
+    return [
+      ...base.where((s) => includeEmpty || p.contains(s)),
+      ...p.where((s) => !base.contains(s)),
+    ];
+  }
   String get initial => name.trim().isNotEmpty ? name.trim().substring(0, 1).toUpperCase() : '?';
 
   double? get lat => _coord(true);

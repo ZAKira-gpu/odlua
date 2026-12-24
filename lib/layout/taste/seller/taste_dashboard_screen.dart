@@ -15,8 +15,8 @@ import 'package:flutter/services.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
-import 'package:odlua/layout/taste/kitchen_page.dart';
 import 'package:odlua/layout/follow/follow_list_screen.dart';
+import 'package:odlua/layout/taste/seller/menu_editor_screen.dart';
 import 'package:odlua/layout/taste/seller/new_order_alert_screen.dart';
 import 'package:odlua/layout/taste/seller/seller_order_details_screen.dart';
 import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
@@ -113,7 +113,7 @@ class _TasteDashboardScreenState extends State<TasteDashboardScreen> {
                 child: Column(
                   children: [
                     _header(k),
-                    _tabs(active.length),
+                    _tabs(active.length, k),
                     Expanded(
                       child: switch (_tab) {
                         0 => _ordersTab(k, active, doneToday),
@@ -191,10 +191,10 @@ class _TasteDashboardScreenState extends State<TasteDashboardScreen> {
     );
   }
 
-  Widget _tabs(int activeCount) {
+  Widget _tabs(int activeCount, TasteKitchen k) {
     final labels = [
       activeCount > 0 ? '${'ts_tab_orders'.tr()} ($activeCount)' : 'ts_tab_orders'.tr(),
-      'ts_tab_menu'.tr(),
+      k.menuTitle,
       'ts_tab_offers'.tr(),
     ];
     return Container(
@@ -449,21 +449,41 @@ class _MenuTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = kitchen.isBakery ? kBakerySections : kRestaurantSections;
+    final shop = kitchen.isDiscover;
     return StreamBuilder<List<TasteDish>>(
       stream: menu,
       builder: (context, s) {
         final dishes = s.data ?? const <TasteDish>[];
-        final present = dishes.map((d) => d.section).toSet();
-        final sections = [...base.where(present.contains), ...present.where((x) => !base.contains(x))];
+        final counts = <String, int>{};
+        for (final d in dishes) {
+          counts[d.section] = (counts[d.section] ?? 0) + 1;
+        }
+        final sections = kitchen.sectionsFor(counts.keys);
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
           children: [
-            BoPrimaryButton(
-              label: '+ ${'ts_add_a_dish'.tr()}',
-              onPressed: () => Navigator.push(
-                  context, MaterialPageRoute(builder: (_) => TasteAddDishScreen(kitchen: kitchen))),
-            ),
+            Row(children: [
+              Expanded(
+                child: BoPrimaryButton(
+                  label: '+ ${(shop ? 'ts_add_a_product' : 'ts_add_a_dish').tr()}',
+                  onPressed: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => TasteAddDishScreen(kitchen: kitchen))),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'ts_edit_menu'.tr(),
+                child: BoCircleButton(
+                  icon: Icons.tune_rounded,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        fullscreenDialog: true,
+                        builder: (_) => MenuEditorScreen(kitchen: kitchen, counts: counts)),
+                  ),
+                ),
+              ),
+            ]),
             if (s.connectionState == ConnectionState.waiting && !s.hasData)
               const Padding(
                 padding: EdgeInsets.all(40),
@@ -472,17 +492,17 @@ class _MenuTab extends StatelessWidget {
             else if (dishes.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 40),
-                child: Text('ts_menu_empty_seller'.tr(),
+                child: Text((shop ? 'ts_products_empty_seller' : 'ts_menu_empty_seller').tr(),
                     textAlign: TextAlign.center, style: const TextStyle(color: BoColors.muted)),
               ),
             for (final sec in sections) ...[
               const SizedBox(height: 20),
               Row(children: [
                 Expanded(
-                  child: Text(sectionLabel(sec),
+                  child: Text(kitchen.sectionName(sec),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BoColors.text)),
                 ),
-                Text('ts_n_dishes'.tr(args: ['${dishes.where((d) => d.section == sec).length}']),
+                Text((shop ? 'ts_n_items' : 'ts_n_dishes').tr(args: ['${counts[sec] ?? 0}']),
                     style: const TextStyle(fontSize: 13, color: BoColors.muted)),
               ]),
               const SizedBox(height: 8),
