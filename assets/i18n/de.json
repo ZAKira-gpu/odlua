@@ -2537,5 +2537,7 @@
   "stop_sharing": "Teilen beenden",
   "share_stopped": "Teilen beendet",
   "share_resumed": "Wird wieder geteilt",
-  "ts_share_delete_msg": "„{}“ löschen? Es ist dann für niemanden mehr sichtbar."
+  "ts_share_delete_msg": "„{}“ löschen? Es ist dann für niemanden mehr sichtbar.",
+  "bo_go_home": "Startseite",
+  "bo_work_on_profile": "Profil bearbeiten"
 }

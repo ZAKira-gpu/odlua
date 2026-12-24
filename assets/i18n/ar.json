@@ -2542,5 +2542,7 @@
   "stop_sharing": "إيقاف المشاركة",
   "share_stopped": "تم إيقاف المشاركة",
   "share_resumed": "تمت إعادة المشاركة",
-  "ts_share_delete_msg": "حذف \"{}\"؟ لن يراه أحد بعد الآن."
+  "ts_share_delete_msg": "حذف \"{}\"؟ لن يراه أحد بعد الآن.",
+  "bo_go_home": "الصفحة الرئيسية",
+  "bo_work_on_profile": "العمل على ملفي"
 }

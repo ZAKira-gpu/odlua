@@ -2537,5 +2537,7 @@
   "stop_sharing": "Stop sharing",
   "share_stopped": "Sharing stopped",
   "share_resumed": "Sharing again",
-  "ts_share_delete_msg": "Delete \"{}\"? People will no longer see it."
+  "ts_share_delete_msg": "Delete \"{}\"? People will no longer see it.",
+  "bo_go_home": "Home page",
+  "bo_work_on_profile": "Work on my profile"
 }

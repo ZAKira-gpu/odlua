@@ -295,6 +295,44 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
     );
   }
 
+  /// Leave onboarding and land on a main tab (0 = home, 3 = seller space).
+  void _goToTab(int index) {
+    final cubit = OdluaCubit.get(context);
+    cubit.getUserData(forceRefresh: true);
+    cubit.changeBottomNavBar(index);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  /// Two bottom buttons at the end of onboarding: work on my profile / home.
+  Widget _endButtons({required VoidCallback onProfile}) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: () => _goToTab(0),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: BoColors.green,
+                    side: const BorderSide(color: BoColors.green, width: 1.4),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  ),
+                  child: Text('bo_go_home'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: BoPrimaryButton(label: 'bo_work_on_profile'.tr(), onPressed: onProfile),
+            ),
+          ],
+        ),
+      );
+
   // ── Under review ───────────────────────────────────────────
   Widget _underReview() {
     final items = <_CheckItem>[
@@ -382,6 +420,15 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
             ],
           ),
         ),
+        _endButtons(onProfile: () {
+          // Jump to the next unfinished item of the page checklist.
+          final next = items.where((i) => !i.done).toList();
+          if (next.isNotEmpty) {
+            next.first.onTap();
+          } else {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessProfileEditScreen()));
+          }
+        }),
       ],
     );
   }
@@ -542,26 +589,21 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
               _actionTile('🧪', 'bo_test_order'.tr(), 'bo_test_order_sub'.tr(), _openTestOrder),
               const SizedBox(height: 10),
               _actionTile('🔖', 'bo_qr_poster'.tr(), 'bo_qr_poster_sub'.tr(), _openQrPoster),
+              const SizedBox(height: 10),
+              _actionTile('👀', 'bo_open_my_page'.tr(), '', () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => isTasteBusiness(_user)
+                        ? KitchenPage(kitchenId: _uid)
+                        : ChefProfileScreen(chefId: _uid),
+                  ),
+                );
+              }),
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
-          child: BoPrimaryButton(
-            label: 'bo_open_my_page'.tr(),
-            color: BoColors.terracotta,
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => isTasteBusiness(_user)
-                      ? KitchenPage(kitchenId: _uid)
-                      : ChefProfileScreen(chefId: _uid),
-                ),
-              );
-            },
-          ),
-        ),
+        _endButtons(onProfile: () => _goToTab(3)),
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Text('bo_you_decide'.tr(),
@@ -586,7 +628,8 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
                 Text(title,
                     style: const TextStyle(
                         fontSize: 14.5, fontWeight: FontWeight.w700, color: BoColors.text)),
-                Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BoColors.muted)),
+                if (subtitle.isNotEmpty)
+                  Text(subtitle, style: const TextStyle(fontSize: 11.5, color: BoColors.muted)),
               ],
             ),
           ),

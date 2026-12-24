@@ -2537,5 +2537,7 @@
   "stop_sharing": "Arrêter le partage",
   "share_stopped": "Partage arrêté",
   "share_resumed": "Partage relancé",
-  "ts_share_delete_msg": "Supprimer « {} » ? Plus personne ne le verra."
+  "ts_share_delete_msg": "Supprimer « {} » ? Plus personne ne le verra.",
+  "bo_go_home": "Accueil",
+  "bo_work_on_profile": "Travailler sur mon profil"
 }
