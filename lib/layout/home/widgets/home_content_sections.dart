@@ -507,7 +507,7 @@ class _HomeContentSectionsState extends State<HomeContentSections> {
   }
 
   Widget _buildDishCard(Dish dish, {bool isShare = false}) {
-    final isNew = dish.isNew;
+    final isNew = dish.isNew && dish.isShareMeal; // NEW only on Share
     final isAlreadyShared = dish.isAlreadyShared;
     final distanceText = dish.hasDistance && dish.distance >= 0
         ? ' · ~${_locationService.formatDistance(dish.distance, approximate: dish.isApproximateLocation)}'

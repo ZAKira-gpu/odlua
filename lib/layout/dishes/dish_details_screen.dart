@@ -604,7 +604,7 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
         ? (dish.availabilityType == 'exchange' ? 'exchange'.tr() : 'dish_details.free'.tr())
         : '€${dish.price.toStringAsFixed(2)}';
 
-    final isNew = dish.isNew;
+    final isNew = dish.isNew && isShare; // NEW only on Share
     final isAlreadyShared = dish.isAlreadyShared;
 
     return Padding(
@@ -629,7 +629,9 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
                   ),
                 ),
                 child: Text(
-                  isShare ? 'hub_share'.tr() : (dish.category.toLowerCase() == 'taste' ? 'tab_taste'.tr() : 'tab_discover'.tr()),
+                  isShare
+                      ? (dish.availabilityType == 'exchange' ? 'exchange'.tr() : 'hub_share'.tr())
+                      : (dish.category.toLowerCase() == 'taste' ? 'tab_taste'.tr() : 'tab_discover'.tr()),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -693,28 +695,6 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
           if (isShare) ...[
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: creamColor,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: mainColor.withValues(alpha: 0.12)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${'type_label'.tr()}: ',
-                        style: TextStyle(fontSize: 12.5, color: textSecondary, fontWeight: FontWeight.w500),
-                      ),
-                      Text(
-                        dish.availabilityType == 'exchange' ? 'exchange'.tr() : 'hub_share'.tr(),
-                        style: TextStyle(fontSize: 12.5, color: textPrimary, fontWeight: FontWeight.w800),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
@@ -1834,7 +1814,9 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
                   child: SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: canRequestShare
+                      onPressed: _isOwner && (dish.isAvailable || dish.isManuallyPaused)
+                          ? () => _toggleOwnShare(dish)
+                          : canRequestShare
                           ? () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -1857,7 +1839,11 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           _isOwner
-                              ? 'dish_details.own_dish'.tr()
+                              ? (dish.isManuallyPaused
+                                  ? 'resume_listing'.tr()
+                                  : (dish.isAvailable && !dish.isExpired
+                                      ? 'stop_sharing'.tr()
+                                      : 'dish_details.own_dish'.tr()))
                               : (dish.isAlreadyShared
                                   ? 'already_shared'.tr()
                                   : (dish.availableStock <= 0 || dish.isExpired
@@ -1952,6 +1938,25 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
               ],
             ),
     );
+  }
+
+  /// Owner stops (pauses) or resumes their own Share listing.
+  Future<void> _toggleOwnShare(Dish dish) async {
+    final resume = dish.isManuallyPaused;
+    try {
+      await FirebaseFirestore.instance.collection('dishes').doc(dish.id).update({
+        'isAvailable': resume,
+        'isHidden': !resume,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text((resume ? 'share_resumed' : 'share_stopped').tr())),
+      );
+      Navigator.of(context).maybePop();
+    } catch (e) {
+      DebugHelper.log('toggle own share failed: $e');
+    }
   }
 
   Widget _qtyButton(IconData icon, VoidCallback onTap) {

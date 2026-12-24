@@ -2531,5 +2531,11 @@
   "ts_share_from_menu_sub": "Photo, name and allergens are filled in for you",
   "ts_share_add_new": "Add something new",
   "ts_share_add_new_sub": "Start an empty Share post",
-  "ts_share_pick_dish": "Which dish do you want to share?"
+  "ts_share_pick_dish": "Which dish do you want to share?",
+  "ts_my_shares": "Your shared items",
+  "ts_my_shares_empty": "Nothing shared yet.",
+  "stop_sharing": "Stop sharing",
+  "share_stopped": "Sharing stopped",
+  "share_resumed": "Sharing again",
+  "ts_share_delete_msg": "Delete \"{}\"? People will no longer see it."
 }

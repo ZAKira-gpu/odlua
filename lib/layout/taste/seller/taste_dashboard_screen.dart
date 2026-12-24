@@ -6,6 +6,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -560,6 +561,117 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
+// ── Shared items (Share listings posted by this business) ───
+class _MySharesList extends StatelessWidget {
+  final String uid;
+  const _MySharesList({required this.uid});
+
+  static bool _isShare(Map<String, dynamic> d) =>
+      d['isSharing'] == true ||
+      (d['category'] ?? '').toString().toLowerCase() == 'share' ||
+      const {'donate', 'exchange'}.contains((d['availabilityType'] ?? '').toString().toLowerCase());
+
+  Future<void> _setActive(BuildContext context, String id, bool active) async {
+    await FirebaseFirestore.instance.collection('dishes').doc(id).update({
+      'isAvailable': active,
+      'isHidden': !active,
+      if (active) 'autoDeactivatedAt': null,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text((active ? 'share_resumed' : 'share_stopped').tr())),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (uid.isEmpty) return const SizedBox.shrink();
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('dishes').where('chefID', isEqualTo: uid).snapshots(),
+      builder: (context, snap) {
+        final docs = (snap.data?.docs ?? const []).where((d) => _isShare(d.data())).toList()
+          ..sort((a, b) {
+            final ta = a.data()['createdAt'], tb = b.data()['createdAt'];
+            if (ta is Timestamp && tb is Timestamp) return tb.compareTo(ta);
+            return 0;
+          });
+        if (docs.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 16),
+            Text('ts_my_shares'.tr(),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BoColors.text)),
+            const SizedBox(height: 8),
+            for (final doc in docs.take(10)) _row(context, doc.id, doc.data()),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _row(BuildContext context, String id, Map<String, dynamic> d) {
+    final name = (d['name'] ?? d['title'] ?? '').toString();
+    final stock = ((d['availableStock'] ?? d['stock'] ?? 0) as num).toInt();
+    final exp = d['expirationDate'];
+    final expired = exp is Timestamp && exp.toDate().isBefore(DateTime.now());
+    final active = d['isAvailable'] != false && stock > 0 && !expired;
+    final paused = d['isAvailable'] == false && stock > 0 && !expired;
+    final status = active
+        ? '$stock ${'portions_left'.tr()}'
+        : paused
+            ? 'share_stopped'.tr()
+            : 'completed_or_expired'.tr();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: BoColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: BoColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BoColors.text)),
+          const SizedBox(height: 2),
+          Text(status, style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            if (active)
+              TsOutlineButton(
+                label: 'stop_sharing'.tr(),
+                icon: Icons.stop_circle_outlined,
+                onTap: () => _setActive(context, id, false),
+              )
+            else if (paused)
+              TsOutlineButton(
+                label: 'resume_listing'.tr(),
+                icon: Icons.play_arrow_rounded,
+                onTap: () => _setActive(context, id, true),
+              ),
+            TsOutlineButton(
+              label: 'delete'.tr(),
+              icon: Icons.delete_outline_rounded,
+              fg: TsColors.red,
+              onTap: () async {
+                final ok = await tsConfirm(context,
+                    title: 'delete'.tr(), message: 'ts_share_delete_msg'.tr(args: [name]), confirm: 'delete'.tr());
+                if (ok) await FirebaseFirestore.instance.collection('dishes').doc(id).delete();
+              },
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
 // ── Offers & promotion tab ─────────────────────────────────
 class _OffersTab extends StatelessWidget {
   final TasteKitchen kitchen;
@@ -649,6 +761,7 @@ class _OffersTab extends StatelessWidget {
                 fg: BoColors.green,
                 onTap: () => _chooseShareSource(context),
               ),
+              _MySharesList(uid: FirebaseAuth.instance.currentUser?.uid ?? ''),
             ],
           ),
         ),

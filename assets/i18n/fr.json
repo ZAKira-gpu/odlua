@@ -2531,5 +2531,11 @@
   "ts_share_from_menu_sub": "Photo, nom et allergènes sont déjà remplis",
   "ts_share_add_new": "Ajouter autre chose",
   "ts_share_add_new_sub": "Créer une nouvelle annonce Share",
-  "ts_share_pick_dish": "Quel plat veux-tu partager ?"
+  "ts_share_pick_dish": "Quel plat veux-tu partager ?",
+  "ts_my_shares": "Vos partages",
+  "ts_my_shares_empty": "Rien de partagé pour l'instant.",
+  "stop_sharing": "Arrêter le partage",
+  "share_stopped": "Partage arrêté",
+  "share_resumed": "Partage relancé",
+  "ts_share_delete_msg": "Supprimer « {} » ? Plus personne ne le verra."
 }

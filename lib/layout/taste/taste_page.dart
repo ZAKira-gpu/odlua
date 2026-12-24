@@ -467,10 +467,6 @@ class _PopularCard extends StatelessWidget {
                       child: Row(
                         children: [
                           _whiteTag(kitchenStatusLabel(k)),
-                          if (k.isNew) ...[
-                            const SizedBox(width: 6),
-                            TsPill(label: 'ts_new'.tr(), bg: TsColors.amber, fg: BoColors.text),
-                          ],
                         ],
                       ),
                     ),

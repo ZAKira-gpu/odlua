@@ -26,7 +26,7 @@ class CompactDishCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isNew = dish.isNew;
+    final isNew = dish.isNew && dish.isShareMeal; // NEW only on Share
     final isAlreadyShared = dish.isAlreadyShared;
     final isShare = dish.category.toLowerCase() == 'share' ||
         dish.availabilityType.toLowerCase() == 'donate' ||
@@ -267,14 +267,7 @@ class CompactDishCard extends StatelessWidget {
                           ),
                         )
                       else if (isShare || dish.isSharing || dish.price == 0)
-                        Text(
-                          dish.availabilityType == 'exchange' ? 'exchange'.tr() : 'hub_share'.tr(),
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
-                            color: mainColor,
-                          ),
-                        )
+                        const SizedBox.shrink() // label already in the pill
                       else
                         Text(
                           '€${dish.price.toStringAsFixed(2)}',

@@ -2531,5 +2531,11 @@
   "ts_share_from_menu_sub": "Foto, Name und Allergene werden übernommen",
   "ts_share_add_new": "Etwas Neues hinzufügen",
   "ts_share_add_new_sub": "Neuen Share-Beitrag erstellen",
-  "ts_share_pick_dish": "Welches Gericht möchtest du teilen?"
+  "ts_share_pick_dish": "Welches Gericht möchtest du teilen?",
+  "ts_my_shares": "Deine geteilten Angebote",
+  "ts_my_shares_empty": "Noch nichts geteilt.",
+  "stop_sharing": "Teilen beenden",
+  "share_stopped": "Teilen beendet",
+  "share_resumed": "Wird wieder geteilt",
+  "ts_share_delete_msg": "„{}“ löschen? Es ist dann für niemanden mehr sichtbar."
 }

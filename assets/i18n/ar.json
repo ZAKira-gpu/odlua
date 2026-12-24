@@ -2536,5 +2536,11 @@
   "ts_share_from_menu_sub": "تُملأ الصورة والاسم ومسببات الحساسية تلقائيًا",
   "ts_share_add_new": "أضف شيئًا جديدًا",
   "ts_share_add_new_sub": "ابدأ منشور مشاركة جديدًا",
-  "ts_share_pick_dish": "أي طبق تريد مشاركته؟"
+  "ts_share_pick_dish": "أي طبق تريد مشاركته؟",
+  "ts_my_shares": "ما شاركته",
+  "ts_my_shares_empty": "لم تشارك شيئاً بعد.",
+  "stop_sharing": "إيقاف المشاركة",
+  "share_stopped": "تم إيقاف المشاركة",
+  "share_resumed": "تمت إعادة المشاركة",
+  "ts_share_delete_msg": "حذف \"{}\"؟ لن يراه أحد بعد الآن."
 }

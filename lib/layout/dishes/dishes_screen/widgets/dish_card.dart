@@ -180,10 +180,11 @@ class DishCard extends StatelessWidget {
                       ),
 
                       // NEW Badge (Top Right) - Website Saffron styling
-                      if (DateTime.now()
-                              .difference(dish.createdAt.toDate())
-                              .inHours <
-                          12)
+                      if (dish.isShareMeal &&
+                          DateTime.now()
+                                  .difference(dish.createdAt.toDate())
+                                  .inHours <
+                              12)
                         Positioned(
                           top: 10,
                           right: 10,
