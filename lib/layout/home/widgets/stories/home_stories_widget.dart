@@ -46,7 +46,18 @@ class HomeStoriesWidget extends StatelessWidget {
     return const {'de', 'fr', 'ar'}.contains(code) ? code.toUpperCase() : 'EN';
   }
 
-  List<ChefStory> _buildDefaultVideoStories(String lang) {
+  /// All odlua tutorial stories (dashboard ones, or the bundled
+  /// Mimo / Tara / Fenn videos as fallback) for the current language.
+  static List<ChefStory> tutorialStories(
+      BuildContext context, List<RemoteTutorial> remoteList) {
+    final lang = context.locale.languageCode.toLowerCase();
+    final remote = _fromRemote(remoteList, lang);
+    return remote.isNotEmpty
+        ? remote
+        : _buildDefaultVideoStories(_videoLang(context));
+  }
+
+  static List<ChefStory> _buildDefaultVideoStories(String lang) {
     final now = Timestamp.now();
     final expires = Timestamp.fromDate(
       DateTime.now().add(const Duration(days: 365)),
@@ -98,7 +109,7 @@ class HomeStoriesWidget extends StatelessWidget {
   };
 
   /// Tutorials managed from the admin dashboard (app_tutorials).
-  List<ChefStory> _fromRemote(List<RemoteTutorial> list, String lang) {
+  static List<ChefStory> _fromRemote(List<RemoteTutorial> list, String lang) {
     final now = Timestamp.now();
     final expires = Timestamp.fromDate(
       DateTime.now().add(const Duration(days: 365)),

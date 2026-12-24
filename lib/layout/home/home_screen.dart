@@ -16,7 +16,6 @@ import 'package:odlua/layout/home/widgets/categories_row/categories_hub_widget.d
 import 'package:odlua/layout/home/widgets/header/home_header_widget.dart';
 import 'package:odlua/layout/home/widgets/header/search_bar_widget.dart';
 import 'package:odlua/layout/home/widgets/home_content_sections.dart';
-import 'package:odlua/layout/home/widgets/stories/home_stories_widget.dart';
 import 'package:odlua/layout/home/widgets/stories/seller_stories_bar.dart';
 import 'package:odlua/utils/helpers/scroll_visibility.dart';
 import 'package:odlua/utils/services/order_sync_service.dart';
@@ -80,14 +79,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 const HomeBannerWidget(),
                 const SizedBox(height: AppSpacing.s6),
 
-                // 2. odlua showcase stories (Mimo · Tara · Fenn)
-                const HomeStoriesWidget(),
-
                 // 3. The 3 Main Category Hub Cards (Share, Taste, Discover)
                 const CategoriesHubWidget(),
                 const SizedBox(height: AppSpacing.s6),
 
-                // 4. Seller stories (approved Taste / Discover / Share businesses)
+                // 4. Stories: odlua tutorials bubble first, then sellers
                 const SellerStoriesBar(),
 
                 // 4. The 3 Content Rows (Shared nearby, Taste near you, Discover local)

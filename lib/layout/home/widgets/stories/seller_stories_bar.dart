@@ -4,7 +4,8 @@
 //              Share businesses). One bubble per seller, newest first,
 //              O-shaped photo with a category-coloured ring (saffron-free
 //              grey line once seen). Approved sellers get a "Your story"
-//              bubble first to publish. Hidden when there is nothing to show.
+//              bubble to publish. The odlua tutorials (Mimo / Tara / Fenn …)
+//              are combined into one "odlua" bubble, first in line.
 // ─────────────────────────────────────────
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -12,12 +13,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:odlua/layout/home/widgets/stories/home_stories_widget.dart';
 import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:odlua/layout/stories/create_story_screen.dart';
 import 'package:odlua/layout/stories/story_viewer_screen.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/cubit/states.dart';
 import 'package:odlua/utils/models/chef_story_model.dart';
+import 'package:odlua/utils/services/app_content_service.dart';
 
 class SellerStoriesBar extends StatefulWidget {
   const SellerStoriesBar({super.key});
@@ -84,8 +87,37 @@ class _SellerStoriesBarState extends State<SellerStoriesBar> {
     _loadSeen();
   }
 
+  Future<void> _openTutorials(List<ChefStory> tutorials) async {
+    if (tutorials.isEmpty) return;
+    final firstUnseen = tutorials.indexWhere((s) => !_seen.contains(s.id));
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StoryViewerScreen(
+          stories: tutorials,
+          initialIndex: firstUnseen > 0 ? firstUnseen : 0,
+        ),
+      ),
+    );
+    await SellerService.instance.markSeen(tutorials.map((s) => s.id));
+    _loadSeen();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final content = AppContentService.instance;
+    return StreamBuilder<List<RemoteTutorial>>(
+      stream: content.tutorials,
+      initialData: content.lastTutorials,
+      builder: (context, tutSnap) {
+        final tutorials = HomeStoriesWidget.tutorialStories(
+            context, tutSnap.data ?? const []);
+        return _buildBar(context, tutorials);
+      },
+    );
+  }
+
+  Widget _buildBar(BuildContext context, List<ChefStory> tutorials) {
     return BlocBuilder<OdluaCubit, OdluaStates>(
       builder: (context, _) {
         final u = OdluaCubit.get(context).userModel;
@@ -97,7 +129,9 @@ class _SellerStoriesBarState extends State<SellerStoriesBar> {
                 ? snap.data!.docs.map(ChefStory.fromFirestore).toList()
                 : <ChefStory>[];
             final groups = _group(stories);
-            if (groups.isEmpty && !canPost) return const SizedBox.shrink();
+            if (groups.isEmpty && !canPost && tutorials.isEmpty) {
+              return const SizedBox.shrink();
+            }
 
             final myIndex = u == null ? -1 : groups.indexWhere((g) => g.first.chefId == (u.uID ?? ''));
             final others = [
@@ -129,6 +163,16 @@ class _SellerStoriesBarState extends State<SellerStoriesBar> {
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       children: [
+                        if (tutorials.isNotEmpty)
+                          _bubble(
+                            label: 'odlua',
+                            image: 'assets/logos/app_icon_1024.png',
+                            initial: 'odlua',
+                            ring: tutorials.any((s) => !_seen.contains(s.id))
+                                ? SpColors.saffron
+                                : SpColors.line,
+                            onTap: () => _openTutorials(tutorials),
+                          ),
                         if (canPost)
                           _bubble(
                             label: 'story_your'.tr(),
@@ -236,7 +280,9 @@ class _SellerStoriesBarState extends State<SellerStoriesBar> {
                     borderColor: ring,
                     child: OFrame(
                       border: 2.5,
-                      child: image.isNotEmpty
+                      child: image.startsWith('assets/')
+                          ? Image.asset(image, fit: BoxFit.cover)
+                          : image.isNotEmpty
                           ? CachedNetworkImage(
                               imageUrl: image,
                               memCacheWidth: 220,
