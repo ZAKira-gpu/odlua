@@ -70,7 +70,6 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
     'tiktok': TextEditingController(),
     'website': TextEditingController(),
   };
-  String _portrait = '';
   String _pillar = 'taste';
   SpTint get _tint => SpTint.of(_pillar);
   final List<String> _photos = ['', '', ''];
@@ -152,7 +151,6 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
 
       String s(String k) => (d[k] ?? '').toString();
       _pillar = s('businessPillar').isNotEmpty ? s('businessPillar') : 'taste';
-      _portrait = s('portrait');
       _personName.text = s('personName');
       _roots.text = s('roots');
       _quote.text = s('quote');
@@ -308,7 +306,6 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
         if (e.value.text.trim().isNotEmpty) e.key: e.value.text.trim(),
     };
     return {
-      'portrait': _portrait,
       'personName': _personName.text.trim(),
       'roots': _roots.text.trim(),
       'quote': _quote.text.trim(),
@@ -849,44 +846,10 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       const SizedBox(height: 4),
       Text('slr_edit_personal_sub'.tr(), style: const TextStyle(fontSize: 13, height: 1.4, color: SpColors.text2)),
       gap,
-      // Portrait + name + roots + quote
+      // Name + quote
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('slr_edit_portrait'.tr()),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            GestureDetector(
-              onTap: _uploading == null
-                  ? () async {
-                      final u = await _pickAndUpload('portrait');
-                      if (u != null && mounted) setState(() => _portrait = u);
-                    }
-                  : null,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 8, top: 14, end: 6),
-                child: OPortrait(
-                  width: 96,
-                  height: 110,
-                  border: 4,
-                  tint: _tint,
-                  child: Container(
-                    color: _tint.shape,
-                    alignment: Alignment.center,
-                    child: _uploading == 'portrait'
-                        ? const CircularProgressIndicator(color: BoColors.green)
-                        : (_portrait.isNotEmpty
-                            ? Image.network(_portrait, cacheWidth: 400, fit: BoxFit.cover, width: 96, height: 110)
-                            : const Icon(Icons.add_a_photo_outlined, color: BoColors.green)),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(children: [
-                _field(_personName, 'slr_edit_person'.tr(), maxLength: 30),
-              ]),
-            ),
-          ]),
+          _field(_personName, 'slr_edit_person'.tr(), maxLength: 30),
           const SizedBox(height: 6),
           _field(_quote, 'slr_edit_quote'.tr(), maxLines: 3, maxLength: 160),
         ]),
