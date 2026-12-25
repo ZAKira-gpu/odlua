@@ -181,14 +181,15 @@ class _SellerPageState extends State<SellerPage> {
       return;
     }
     if (!k.isOpenNow) {
-      boSnack(context, 'ts_kitchen_closed_order'.tr());
+      boSnack(context, bizKey('ts_kitchen_closed_order', k.isDiscover).tr());
       return;
     }
     if (_cart.isFromOtherKitchen(k)) {
       final ok = await tsConfirm(
         context,
         title: 'ts_new_order_title'.tr(),
-        message: 'ts_new_order_msg'.tr(args: [_cart.kitchen!.name, k.name]),
+        message: bizKey('ts_new_order_msg', k.isDiscover || _cart.kitchen!.isDiscover)
+            .tr(args: [_cart.kitchen!.name, k.name]),
         confirm: 'ts_start_new_order'.tr(),
       );
       if (!ok || !mounted) return;
@@ -651,11 +652,11 @@ class _SellerPageState extends State<SellerPage> {
                 ),
             ],
             if (x.kitchenPhotos.isNotEmpty) ...[
-              _h2('slr_from_kitchen'.tr()),
+              _h2(bizKey('slr_from_kitchen', k.isDiscover).tr()),
               _polaroids(x),
             ],
             if (k.openDays.isNotEmpty) ...[
-              _h2('slr_cooking_days'.tr()),
+              _h2('bo_opening_hours'.tr()),
               _week(k, x),
               if (x.specialNote.isNotEmpty)
                 Container(
@@ -978,7 +979,7 @@ class _SellerPageState extends State<SellerPage> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(children: [
               _dot(SpColors.saffron),
-              Text('slr_stories_title'.tr(),
+              Text(bizKey('slr_stories_title', k.isDiscover).tr(),
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .4, color: SpColors.green)),
             ]),
           ),

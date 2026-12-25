@@ -4,6 +4,7 @@
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:odlua/layout/taste/taste_models.dart' show bizKey;
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/taste/taste_checkout_screen.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
@@ -116,7 +117,7 @@ class _TasteCartScreenState extends State<TasteCartScreen> {
                         maxLength: 200,
                         maxLines: 2,
                         onChanged: (v) => _cart.note = v,
-                        decoration: tsInputDecoration('ts_note_order_hint'.tr()),
+                        decoration: tsInputDecoration(bizKey('ts_note_order_hint', k.isDiscover).tr()),
                       ),
                       const SizedBox(height: 12),
                       BoCard(
@@ -129,7 +130,7 @@ class _TasteCartScreenState extends State<TasteCartScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Text('ts_one_kitchen_hint'.tr(),
+                      Text(bizKey('ts_one_kitchen_hint', k.isDiscover).tr(),
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 12.5, color: BoColors.muted, height: 1.35)),
                     ],

@@ -179,7 +179,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: BoColors.card,
-        title: Text('bo_check_about'.tr()),
+        title: Text(bizKey('bo_check_about', isDiscoverBusiness(_user)).tr()),
         content: TextField(
           controller: ctrl,
           maxLines: 5,
@@ -340,7 +340,7 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
           () => _uploadImage('image')),
       _CheckItem('bo_check_cover'.tr(), null, (_user['cover'] ?? '').toString().isNotEmpty,
           () => _uploadImage('cover')),
-      _CheckItem('bo_check_about'.tr(), null, (_user['bio'] ?? '').toString().trim().isNotEmpty,
+      _CheckItem(bizKey('bo_check_about', isDiscoverBusiness(_user)).tr(), null, (_user['bio'] ?? '').toString().trim().isNotEmpty,
           _editAbout),
       _CheckItem(
         'bo_check_dishes'.tr(),

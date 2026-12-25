@@ -66,7 +66,7 @@ class _TasteOrderStatusScreenState extends State<TasteOrderStatusScreen> {
   Widget _body(TasteOrder o) {
     final cancelled = o.status == TasteOrderStatus.cancelled || o.isExpired;
     final (String title, String sub, String emoji) = switch (o.status) {
-      _ when o.isExpired => ('ts_st_expired'.tr(args: [o.kitchenName]), 'ts_st_expired_sub'.tr(), '⌛'),
+      _ when o.isExpired => ('ts_st_expired'.tr(args: [o.kitchenName]), bizKey('ts_st_expired_sub', o.isDiscover).tr(), '⌛'),
       TasteOrderStatus.pending => (
           'ts_st_pending'.tr(args: [o.kitchenName]),
           'ts_st_pending_sub'.tr(args: [hhmm(o.acceptDeadline)]),
@@ -88,7 +88,7 @@ class _TasteOrderStatusScreenState extends State<TasteOrderStatusScreen> {
           '🛍️'
         ),
       TasteOrderStatus.completed => ('ts_st_completed'.tr(), 'ts_st_completed_sub'.tr(), '✅'),
-      TasteOrderStatus.notPickedUp => ('ts_st_not_picked'.tr(), 'ts_st_not_picked_sub'.tr(), '⚠️'),
+      TasteOrderStatus.notPickedUp => ('ts_st_not_picked'.tr(), bizKey('ts_st_not_picked_sub', o.isDiscover).tr(), '⚠️'),
       _ => (
           'ts_st_cancelled'.tr(),
           o.cancelledBy == 'chef' ? 'ts_st_declined_sub'.tr(args: [o.kitchenName]) : '',
@@ -236,7 +236,7 @@ class _TasteOrderStatusScreenState extends State<TasteOrderStatusScreen> {
             child: TextButton(
               onPressed: () async {
                 final ok = await tsConfirm(context,
-                    title: 'ts_cancel_order'.tr(), message: 'ts_cancel_order_msg'.tr(), confirm: 'ts_cancel_order'.tr());
+                    title: 'ts_cancel_order'.tr(), message: bizKey('ts_cancel_order_msg', o.isDiscover).tr(), confirm: 'ts_cancel_order'.tr());
                 if (ok) await TasteService.instance.declineOrder(o, by: 'customer');
               },
               child: Text('ts_cancel_order'.tr(), style: const TextStyle(color: TsColors.red)),

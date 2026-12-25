@@ -90,11 +90,11 @@ class _TasteCheckoutScreenState extends State<TasteCheckoutScreen> {
       return;
     }
     if (FirebaseAuth.instance.currentUser!.uid == k.id) {
-      boSnack(context, 'ts_own_kitchen'.tr());
+      boSnack(context, bizKey('ts_own_kitchen', k.isDiscover).tr());
       return;
     }
     if (!k.isOpenNow) {
-      boSnack(context, 'ts_kitchen_closed_order'.tr());
+      boSnack(context, bizKey('ts_kitchen_closed_order', k.isDiscover).tr());
       return;
     }
     if (_mode == 'delivery') {

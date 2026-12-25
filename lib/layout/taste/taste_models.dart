@@ -31,6 +31,10 @@ String sectionLabel(String key) {
   return key;
 }
 
+/// Kitchen wording for restaurants / bakeries, "business" wording for the
+/// other sellers: returns `${key}_biz` for Discover businesses.
+String bizKey(String key, bool isDiscover) => isDiscover ? '${key}_biz' : key;
+
 bool isDiscoverBusiness(Map<String, dynamic> u) {
   final type = (u['businessType'] ?? '').toString();
   final pillar = (u['businessPillar'] ?? '').toString();
@@ -502,6 +506,8 @@ class TasteOrder {
   final String cancelledBy;
   final bool reviewed;
   final String paymentMethod;
+  final String businessType;
+  final String businessPillar;
 
   TasteOrder({
     required this.id,
@@ -535,7 +541,12 @@ class TasteOrder {
     required this.reviewed,
     this.paymentMethod = 'cash',
     this.preparingAt,
+    this.businessType = '',
+    this.businessPillar = '',
   });
+
+  /// Order from a farm / shop / producer (not a kitchen).
+  bool get isDiscover => businessPillar == 'discover' || kDiscoverBusinessTypes.contains(businessType);
 
   factory TasteOrder.fromDoc(DocumentSnapshot doc) {
     final m = (doc.data() as Map<String, dynamic>?) ?? {};
@@ -594,6 +605,8 @@ class TasteOrder {
       cancelledBy: (m['cancelledBy'] ?? '').toString(),
       reviewed: m['reviewed'] == true,
       paymentMethod: (m['paymentMethod'] ?? 'cash').toString() == 'card' ? 'card' : 'cash',
+      businessType: (m['businessType'] ?? '').toString(),
+      businessPillar: (m['businessPillar'] ?? '').toString(),
     );
   }
 

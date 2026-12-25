@@ -120,7 +120,7 @@ class _DishSheetState extends State<_DishSheet> {
                         _sizeRow(i + 1, d.sizes[i].label, d.sizes[i].extra),
                     ],
                     const SizedBox(height: 18),
-                    Text('ts_note_kitchen'.tr(),
+                    Text(bizKey('ts_note_kitchen', widget.kitchen.isDiscover).tr(),
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BoColors.text)),
                     const SizedBox(height: 8),
                     TextField(

@@ -12,6 +12,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:odlua/layout/taste/taste_models.dart' show bizKey;
 import 'package:image_picker/image_picker.dart';
 import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
@@ -246,7 +247,7 @@ class _CreateStoryScreenState extends State<CreateStoryScreen> {
                                   const SizedBox(height: 4),
                                   Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 24),
-                                    child: Text('story_tap_add_sub'.tr(),
+                                    child: Text(bizKey('story_tap_add_sub', u?.businessPillar == 'discover').tr(),
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(fontSize: 12.5, color: SpColors.text2)),
                                   ),

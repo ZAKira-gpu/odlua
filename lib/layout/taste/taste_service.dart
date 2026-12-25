@@ -158,6 +158,8 @@ class TasteService {
       'chefId': kitchen.id,
       'chefName': kitchen.name,
       'kitchenImage': kitchen.image,
+      'businessType': kitchen.businessType,
+      if (kitchen.isDiscover) 'businessPillar': 'discover',
       'kitchenAddress': kitchen.addressLine,
       if (kitchen.lat != null) 'kitchenLat': kitchen.lat,
       if (kitchen.lng != null) 'kitchenLng': kitchen.lng,

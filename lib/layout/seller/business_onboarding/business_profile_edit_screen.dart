@@ -10,6 +10,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:odlua/layout/taste/taste_models.dart' show bizKey;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -408,7 +409,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
                         const SizedBox(height: 12),
                         _textCard('bo_business_name'.tr(), _name, maxLength: 60),
                         const SizedBox(height: 12),
-                        _textCard('bo_check_about'.tr(), _bio,
+                        _textCard(bizKey('bo_check_about', _pillar == 'discover').tr(), _bio,
                             maxLines: 4, maxLength: 400, hint: 'bo_about_hint'.tr()),
                         const SizedBox(height: 12),
                         _phoneCard(),
@@ -902,7 +903,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       gap,
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('slr_edit_photos'.tr()),
+          _label(bizKey('slr_edit_photos', _pillar == 'discover').tr()),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -931,7 +932,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       gap,
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('slr_edit_special'.tr()),
+          _label(bizKey('slr_edit_special', _pillar == 'discover').tr()),
           Wrap(spacing: 8, runSpacing: 8, children: [
             BoChip(
               label: 'slr_edit_special_none'.tr(),
