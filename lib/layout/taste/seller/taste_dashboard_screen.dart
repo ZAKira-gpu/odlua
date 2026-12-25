@@ -16,6 +16,7 @@ import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
 import 'package:odlua/layout/follow/follow_list_screen.dart';
+import 'package:odlua/layout/taste/dish_sheet.dart' show shareTasteDish;
 import 'package:odlua/layout/taste/seller/menu_editor_screen.dart';
 import 'package:odlua/layout/taste/seller/new_order_alert_screen.dart';
 import 'package:odlua/layout/taste/seller/seller_order_details_screen.dart';
@@ -564,6 +565,8 @@ class _MenuRow extends StatelessWidget {
               if (v == 'edit') {
                 Navigator.push(
                     context, MaterialPageRoute(builder: (_) => TasteAddDishScreen(kitchen: kitchen, dish: dish)));
+              } else if (v == 'share') {
+                await shareTasteDish(kitchen, dish);
               } else if (v == 'delete') {
                 final ok = await tsConfirm(context,
                     title: 'delete'.tr(), message: 'ts_delete_dish_msg'.tr(args: [dish.name]), confirm: 'delete'.tr());
@@ -572,6 +575,7 @@ class _MenuRow extends StatelessWidget {
             },
             itemBuilder: (_) => [
               PopupMenuItem(value: 'edit', child: Text('edit'.tr())),
+              PopupMenuItem(value: 'share', child: Text('slr_share'.tr())),
               PopupMenuItem(value: 'delete', child: Text('delete'.tr(), style: const TextStyle(color: TsColors.red))),
             ],
           ),

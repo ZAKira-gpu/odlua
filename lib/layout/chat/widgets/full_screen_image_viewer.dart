@@ -12,6 +12,19 @@ import 'package:share_plus/share_plus.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../../utils/theme/custom_themes/main_colors.dart';
 
+/// Opens photos full screen with pinch to zoom and swipe.
+Future<void> openImageViewer(BuildContext context, List<String> urls, [int index = 0]) {
+  final list = urls.where((u) => u.isNotEmpty).toList();
+  if (list.isEmpty) return Future.value();
+  return Navigator.push(
+    context,
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => FullScreenImageViewer(imageUrls: list, initialIndex: index.clamp(0, list.length - 1)),
+    ),
+  );
+}
+
 class FullScreenImageViewer extends StatefulWidget {
   final List<String> imageUrls;
   final int initialIndex;

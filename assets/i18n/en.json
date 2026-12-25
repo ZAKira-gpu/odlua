@@ -2456,7 +2456,7 @@
   "slr_edit_roots": "Roots (e.g. \"Roots in Aleppo, Syria\")",
   "slr_edit_quote": "A sentence in your words",
   "slr_edit_about": "Behind the Door (3 short answers)",
-  "slr_edit_photos": "3 Photos from Your Kitchen",
+  "slr_edit_photos": "3 Photos from Your Business",
   "slr_edit_caption": "Caption",
   "slr_edit_special": "Special Cooking Day",
   "slr_edit_special_none": "None",
@@ -2570,8 +2570,8 @@
   "ts_cancel_order_msg_biz": "The business has not confirmed yet. Cancel this order?",
   "slr_from_kitchen_biz": "From the Business",
   "slr_stories_title_biz": "From the business this week",
-  "slr_edit_photos_biz": "3 Photos from Your Business",
   "slr_edit_special_biz": "Special Day",
   "bo_check_about_biz": "About Your Business",
-  "story_tap_add_sub_biz": "Fresh products, your business, today’s special. Videos up to 30 seconds."
+  "story_tap_add_sub_biz": "Fresh products, your business, today’s special. Videos up to 30 seconds.",
+  "ts_share_dish_text": "{} from {} on Odlua"
 }

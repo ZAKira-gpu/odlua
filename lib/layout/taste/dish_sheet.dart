@@ -5,6 +5,8 @@
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:odlua/layout/chat/widgets/full_screen_image_viewer.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
@@ -16,6 +18,12 @@ const kAllergenKeys = [
 ];
 
 String allergenLabel(String key) => 'allergen_$key'.tr();
+
+/// Shares a menu item with a link to the seller's page.
+Future<void> shareTasteDish(TasteKitchen k, TasteDish d) => Share.share(
+      '${'ts_share_dish_text'.tr(args: [d.name, k.name])}\nhttps://odlua.com/?chef=${k.id}&dish=${d.id}',
+      subject: d.name,
+    );
 
 Future<void> showDishSheet(BuildContext context, {required TasteKitchen kitchen, required TasteDish dish}) {
   return showModalBottomSheet(
@@ -73,11 +81,29 @@ class _DishSheetState extends State<_DishSheet> {
             children: [
               Stack(
                 children: [
-                  TsImage(url: d.image, height: 260, width: double.infinity),
+                  GestureDetector(
+                    onTap: d.images.isEmpty ? null : () => openImageViewer(context, d.images),
+                    child: TsImage(url: d.image, height: 260, width: double.infinity),
+                  ),
+                  if (d.images.isNotEmpty)
+                    PositionedDirectional(
+                      bottom: 12,
+                      end: 14,
+                      child: BoCircleButton(
+                          icon: Icons.zoom_out_map_rounded, onTap: () => openImageViewer(context, d.images)),
+                    ),
                   PositionedDirectional(
                     top: 14,
                     end: 14,
                     child: BoCircleButton(icon: Icons.close_rounded, onTap: () => Navigator.pop(context)),
+                  ),
+                  PositionedDirectional(
+                    top: 14,
+                    start: 14,
+                    child: BoCircleButton(
+                      icon: Icons.ios_share_rounded,
+                      onTap: () => shareTasteDish(widget.kitchen, d),
+                    ),
                   ),
                 ],
               ),

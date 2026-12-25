@@ -903,7 +903,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       gap,
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label(bizKey('slr_edit_photos', _pillar == 'discover').tr()),
+          _label('slr_edit_photos'.tr()),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -977,6 +977,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
           ]),
         ]),
       ),
+      if (_pillar != 'discover') ...[
       gap,
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -994,6 +995,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
           _field(_signatureStory, 'slr_edit_signature_story'.tr(), maxLines: 3, maxLength: 240),
         ]),
       ),
+      ],
       gap,
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

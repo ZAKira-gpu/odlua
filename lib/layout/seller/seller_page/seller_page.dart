@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:odlua/layout/chat/widgets/full_screen_image_viewer.dart';
 import 'package:odlua/layout/authentication/login/login.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
@@ -355,7 +356,8 @@ class _SellerPageState extends State<SellerPage> {
                           () => Navigator.maybePop(context)),
                       const Spacer(),
                       _iconBtn(Icons.ios_share_rounded, 'slr_share'.tr(),
-                          () => Share.share('${k.name} · Odlua\nhttps://odlua.com/?chef=${k.id}')),
+                          () => Share.share('${'bo_share_text'.tr(args: [k.name])}\nhttps://odlua.com/?chef=${k.id}',
+                              subject: k.name)),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -906,15 +908,7 @@ class _SellerPageState extends State<SellerPage> {
     });
   }
 
-  void _viewImage(String url) {
-    showDialog(
-      context: context,
-      builder: (ctx) => GestureDetector(
-        onTap: () => Navigator.pop(ctx),
-        child: InteractiveViewer(child: Center(child: TsImage(url: url, fit: BoxFit.contain))),
-      ),
-    );
-  }
+  void _viewImage(String url) => openImageViewer(context, [url]);
 
   void _showDetails(TasteKitchen k, SellerExtras x) {
     showModalBottomSheet(
@@ -1088,7 +1082,7 @@ class _SellerPageState extends State<SellerPage> {
             ),
           ];
         }
-        final sig = _signature(x, dishes);
+        final sig = k.isDiscover ? null : _signature(x, dishes);
         return [
           if (sig != null) SliverToBoxAdapter(child: _signatureCard(k, x, sig)),
           ..._menuSlivers(k, x, dishes),
@@ -1441,7 +1435,7 @@ class _SellerPageState extends State<SellerPage> {
         ),
         itemCount: urls.length,
         itemBuilder: (_, i) => GestureDetector(
-          onTap: () => _viewImage(urls[i]),
+          onTap: () => openImageViewer(context, urls, i),
           child: ClipPath(clipper: const OShapeClipper(), child: TsImage(url: urls[i])),
         ),
       ),

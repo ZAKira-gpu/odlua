@@ -2456,7 +2456,7 @@
   "slr_edit_roots": "Origines (ex. « Racines à Alep, Syrie »)",
   "slr_edit_quote": "Une phrase avec vos mots",
   "slr_edit_about": "Derrière la porte (3 réponses courtes)",
-  "slr_edit_photos": "3 photos de votre cuisine",
+  "slr_edit_photos": "3 photos de votre commerce",
   "slr_edit_caption": "Légende",
   "slr_edit_special": "Jour de cuisine spécial",
   "slr_edit_special_none": "Aucun",
@@ -2570,8 +2570,8 @@
   "ts_cancel_order_msg_biz": "Le commerce n'a pas encore confirmé. Annuler la commande ?",
   "slr_from_kitchen_biz": "Du commerce",
   "slr_stories_title_biz": "Du commerce cette semaine",
-  "slr_edit_photos_biz": "3 photos de votre commerce",
   "slr_edit_special_biz": "Jour spécial",
   "bo_check_about_biz": "À propos de votre commerce",
-  "story_tap_add_sub_biz": "Produits frais, ton commerce, l’offre du jour. Vidéos jusqu’à 30 secondes."
+  "story_tap_add_sub_biz": "Produits frais, ton commerce, l’offre du jour. Vidéos jusqu’à 30 secondes.",
+  "ts_share_dish_text": "{} de {} sur Odlua"
 }

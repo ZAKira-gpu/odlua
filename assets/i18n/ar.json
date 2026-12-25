@@ -2455,7 +2455,7 @@
   "slr_edit_roots": "الجذور (مثلاً \"جذوري في حلب، سوريا\")",
   "slr_edit_quote": "جملة بكلماتك",
   "slr_edit_about": "خلف الباب (3 إجابات قصيرة)",
-  "slr_edit_photos": "3 صور من مطبخك",
+  "slr_edit_photos": "3 صور من نشاطك التجاري",
   "slr_edit_caption": "تعليق",
   "slr_edit_special": "يوم طبخ خاص",
   "slr_edit_special_none": "لا يوجد",
@@ -2575,8 +2575,8 @@
   "ts_cancel_order_msg_biz": "لم يؤكد النشاط التجاري بعد. هل تريد إلغاء الطلب؟",
   "slr_from_kitchen_biz": "من النشاط التجاري",
   "slr_stories_title_biz": "من النشاط التجاري هذا الأسبوع",
-  "slr_edit_photos_biz": "3 صور من نشاطك التجاري",
   "slr_edit_special_biz": "يوم خاص",
   "bo_check_about_biz": "عن نشاطك التجاري",
-  "story_tap_add_sub_biz": "منتجات طازجة، نشاطك التجاري، عرض اليوم. فيديوهات حتى 30 ثانية."
+  "story_tap_add_sub_biz": "منتجات طازجة، نشاطك التجاري، عرض اليوم. فيديوهات حتى 30 ثانية.",
+  "ts_share_dish_text": "{} من {} على Odlua"
 }

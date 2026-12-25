@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:odlua/layout/chat/widgets/full_screen_image_viewer.dart';
 import 'package:odlua/layout/dishes/confirm_order_screen.dart';
 import 'package:odlua/layout/dishes/share_portion_review_screen.dart';
 import 'package:odlua/layout/dishes/widgets/share_portion_request_sheet.dart';
@@ -300,7 +301,7 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
     final dish = widget.dish;
     final text =
         '${dish.name} by ${dish.chefName} — ${dish.price > 0 ? '€${dish.price.toStringAsFixed(2)}' : 'dish_details.free'.tr()}';
-    Share.share(text);
+    Share.share('$text\nhttps://odlua.com/?chef=${dish.chefId}&dish=${dish.id}', subject: dish.name);
   }
 
   void _showReportSheet() {
@@ -535,13 +536,16 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
             enableInfiniteScroll: dish.imageUrls.length > 1,
             onPageChanged: (i, _) => setState(() => _currentImageIndex = i),
           ),
-          itemBuilder: (_, index, __) => CachedNetworkImage(memCacheWidth: 1080, 
-            imageUrl: dish.imageUrls[index],
-            width: double.infinity,
-            height: 320,
-            fit: BoxFit.cover,
-            placeholder: (_, __) => _buildBowlPlaceholder(),
-            errorWidget: (_, __, ___) => _buildBowlPlaceholder(),
+          itemBuilder: (_, index, __) => GestureDetector(
+            onTap: () => openImageViewer(context, dish.imageUrls, index),
+            child: CachedNetworkImage(memCacheWidth: 1080,
+              imageUrl: dish.imageUrls[index],
+              width: double.infinity,
+              height: 320,
+              fit: BoxFit.cover,
+              placeholder: (_, __) => _buildBowlPlaceholder(),
+              errorWidget: (_, __, ___) => _buildBowlPlaceholder(),
+            ),
           ),
         ),
         // Dots indicator
