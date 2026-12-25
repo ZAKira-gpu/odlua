@@ -613,12 +613,23 @@ class _SellerPageState extends State<SellerPage> {
   Widget _about(TasteKitchen k, SellerExtras x) {
     final t = x.tint;
     final pays = k.payments.map((p) => 'bo_pay_$p'.tr()).join(', ');
-    final how = [
-      if (k.offersPickup) 'ts_pickup'.tr(),
-      if (k.offersDelivery) 'ts_delivery'.tr(),
-    ].join(' / ');
-    final pickupPay = [if (how.isNotEmpty) how, if (pays.isNotEmpty) pays].join(' · ');
     final address = x.legalAddress.isNotEmpty ? x.legalAddress : k.addressLine;
+    final infoRows = <(String, String)>[
+      ('slr_seller'.tr(), 'slr_commercial'.tr()),
+      if (x.legalCompany.isNotEmpty) ('slr_company'.tr(), x.legalCompany),
+      if (address.isNotEmpty) ('slr_address'.tr(), address),
+      if (k.offersPickup) ('ts_pickup'.tr(), 'ts_approx_min'.tr(args: ['${k.currentPrepMinutes}'])),
+      if (k.offersDelivery)
+        (
+          'ts_delivery'.tr(),
+          'ts_delivery_info'.tr(args: [
+            k.deliveryRadiusKm.toStringAsFixed(0),
+            eur(context, k.deliveryFee),
+            eur(context, k.minOrder),
+          ]),
+        ),
+      if (pays.isNotEmpty) ('ts_payment'.tr(), pays),
+    ];
 
     return Container(
       key: _aboutKey,
@@ -678,11 +689,8 @@ class _SellerPageState extends State<SellerPage> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
               decoration: BoxDecoration(color: SpColors.cream, borderRadius: BorderRadius.circular(16)),
               child: Column(children: [
-                _legalRow('slr_seller'.tr(), 'slr_commercial'.tr()),
-                if (x.legalCompany.isNotEmpty) _legalRow('slr_company'.tr(), x.legalCompany),
-                if (address.isNotEmpty) _legalRow('slr_address'.tr(), address),
-                if (pickupPay.isNotEmpty) _legalRow('slr_pickup_pay'.tr(), pickupPay),
-                _legalRow('slr_contract'.tr(), 'slr_contract_value'.tr(), last: true),
+                for (var i = 0; i < infoRows.length; i++)
+                  _legalRow(infoRows[i].$1, infoRows[i].$2, last: i == infoRows.length - 1),
               ]),
             ),
             const SizedBox(height: 10),
@@ -948,12 +956,11 @@ class _SellerPageState extends State<SellerPage> {
               if (address.isNotEmpty) row(Icons.place_outlined, 'slr_address'.tr(), address),
               if (k.hasHours) row(Icons.schedule_rounded, 'ts_opening_hours'.tr(), '$days\n${k.openFrom}–${k.openTo}'),
               if (k.offersPickup)
-                row(Icons.shopping_bag_outlined, 'ts_pickup'.tr(), 'ts_pickup_min'.tr(args: ['${k.currentPrepMinutes}'])),
+                row(Icons.shopping_bag_outlined, 'ts_pickup'.tr(), 'ts_approx_min'.tr(args: ['${k.currentPrepMinutes}'])),
               if (k.offersDelivery)
                 row(Icons.delivery_dining_outlined, 'ts_delivery'.tr(),
                     'ts_delivery_info'.tr(args: [k.deliveryRadiusKm.toStringAsFixed(0), eur(context, k.deliveryFee), eur(context, k.minOrder)])),
               if (pays.isNotEmpty) row(Icons.payments_outlined, 'ts_payment'.tr(), pays),
-              row(Icons.handshake_outlined, 'slr_contract'.tr(), 'slr_contract_value'.tr()),
             ],
           ),
         );

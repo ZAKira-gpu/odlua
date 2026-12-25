@@ -2603,5 +2603,6 @@
   "qr_stats": "Scans & Bestellungen",
   "qr_visits": "Besuche",
   "qr_orders": "Bestellungen",
-  "qr_total": "Gesamt"
+  "qr_total": "Gesamt",
+  "ts_approx_min": "~{} Min."
 }

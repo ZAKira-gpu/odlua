@@ -2608,5 +2608,6 @@
   "qr_stats": "المسح والطلبات",
   "qr_visits": "الزيارات",
   "qr_orders": "الطلبات",
-  "qr_total": "المجموع"
+  "qr_total": "المجموع",
+  "ts_approx_min": "~{} د"
 }
