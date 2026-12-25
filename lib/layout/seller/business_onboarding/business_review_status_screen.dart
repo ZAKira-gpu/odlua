@@ -24,12 +24,11 @@ import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
 import 'package:odlua/layout/taste/kitchen_page.dart';
+import 'package:odlua/layout/taste/seller/my_qr_screen.dart';
 import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 
 class BusinessReviewStatusScreen extends StatefulWidget {
   const BusinessReviewStatusScreen({super.key});
@@ -640,59 +639,8 @@ class _BusinessReviewStatusScreenState extends State<BusinessReviewStatusScreen>
     );
   }
 
-  String get _pageLink => 'https://odlua.com/?chef=$_uid';
-
   void _openQrPoster() {
-    final name = _businessName;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: BoColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
-              const SizedBox(height: 4),
-              Text('bo_qr_scan_hint'.tr(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: BoColors.border),
-                ),
-                child: QrImageView(
-                  data: _pageLink,
-                  size: 220,
-                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: BoColors.green),
-                  dataModuleStyle: const QrDataModuleStyle(
-                      dataModuleShape: QrDataModuleShape.square, color: BoColors.green),
-                ),
-              ),
-              const SizedBox(height: 18),
-              BoPrimaryButton(
-                label: 'bo_share_link'.tr(),
-                onPressed: () => Share.share(
-                  '${'bo_share_text'.tr(args: [name])}\n$_pageLink',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => const MyQrScreen()));
   }
 
   void _openTestOrder() {

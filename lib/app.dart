@@ -33,6 +33,7 @@ import 'package:odlua/utils/services/daily_quantity_refresh_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
 import 'package:odlua/utils/services/app_update_service.dart';
+import 'package:odlua/utils/helpers/qr_link_service.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -174,6 +175,8 @@ class _MainAppWithDeepLinkHandlerState
       // This ensures the navigatorKey is now attached to a MaterialApp
       // The DeepLinkHandler will automatically process any pending deep links
       DeepLinkHandler.instance.setNavigatorKey(navigatorKey);
+      // Seller QR links (go.odlua.com) and the Play install referrer.
+      QrLinkService.instance.init();
     });
   }
 

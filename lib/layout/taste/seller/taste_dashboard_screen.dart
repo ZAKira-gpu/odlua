@@ -18,12 +18,14 @@ import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_sc
 import 'package:odlua/layout/follow/follow_list_screen.dart';
 import 'package:odlua/layout/taste/dish_sheet.dart' show shareTasteDish;
 import 'package:odlua/layout/taste/seller/menu_editor_screen.dart';
+import 'package:odlua/layout/taste/seller/my_qr_screen.dart';
 import 'package:odlua/layout/taste/seller/new_order_alert_screen.dart';
 import 'package:odlua/layout/taste/seller/seller_order_details_screen.dart';
 import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
 import 'package:odlua/layout/taste/taste_widgets.dart';
+import 'package:odlua/utils/helpers/qr_link_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -701,7 +703,10 @@ class _OffersTab extends StatelessWidget {
   final TasteKitchen kitchen;
   const _OffersTab({required this.kitchen});
 
-  String get _link => 'https://odlua.com/?chef=${kitchen.id}';
+  String get _link {
+    final slug = (kitchen.raw['qrSlug'] ?? '').toString();
+    return slug.isNotEmpty ? QrLinkService.linkFor(slug) : 'https://odlua.com/?chef=${kitchen.id}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -797,6 +802,32 @@ class _OffersTab extends StatelessWidget {
               Text('ts_promote'.tr(),
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text)),
               const SizedBox(height: 10),
+              Material(
+                color: BoColors.green,
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyQrScreen())),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      const Icon(Icons.qr_code_2_rounded, color: TsColors.amber, size: 32),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('qr_open'.tr(),
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w800, color: BoColors.bg)),
+                          const SizedBox(height: 2),
+                          Text('qr_open_sub'.tr(), style: const TextStyle(fontSize: 13, color: BoColors.bg)),
+                        ]),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, color: BoColors.bg),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(children: [
                 Container(
                   padding: const EdgeInsets.all(6),

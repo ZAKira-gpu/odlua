@@ -1,0 +1,159 @@
+<!doctype html>
+<!--
+  odlua – Seller QR template (reference implementation for the developer)
+  - Edit SELLER below, or pass URL params: ?name=...&district=...&slug=...&lang=de|en|fr|ar&category=taste|discover|share
+  - &format=post|story|table|poster renders ONE format at exact size (use this with Puppeteer / headless Chrome
+    to export PNG (post, story) and PDF (table = A6, poster = A3)).
+  - QR = https://go.odlua.com/<slug>?s=<p|s|t|w>  (error correction H, logo in the middle ≤ 20 %)
+  See DEV-NOTES-QR.md.
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>odlua – Seller QR template</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=Cairo:wght@400;700;900&display=swap">
+<script src="assets/qrcode.js"></script>
+<style>
+body{margin:0;background:#E9E4D6;font-family:Lato,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:16px;background:#FFFDF8;border-bottom:1px solid #EDE3C8}
+.bar label{display:flex;flex-direction:column;font:700 12px Lato;color:#173B2F;gap:4px}
+.bar input,.bar select{height:36px;padding:0 8px;border:1px solid #CFC6AE;border-radius:8px;font:400 14px Lato}
+.grid{display:flex;flex-wrap:wrap;gap:24px;padding:24px;align-items:flex-start}
+.cell{display:flex;flex-direction:column;gap:6px;font:700 12px Lato;color:#173B2F}
+.frame{overflow:hidden;box-shadow:0 6px 18px rgba(23,59,47,.15)}
+.single body,.single{background:none}
+</style>
+</head>
+<body>
+<div class="bar" id="bar">
+  <label>Seller name<input id="f-name"></label>
+  <label>District<input id="f-district"></label>
+  <label>Slug (link)<input id="f-slug"></label>
+  <label>Language<select id="f-lang"><option>de</option><option>en</option><option>fr</option><option>ar</option></select></label>
+  <label>Category (print)<select id="f-category"><option>taste</option><option>discover</option><option>share</option></select></label>
+</div>
+<div class="grid" id="grid"></div>
+<script>
+/* 1) DATA – replace with the seller's data from the API */
+const P = new URLSearchParams(location.search);
+const SELLER = {
+  name: P.get('name') || 'Restaurant Zaytoun',
+  district: P.get('district') ?? 'Bockenheim',
+  slug: P.get('slug') || 'zaytoun',      // fixed forever once created
+  lang: P.get('lang') || 'de',           // chosen by the seller; ALL formats use this one language
+  category: P.get('category') || 'taste'
+};
+
+/* 2) TEXTS (4 languages) */
+const T = {
+  de: { l1: 'Bestell bei uns', pre: 'auf ', post: '.', s: ['Scannen', 'Bestellen', 'Abholen'], scale: 1 },
+  en: { l1: 'Order from us', pre: 'on ', post: '.', s: ['Scan', 'Order', 'Pick up'], scale: 1 },
+  fr: { l1: 'Commande chez nous', pre: 'sur ', post: '.', s: ['Scanne', 'Commande', 'Récupère'], scale: 0.84 },
+  ar: { l1: 'اطلب منّا', pre: 'على ', post: '', s: ['امسح', 'اطلب', 'استلم'], scale: 1 }
+};
+const TINT = { taste: '#F7E6D8', discover: '#E7EDDD', share: '#FBEFD6' };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* 3) QR – same identity for every seller */
+function qrPathFor(url) {
+  const q = qrcode(0, 'H'); q.addData(url); q.make(); const n = q.getModuleCount(); let p = '';
+  for (let r = 0; r < n; r++) { let c = 0; while (c < n) { if (q.isDark(r, c)) { let e = c; while (e < n && q.isDark(r, e)) e++; p += 'M' + c + ' ' + r + 'h' + (e - c) + 'v1h-' + (e - c) + 'z'; c = e; } else c++; } }
+  return { p, n };
+}
+function vals(b) {
+  const lang = T[SELLER.lang] ? SELLER.lang : 'de', t = T[lang], ar = lang === 'ar';
+  const slug = String(SELLER.slug).toLowerCase().replace(/[^a-z0-9-]/g, '') || 'seller';
+  const qr = qrPathFor('https://go.odlua.com/' + slug + '?s=' + b.src);
+  const font = ar ? 'Cairo, sans-serif' : 'Lato, sans-serif';
+  return { l1: esc(t.l1), pre: esc(t.pre), post: t.post, s1: esc(t.s[0]), s2: esc(t.s[1]), s3: esc(t.s[2]),
+    seller: esc(SELLER.district ? SELLER.name + ' · ' + SELLER.district : SELLER.name),
+    shortUrl: 'go.odlua.com/' + slug, qrPath: qr.p, qrView: '0 0 ' + qr.n + ' ' + qr.n,
+    dir: ar ? 'rtl' : 'ltr', font, h1Font: '900 ' + Math.round(b.h1 * t.scale) + 'px/' + (ar ? 1.3 : 1.04) + ' ' + font,
+    tint: TINT[SELLER.category] || TINT.taste };
+}
+
+/* 4) THE FOUR FORMATS (odlua identity – do not change layout or colours) */
+const BOARDS = {
+  post: { w: 1080, h: 1350, src: 'p', h1: 92, html: v => `<div dir="${v.dir}" style="width:1080px;height:1350px;box-sizing:border-box;background:#173B2F;font-family:${v.font};color:#F7F2E2;overflow:hidden;padding:72px 80px;display:flex;flex-direction:column;align-items:center">
+  <div dir="ltr" style="width:100%;display:flex;justify-content:space-between;align-items:center"><img src="assets/logo-wordmark-on-dark.svg" alt="odlua" style="height:62px;width:auto"><p style="margin:0;font:700 22px Lato, sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#F7F2E2" dir="ltr"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#F4B14C;margin-right:10px;vertical-align:2px"></span>Real people · Real culture</p></div>
+  <h1 style="margin:52px 0 0;font:${v.h1Font};letter-spacing:-0.02em;text-align:center;color:#FFFDF8">${v.l1}<br>${v.pre}<span style="display:inline-block;font-family:Lato, sans-serif" dir="ltr">odlua${v.post}<svg width="240" height="29" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" style="display:block;margin:-10px auto 0"><path d="M2 8 C30 2 70 2 98 6" fill="none" stroke="#F4B14C" stroke-width="3.5" stroke-linecap="round"></path></svg></span></h1>
+  <p style="margin:16px 0 0;font:700 34px ${v.font};text-align:center">${v.seller}</p>
+  <div style="margin-top:28px"><div style="position:relative;width:640px;height:640px;flex:none">
+    <svg width="640" height="640" viewBox="0 0 1024 1024" aria-hidden="true" style="position:absolute;inset:0;display:block"><path d="M863.81 211.32 L841.13 193.57 L826.22 184.24 L803.54 172.31 L776.97 161.68 L734.20 149.50 L697.27 142.63 L668.11 139.39 L634.41 138.10 L589.05 138.75 L526.19 145.87 L467.22 159.22 L420.57 175.03 L417.71 177.63 L419.27 179.57 L454.26 171.79 L498.33 166.61 L546.93 167.26 L569.61 170.50 L600.06 178.01 L635.71 191.36 L663.57 206.27 L690.14 223.25 L719.95 246.32 L751.05 276.12 L786.82 318.24 L805.87 345.46 L827.52 383.05 L843.98 420.63 L853.57 453.68 L858.62 488.02 L859.27 504.22 L856.68 530.14 L850.46 556.06 L843.46 574.86 L824.54 610.50 L812.74 627.35 L792.52 651.97 L758.83 686.32 L677.18 761.48 L574.79 863.22 L552.76 882.66 L532.02 899.25 L507.40 915.58 L481.48 928.54 L458.15 935.80 L443.25 937.74 L421.86 937.74 L401.77 935.41 L381.04 929.06 L342.16 909.75 L309.76 887.46 L271.52 853.50 L235.10 811.38 L219.94 790.00 L200.24 758.24 L177.43 712.88 L161.75 669.47 L155.14 644.84 L147.75 606.61 L145.16 576.15 L145.16 548.29 L147.75 516.54 L152.16 489.32 L161.10 454.97 L170.69 425.81 L180.93 401.19 L197.00 370.09 L213.59 343.52 L231.86 318.24 L253.38 292.97 L283.19 263.16 L284.09 259.28 L280.59 258.76 L254.03 273.92 L204.78 312.41 L175.62 340.28 L153.58 364.90 L126.11 401.19 L100.45 442.66 L77.90 489.32 L64.55 525.61 L58.07 546.99 L47.96 594.30 L44.72 626.05 L44.72 660.39 L48.61 694.09 L54.83 720.01 L67.53 753.06 L80.49 778.33 L99.54 807.49 L123.78 837.95 L158.12 872.29 L197.65 903.01 L239.12 927.89 L267.63 940.98 L314.94 956.80 L349.93 964.31 L403.07 970.14 L451.67 970.79 L497.68 966.90 L551.46 957.44 L605.90 941.24 L655.15 921.41 L695.32 901.97 L745.22 872.68 L799.65 834.32 L835.94 804.25 L864.45 777.69 L890.37 749.82 L924.46 703.81 L943.51 670.76 L960.10 631.88 L970.21 600.78 L979.80 552.18 L983.04 518.48 L983.04 478.30 L979.15 439.42 L969.82 393.41 L956.73 352.59 L944.03 322.13 L921.09 279.36 L890.37 237.89 L881.30 227.52Z" fill="#F7F2E2" fill-rule="evenodd"></path><path d="M801.21 136.15 L793.17 129.28 L762.07 110.10 L729.67 93.90 L705.69 83.92 L668.75 71.09 L644.13 64.74 L588.40 55.15 L559.24 53.21 L519.06 53.21 L485.37 55.80 L430.93 65.26 L368.72 84.18 L314.94 107.12 L266.34 133.17 L219.03 165.05 L186.63 191.23 L163.95 211.97 L134.79 243.08 L110.43 272.88 L81.40 316.30 L67.53 340.92 L51.98 373.33 L41.87 401.19 L40.96 410.91 L44.72 412.72 L49.90 408.97 L100.45 351.29 L161.36 292.32 L188.58 269.00 L270.87 203.29 L312.35 174.64 L334.38 161.43 L366.13 145.35 L412.79 125.53 L463.33 109.97 L511.29 99.86 L572.85 93.38 L614.97 93.38 L664.87 97.27 L714.76 106.73 L756.24 119.69 L799.00 137.84 L800.82 137.71Z" fill="#F4B14C" fill-rule="evenodd"></path></svg>
+    <div style="position:absolute;left:169px;top:219px;width:250px;height:250px;box-sizing:border-box;padding:18px;background:#FFFDF8;border-radius:25px">
+      <svg viewBox="${v.qrView}" role="img" aria-label="QR-Code" shape-rendering="crispEdges" style="display:block;width:100%;height:100%"><path d="${v.qrPath}" fill="#173B2F"></path></svg>
+      <div style="position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;background:#FFFDF8;border-radius:12px;display:flex;align-items:center;justify-content:center"><img src="assets/symbol.svg" alt="" style="width:78%;height:78%"></div>
+    </div>
+  </div></div>
+  <div style="margin-top:26px"><div style="display:flex;gap:17px;justify-content:center;flex-wrap:wrap"><span style="display:inline-flex;align-items:center;gap:11px;background:#F7F2E2;border-radius:999px;padding:9px 22px;font:700 28px ${v.font};color:#173B2F"><span style="width:42px;height:42px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 22px/42px Lato, sans-serif;text-align:center;flex:none">1</span>${v.s1}</span><span style="display:inline-flex;align-items:center;gap:11px;background:#F7F2E2;border-radius:999px;padding:9px 22px;font:700 28px ${v.font};color:#173B2F"><span style="width:42px;height:42px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 22px/42px Lato, sans-serif;text-align:center;flex:none">2</span>${v.s2}</span><span style="display:inline-flex;align-items:center;gap:11px;background:#F7F2E2;border-radius:999px;padding:9px 22px;font:700 28px ${v.font};color:#173B2F"><span style="width:42px;height:42px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 22px/42px Lato, sans-serif;text-align:center;flex:none">3</span>${v.s3}</span></div></div>
+  <p dir="ltr" style="margin:22px 0 0;font:900 34px Lato, sans-serif;color:#F4B14C">${v.shortUrl}</p>
+</div>` },
+  story: { w: 1080, h: 1920, src: 's', h1: 104, html: v => `<div dir="${v.dir}" style="width:1080px;height:1920px;box-sizing:border-box;background:#173B2F;font-family:${v.font};color:#F7F2E2;overflow:hidden;padding:220px 80px 260px;display:flex;flex-direction:column;align-items:center">
+  <img src="assets/logo-wordmark-on-dark.svg" alt="odlua" style="height:80px;width:auto">
+  <div style="margin-top:34px"><p style="margin:0;font:700 24px Lato, sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#F7F2E2" dir="ltr"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#F4B14C;margin-right:10px;vertical-align:2px"></span>Real people · Real culture</p></div>
+  <h1 style="margin:30px 0 0;font:${v.h1Font};letter-spacing:-0.02em;text-align:center;color:#FFFDF8">${v.l1}<br>${v.pre}<span style="display:inline-block;font-family:Lato, sans-serif" dir="ltr">odlua${v.post}<svg width="270" height="32" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" style="display:block;margin:-11px auto 0"><path d="M2 8 C30 2 70 2 98 6" fill="none" stroke="#F4B14C" stroke-width="3.5" stroke-linecap="round"></path></svg></span></h1>
+  <p style="margin:18px 0 0;font:700 38px ${v.font};text-align:center">${v.seller}</p>
+  <div style="margin-top:44px"><div style="position:relative;width:700px;height:700px;flex:none">
+    <svg width="700" height="700" viewBox="0 0 1024 1024" aria-hidden="true" style="position:absolute;inset:0;display:block"><path d="M863.81 211.32 L841.13 193.57 L826.22 184.24 L803.54 172.31 L776.97 161.68 L734.20 149.50 L697.27 142.63 L668.11 139.39 L634.41 138.10 L589.05 138.75 L526.19 145.87 L467.22 159.22 L420.57 175.03 L417.71 177.63 L419.27 179.57 L454.26 171.79 L498.33 166.61 L546.93 167.26 L569.61 170.50 L600.06 178.01 L635.71 191.36 L663.57 206.27 L690.14 223.25 L719.95 246.32 L751.05 276.12 L786.82 318.24 L805.87 345.46 L827.52 383.05 L843.98 420.63 L853.57 453.68 L858.62 488.02 L859.27 504.22 L856.68 530.14 L850.46 556.06 L843.46 574.86 L824.54 610.50 L812.74 627.35 L792.52 651.97 L758.83 686.32 L677.18 761.48 L574.79 863.22 L552.76 882.66 L532.02 899.25 L507.40 915.58 L481.48 928.54 L458.15 935.80 L443.25 937.74 L421.86 937.74 L401.77 935.41 L381.04 929.06 L342.16 909.75 L309.76 887.46 L271.52 853.50 L235.10 811.38 L219.94 790.00 L200.24 758.24 L177.43 712.88 L161.75 669.47 L155.14 644.84 L147.75 606.61 L145.16 576.15 L145.16 548.29 L147.75 516.54 L152.16 489.32 L161.10 454.97 L170.69 425.81 L180.93 401.19 L197.00 370.09 L213.59 343.52 L231.86 318.24 L253.38 292.97 L283.19 263.16 L284.09 259.28 L280.59 258.76 L254.03 273.92 L204.78 312.41 L175.62 340.28 L153.58 364.90 L126.11 401.19 L100.45 442.66 L77.90 489.32 L64.55 525.61 L58.07 546.99 L47.96 594.30 L44.72 626.05 L44.72 660.39 L48.61 694.09 L54.83 720.01 L67.53 753.06 L80.49 778.33 L99.54 807.49 L123.78 837.95 L158.12 872.29 L197.65 903.01 L239.12 927.89 L267.63 940.98 L314.94 956.80 L349.93 964.31 L403.07 970.14 L451.67 970.79 L497.68 966.90 L551.46 957.44 L605.90 941.24 L655.15 921.41 L695.32 901.97 L745.22 872.68 L799.65 834.32 L835.94 804.25 L864.45 777.69 L890.37 749.82 L924.46 703.81 L943.51 670.76 L960.10 631.88 L970.21 600.78 L979.80 552.18 L983.04 518.48 L983.04 478.30 L979.15 439.42 L969.82 393.41 L956.73 352.59 L944.03 322.13 L921.09 279.36 L890.37 237.89 L881.30 227.52Z" fill="#F7F2E2" fill-rule="evenodd"></path><path d="M801.21 136.15 L793.17 129.28 L762.07 110.10 L729.67 93.90 L705.69 83.92 L668.75 71.09 L644.13 64.74 L588.40 55.15 L559.24 53.21 L519.06 53.21 L485.37 55.80 L430.93 65.26 L368.72 84.18 L314.94 107.12 L266.34 133.17 L219.03 165.05 L186.63 191.23 L163.95 211.97 L134.79 243.08 L110.43 272.88 L81.40 316.30 L67.53 340.92 L51.98 373.33 L41.87 401.19 L40.96 410.91 L44.72 412.72 L49.90 408.97 L100.45 351.29 L161.36 292.32 L188.58 269.00 L270.87 203.29 L312.35 174.64 L334.38 161.43 L366.13 145.35 L412.79 125.53 L463.33 109.97 L511.29 99.86 L572.85 93.38 L614.97 93.38 L664.87 97.27 L714.76 106.73 L756.24 119.69 L799.00 137.84 L800.82 137.71Z" fill="#F4B14C" fill-rule="evenodd"></path></svg>
+    <div style="position:absolute;left:185px;top:239px;width:273px;height:273px;box-sizing:border-box;padding:19px;background:#FFFDF8;border-radius:27px">
+      <svg viewBox="${v.qrView}" role="img" aria-label="QR-Code" shape-rendering="crispEdges" style="display:block;width:100%;height:100%"><path d="${v.qrPath}" fill="#173B2F"></path></svg>
+      <div style="position:absolute;left:50%;top:50%;width:55px;height:55px;margin:-27px 0 0 -27px;background:#FFFDF8;border-radius:13px;display:flex;align-items:center;justify-content:center"><img src="assets/symbol.svg" alt="" style="width:78%;height:78%"></div>
+    </div>
+  </div></div>
+  <div style="margin-top:36px"><div style="display:flex;gap:19px;justify-content:center;flex-wrap:wrap"><span style="display:inline-flex;align-items:center;gap:13px;background:#F7F2E2;border-radius:999px;padding:10px 26px;font:700 32px ${v.font};color:#173B2F"><span style="width:48px;height:48px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 26px/48px Lato, sans-serif;text-align:center;flex:none">1</span>${v.s1}</span><span style="display:inline-flex;align-items:center;gap:13px;background:#F7F2E2;border-radius:999px;padding:10px 26px;font:700 32px ${v.font};color:#173B2F"><span style="width:48px;height:48px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 26px/48px Lato, sans-serif;text-align:center;flex:none">2</span>${v.s2}</span><span style="display:inline-flex;align-items:center;gap:13px;background:#F7F2E2;border-radius:999px;padding:10px 26px;font:700 32px ${v.font};color:#173B2F"><span style="width:48px;height:48px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 26px/48px Lato, sans-serif;text-align:center;flex:none">3</span>${v.s3}</span></div></div>
+  <p dir="ltr" style="margin:26px 0 0;font:900 40px Lato, sans-serif;color:#F4B14C">${v.shortUrl}</p>
+</div>` },
+  table: { w: 397, h: 559, src: 't', h1: 28, html: v => `<div dir="${v.dir}" style="width:397px;height:559px;box-sizing:border-box;background:#FFFDF8;font-family:${v.font};color:#173B2F;overflow:hidden;position:relative;padding:26px 36px 22px;display:flex;flex-direction:column;align-items:center">
+  <div style="position:absolute;left:50%;top:200px;width:320px;height:320px;margin-left:-160px;background:${v.tint};border-radius:42% 58% 45% 55% / 56% 48% 52% 44%"></div>
+  <img src="assets/logo-wordmark.svg" alt="odlua" style="position:relative;height:28px;width:auto">
+  <div style="position:relative"><h1 style="margin:12px 0 0;font:${v.h1Font};letter-spacing:-0.02em;text-align:center;color:#173B2F">${v.l1}<br>${v.pre}<span style="display:inline-block;font-family:Lato, sans-serif" dir="ltr">odlua${v.post}<svg width="88" height="11" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" style="display:block;margin:-4px auto 0"><path d="M2 8 C30 2 70 2 98 6" fill="none" stroke="#F4B14C" stroke-width="3.5" stroke-linecap="round"></path></svg></span></h1></div>
+  <p style="position:relative;margin:4px 0 0;font:700 14px ${v.font};text-align:center">${v.seller}</p>
+  <div style="position:relative;margin-top:6px"><div style="position:relative;width:300px;height:300px;flex:none">
+    <svg width="300" height="300" viewBox="0 0 1024 1024" aria-hidden="true" style="position:absolute;inset:0;display:block"><path d="M863.81 211.32 L841.13 193.57 L826.22 184.24 L803.54 172.31 L776.97 161.68 L734.20 149.50 L697.27 142.63 L668.11 139.39 L634.41 138.10 L589.05 138.75 L526.19 145.87 L467.22 159.22 L420.57 175.03 L417.71 177.63 L419.27 179.57 L454.26 171.79 L498.33 166.61 L546.93 167.26 L569.61 170.50 L600.06 178.01 L635.71 191.36 L663.57 206.27 L690.14 223.25 L719.95 246.32 L751.05 276.12 L786.82 318.24 L805.87 345.46 L827.52 383.05 L843.98 420.63 L853.57 453.68 L858.62 488.02 L859.27 504.22 L856.68 530.14 L850.46 556.06 L843.46 574.86 L824.54 610.50 L812.74 627.35 L792.52 651.97 L758.83 686.32 L677.18 761.48 L574.79 863.22 L552.76 882.66 L532.02 899.25 L507.40 915.58 L481.48 928.54 L458.15 935.80 L443.25 937.74 L421.86 937.74 L401.77 935.41 L381.04 929.06 L342.16 909.75 L309.76 887.46 L271.52 853.50 L235.10 811.38 L219.94 790.00 L200.24 758.24 L177.43 712.88 L161.75 669.47 L155.14 644.84 L147.75 606.61 L145.16 576.15 L145.16 548.29 L147.75 516.54 L152.16 489.32 L161.10 454.97 L170.69 425.81 L180.93 401.19 L197.00 370.09 L213.59 343.52 L231.86 318.24 L253.38 292.97 L283.19 263.16 L284.09 259.28 L280.59 258.76 L254.03 273.92 L204.78 312.41 L175.62 340.28 L153.58 364.90 L126.11 401.19 L100.45 442.66 L77.90 489.32 L64.55 525.61 L58.07 546.99 L47.96 594.30 L44.72 626.05 L44.72 660.39 L48.61 694.09 L54.83 720.01 L67.53 753.06 L80.49 778.33 L99.54 807.49 L123.78 837.95 L158.12 872.29 L197.65 903.01 L239.12 927.89 L267.63 940.98 L314.94 956.80 L349.93 964.31 L403.07 970.14 L451.67 970.79 L497.68 966.90 L551.46 957.44 L605.90 941.24 L655.15 921.41 L695.32 901.97 L745.22 872.68 L799.65 834.32 L835.94 804.25 L864.45 777.69 L890.37 749.82 L924.46 703.81 L943.51 670.76 L960.10 631.88 L970.21 600.78 L979.80 552.18 L983.04 518.48 L983.04 478.30 L979.15 439.42 L969.82 393.41 L956.73 352.59 L944.03 322.13 L921.09 279.36 L890.37 237.89 L881.30 227.52Z" fill="#173B2F" fill-rule="evenodd"></path><path d="M801.21 136.15 L793.17 129.28 L762.07 110.10 L729.67 93.90 L705.69 83.92 L668.75 71.09 L644.13 64.74 L588.40 55.15 L559.24 53.21 L519.06 53.21 L485.37 55.80 L430.93 65.26 L368.72 84.18 L314.94 107.12 L266.34 133.17 L219.03 165.05 L186.63 191.23 L163.95 211.97 L134.79 243.08 L110.43 272.88 L81.40 316.30 L67.53 340.92 L51.98 373.33 L41.87 401.19 L40.96 410.91 L44.72 412.72 L49.90 408.97 L100.45 351.29 L161.36 292.32 L188.58 269.00 L270.87 203.29 L312.35 174.64 L334.38 161.43 L366.13 145.35 L412.79 125.53 L463.33 109.97 L511.29 99.86 L572.85 93.38 L614.97 93.38 L664.87 97.27 L714.76 106.73 L756.24 119.69 L799.00 137.84 L800.82 137.71Z" fill="#F4B14C" fill-rule="evenodd"></path></svg>
+    <div style="position:absolute;left:79px;top:103px;width:117px;height:117px;box-sizing:border-box;padding:8px;background:#FFFDF8;border-radius:12px">
+      <svg viewBox="${v.qrView}" role="img" aria-label="QR-Code" shape-rendering="crispEdges" style="display:block;width:100%;height:100%"><path d="${v.qrPath}" fill="#173B2F"></path></svg>
+      <div style="position:absolute;left:50%;top:50%;width:23px;height:23px;margin:-11px 0 0 -11px;background:#FFFDF8;border-radius:6px;display:flex;align-items:center;justify-content:center"><img src="assets/symbol.svg" alt="" style="width:78%;height:78%"></div>
+    </div>
+  </div></div>
+  <div style="position:relative;margin-top:8px"><div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap"><span style="display:inline-flex;align-items:center;gap:5px;background:#F7F2E2;border-radius:999px;padding:4px 10px;font:700 12px ${v.font};color:#173B2F"><span style="width:18px;height:18px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 10px/18px Lato, sans-serif;text-align:center;flex:none">1</span>${v.s1}</span><span style="display:inline-flex;align-items:center;gap:5px;background:#F7F2E2;border-radius:999px;padding:4px 10px;font:700 12px ${v.font};color:#173B2F"><span style="width:18px;height:18px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 10px/18px Lato, sans-serif;text-align:center;flex:none">2</span>${v.s2}</span><span style="display:inline-flex;align-items:center;gap:5px;background:#F7F2E2;border-radius:999px;padding:4px 10px;font:700 12px ${v.font};color:#173B2F"><span style="width:18px;height:18px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 10px/18px Lato, sans-serif;text-align:center;flex:none">3</span>${v.s3}</span></div></div>
+  <p dir="ltr" style="position:relative;margin:8px 0 0;font:900 15px Lato, sans-serif">${v.shortUrl}</p>
+</div>` },
+  poster: { w: 1123, h: 1587, src: 'w', h1: 112, html: v => `<div dir="${v.dir}" style="width:1123px;height:1587px;box-sizing:border-box;background:#FFFDF8;font-family:${v.font};color:#173B2F;overflow:hidden;position:relative;padding:90px 96px 80px;display:flex;flex-direction:column;align-items:center">
+  <div style="position:absolute;left:50%;top:540px;width:860px;height:860px;margin-left:-430px;background:${v.tint};border-radius:42% 58% 45% 55% / 56% 48% 52% 44%"></div>
+  <div dir="ltr" style="position:relative;width:100%;display:flex;justify-content:space-between;align-items:center"><img src="assets/logo-wordmark.svg" alt="odlua" style="height:68px;width:auto"><p style="margin:0;font:700 22px Lato, sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#173B2F" dir="ltr"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#F4B14C;margin-right:10px;vertical-align:2px"></span>Real people · Real culture</p></div>
+  <div style="position:relative"><h1 style="margin:70px 0 0;font:${v.h1Font};letter-spacing:-0.02em;text-align:center;color:#173B2F">${v.l1}<br>${v.pre}<span style="display:inline-block;font-family:Lato, sans-serif" dir="ltr">odlua${v.post}<svg width="290" height="35" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" style="display:block;margin:-12px auto 0"><path d="M2 8 C30 2 70 2 98 6" fill="none" stroke="#F4B14C" stroke-width="3.5" stroke-linecap="round"></path></svg></span></h1></div>
+  <p style="position:relative;margin:20px 0 0;font:700 38px ${v.font};text-align:center">${v.seller}</p>
+  <div style="position:relative;margin-top:40px"><div style="position:relative;width:700px;height:700px;flex:none">
+    <svg width="700" height="700" viewBox="0 0 1024 1024" aria-hidden="true" style="position:absolute;inset:0;display:block"><path d="M863.81 211.32 L841.13 193.57 L826.22 184.24 L803.54 172.31 L776.97 161.68 L734.20 149.50 L697.27 142.63 L668.11 139.39 L634.41 138.10 L589.05 138.75 L526.19 145.87 L467.22 159.22 L420.57 175.03 L417.71 177.63 L419.27 179.57 L454.26 171.79 L498.33 166.61 L546.93 167.26 L569.61 170.50 L600.06 178.01 L635.71 191.36 L663.57 206.27 L690.14 223.25 L719.95 246.32 L751.05 276.12 L786.82 318.24 L805.87 345.46 L827.52 383.05 L843.98 420.63 L853.57 453.68 L858.62 488.02 L859.27 504.22 L856.68 530.14 L850.46 556.06 L843.46 574.86 L824.54 610.50 L812.74 627.35 L792.52 651.97 L758.83 686.32 L677.18 761.48 L574.79 863.22 L552.76 882.66 L532.02 899.25 L507.40 915.58 L481.48 928.54 L458.15 935.80 L443.25 937.74 L421.86 937.74 L401.77 935.41 L381.04 929.06 L342.16 909.75 L309.76 887.46 L271.52 853.50 L235.10 811.38 L219.94 790.00 L200.24 758.24 L177.43 712.88 L161.75 669.47 L155.14 644.84 L147.75 606.61 L145.16 576.15 L145.16 548.29 L147.75 516.54 L152.16 489.32 L161.10 454.97 L170.69 425.81 L180.93 401.19 L197.00 370.09 L213.59 343.52 L231.86 318.24 L253.38 292.97 L283.19 263.16 L284.09 259.28 L280.59 258.76 L254.03 273.92 L204.78 312.41 L175.62 340.28 L153.58 364.90 L126.11 401.19 L100.45 442.66 L77.90 489.32 L64.55 525.61 L58.07 546.99 L47.96 594.30 L44.72 626.05 L44.72 660.39 L48.61 694.09 L54.83 720.01 L67.53 753.06 L80.49 778.33 L99.54 807.49 L123.78 837.95 L158.12 872.29 L197.65 903.01 L239.12 927.89 L267.63 940.98 L314.94 956.80 L349.93 964.31 L403.07 970.14 L451.67 970.79 L497.68 966.90 L551.46 957.44 L605.90 941.24 L655.15 921.41 L695.32 901.97 L745.22 872.68 L799.65 834.32 L835.94 804.25 L864.45 777.69 L890.37 749.82 L924.46 703.81 L943.51 670.76 L960.10 631.88 L970.21 600.78 L979.80 552.18 L983.04 518.48 L983.04 478.30 L979.15 439.42 L969.82 393.41 L956.73 352.59 L944.03 322.13 L921.09 279.36 L890.37 237.89 L881.30 227.52Z" fill="#173B2F" fill-rule="evenodd"></path><path d="M801.21 136.15 L793.17 129.28 L762.07 110.10 L729.67 93.90 L705.69 83.92 L668.75 71.09 L644.13 64.74 L588.40 55.15 L559.24 53.21 L519.06 53.21 L485.37 55.80 L430.93 65.26 L368.72 84.18 L314.94 107.12 L266.34 133.17 L219.03 165.05 L186.63 191.23 L163.95 211.97 L134.79 243.08 L110.43 272.88 L81.40 316.30 L67.53 340.92 L51.98 373.33 L41.87 401.19 L40.96 410.91 L44.72 412.72 L49.90 408.97 L100.45 351.29 L161.36 292.32 L188.58 269.00 L270.87 203.29 L312.35 174.64 L334.38 161.43 L366.13 145.35 L412.79 125.53 L463.33 109.97 L511.29 99.86 L572.85 93.38 L614.97 93.38 L664.87 97.27 L714.76 106.73 L756.24 119.69 L799.00 137.84 L800.82 137.71Z" fill="#F4B14C" fill-rule="evenodd"></path></svg>
+    <div style="position:absolute;left:185px;top:239px;width:273px;height:273px;box-sizing:border-box;padding:19px;background:#FFFDF8;border-radius:27px">
+      <svg viewBox="${v.qrView}" role="img" aria-label="QR-Code" shape-rendering="crispEdges" style="display:block;width:100%;height:100%"><path d="${v.qrPath}" fill="#173B2F"></path></svg>
+      <div style="position:absolute;left:50%;top:50%;width:55px;height:55px;margin:-27px 0 0 -27px;background:#FFFDF8;border-radius:13px;display:flex;align-items:center;justify-content:center"><img src="assets/symbol.svg" alt="" style="width:78%;height:78%"></div>
+    </div>
+  </div></div>
+  <div style="position:relative;margin-top:40px"><div style="display:flex;gap:19px;justify-content:center;flex-wrap:wrap"><span style="display:inline-flex;align-items:center;gap:13px;background:#F7F2E2;border-radius:999px;padding:10px 26px;font:700 32px ${v.font};color:#173B2F"><span style="width:48px;height:48px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 26px/48px Lato, sans-serif;text-align:center;flex:none">1</span>${v.s1}</span><span style="display:inline-flex;align-items:center;gap:13px;background:#F7F2E2;border-radius:999px;padding:10px 26px;font:700 32px ${v.font};color:#173B2F"><span style="width:48px;height:48px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 26px/48px Lato, sans-serif;text-align:center;flex:none">2</span>${v.s2}</span><span style="display:inline-flex;align-items:center;gap:13px;background:#F7F2E2;border-radius:999px;padding:10px 26px;font:700 32px ${v.font};color:#173B2F"><span style="width:48px;height:48px;border-radius:50%;background:#F4B14C;color:#173B2F;font:900 26px/48px Lato, sans-serif;text-align:center;flex:none">3</span>${v.s3}</span></div></div>
+  <p dir="ltr" style="position:relative;margin:28px 0 0;font:900 42px Lato, sans-serif">${v.shortUrl}</p>
+</div>` }
+};
+
+/* 5) RENDER */
+function render() {
+  const only = P.get('format');
+  const grid = document.getElementById('grid');
+  if (only && BOARDS[only]) {
+    document.getElementById('bar').remove(); document.body.style.background = 'none';
+    grid.style.padding = '0'; grid.innerHTML = BOARDS[only].html(vals(BOARDS[only])); return;
+  }
+  grid.innerHTML = Object.entries(BOARDS).map(([k, b]) => {
+    const s = Math.min(1, 360 / b.w);
+    return `<div class="cell">${k} · ${b.w}×${b.h}<div class="frame" style="width:${b.w * s}px;height:${b.h * s}px"><div style="transform:scale(${s});transform-origin:0 0">${b.html(vals(b))}</div></div></div>`;
+  }).join('');
+}
+['name','district','slug','lang','category'].forEach(k => {
+  const el = document.getElementById('f-' + k); if (!el) return; el.value = SELLER[k];
+  el.addEventListener('input', () => { SELLER[k] = el.value; render(); });
+});
+render();
+</script>
+</body>
+</html>

@@ -3524,3 +3524,6 @@ exports.onFollowCreated = onDocumentCreated("follows/{id}", async (event) => {
     logger.warn(`New-follower push to ${sellerId} failed: ${e.message}`);
   }
 });
+
+// Seller QR codes, go.odlua.com links and tracking.
+Object.assign(exports, require("./qr/functions"));

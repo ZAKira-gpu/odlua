@@ -9,6 +9,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
+import 'package:odlua/utils/helpers/qr_link_service.dart';
 
 class TasteService {
   TasteService._();
@@ -151,6 +152,8 @@ class TasteService {
     final code = (1000 + math.Random.secure().nextInt(9000)).toString();
     final ref = _db.collection('orders').doc();
     final qty = lines.fold<int>(0, (s, l) => s + l.qty);
+    // Came from this seller's QR code in the last 7 days → count the order.
+    final qrRef = await QrLinkService.refFor(kitchen.id);
 
     await ref.set({
       'type': 'taste',
@@ -180,6 +183,7 @@ class TasteService {
       if (scheduledFor != null) 'scheduledFor': Timestamp.fromDate(scheduledFor),
       'note': note.trim(),
       'paymentMethod': paymentMethod,
+      if (qrRef != null) 'qrRef': qrRef,
       'status': TasteOrderStatus.pending,
       'pickupCode': code,
       // Taste orders are menus: no stock to decrement and no "heart" review.

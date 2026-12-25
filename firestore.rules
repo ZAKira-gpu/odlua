@@ -25,6 +25,23 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+
+    // Seller QR codes: slug -> seller (written by Cloud Functions only).
+    match /qr_slugs/{slug} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /qr_stats/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
+      match /days/{day} {
+        allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+        allow write: if false;
+      }
+    }
+    match /qr_jobs/{uid} {
+      allow read, write: if false;
+    }
     
     // App banners - public read for home banner carousel
     match /app_banners/{bannerId} {
@@ -72,7 +89,7 @@ service cloud.firestore {
       // Owners manage their own profile, but not the admin-only block flags.
       allow create, update: if request.auth != null && request.auth.uid == userId &&
         !request.resource.data.diff(resource == null ? {} : resource.data)
-          .affectedKeys().hasAny(['isBlocked', 'blockedBy', 'blockedAt']);
+          .affectedKeys().hasAny(['isBlocked', 'blockedBy', 'blockedAt', 'qrSlug', 'qr']);
       allow delete: if request.auth != null && request.auth.uid == userId;
       
       // Saved addresses subcollection (with underscore)
