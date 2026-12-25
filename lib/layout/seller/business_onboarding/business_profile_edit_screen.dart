@@ -231,6 +231,22 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
     }
   }
 
+  Future<void> _removeCover() async {
+    setState(() => _uploading = 'cover');
+    try {
+      await _db.collection('users').doc(_uid).set({
+        'cover': '',
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      if (mounted) setState(() => _cover = '');
+    } catch (e) {
+      DebugHelper.logError('Remove cover failed: $e');
+      if (mounted) boSnack(context, 'bo_err_upload'.tr());
+    } finally {
+      if (mounted) setState(() => _uploading = null);
+    }
+  }
+
   /// Uploads a picked image to business_media and returns its URL
   /// (saved to the profile with the rest on "Save").
   Future<String?> _pickAndUpload(String key) async {
@@ -556,11 +572,12 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
           ),
           const SizedBox(width: 16),
           Expanded(
-            child: GestureDetector(
-              onTap: _uploading == null ? () => _uploadImage('cover') : null,
-              child: Column(
-                children: [
-                  ClipRRect(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GestureDetector(
+                  onTap: _uploading == null ? () => _uploadImage('cover') : null,
+                  child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
                       height: 96,
@@ -570,15 +587,60 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
                           ? const Center(child: CircularProgressIndicator(color: BoColors.green))
                           : (_cover.isNotEmpty
                               ? Image.network(_cover, cacheWidth: 600, fit: BoxFit.cover)
-                              : const Icon(Icons.add_photo_alternate_outlined,
-                                  color: BoColors.green)),
+                              : Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    PositionedDirectional(
+                                      start: -24,
+                                      top: 18,
+                                      child: Container(
+                                        width: 96,
+                                        height: 90,
+                                        decoration: BoxDecoration(
+                                          color: _tint.shape,
+                                          borderRadius: const BorderRadius.all(Radius.elliptical(48, 45)),
+                                        ),
+                                      ),
+                                    ),
+                                    Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.add_photo_alternate_outlined, color: BoColors.green, size: 22),
+                                          const SizedBox(height: 2),
+                                          Text('bo_cover_brand_hint'.tr(),
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                  fontSize: 10.5, fontWeight: FontWeight.w700, color: BoColors.green)),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                )),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text('bo_check_cover'.tr(),
-                      style: const TextStyle(fontSize: 11.5, color: BoColors.muted)),
-                ],
-              ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('bo_check_cover'.tr(),
+                          style: const TextStyle(fontSize: 11.5, color: BoColors.muted)),
+                    ),
+                    if (_cover.isNotEmpty && _uploading == null)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _removeCover,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                          child: Text('bo_cover_use_brand'.tr(),
+                              style: const TextStyle(
+                                  fontSize: 11.5, fontWeight: FontWeight.w700, color: BoColors.green)),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
             ),
           ),
         ],

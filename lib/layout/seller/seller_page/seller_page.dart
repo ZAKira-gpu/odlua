@@ -323,26 +323,45 @@ class _SellerPageState extends State<SellerPage> {
       child: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          PositionedDirectional(
-            start: -80,
-            top: 60,
-            child: Transform.rotate(
-              angle: 8 * math.pi / 180,
-              child: Container(
-                width: 290,
-                height: 250,
+          if (k.cover.isNotEmpty) ...[
+            Positioned.fill(
+              child: Image.network(k.cover, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: t.shape,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.elliptical(122, 140),
-                    topRight: Radius.elliptical(168, 120),
-                    bottomRight: Radius.elliptical(130, 130),
-                    bottomLeft: Radius.elliptical(160, 110),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      t.bg.withValues(alpha: 0.65),
+                      t.bg.withValues(alpha: 0.88),
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
+          ] else
+            PositionedDirectional(
+              start: -80,
+              top: 60,
+              child: Transform.rotate(
+                angle: 8 * math.pi / 180,
+                child: Container(
+                  width: 290,
+                  height: 250,
+                  decoration: BoxDecoration(
+                    color: t.shape,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.elliptical(122, 140),
+                      topRight: Radius.elliptical(168, 120),
+                      bottomRight: Radius.elliptical(130, 130),
+                      bottomLeft: Radius.elliptical(160, 110),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           SafeArea(
             bottom: false,
             child: Padding(

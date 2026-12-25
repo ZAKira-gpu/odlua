@@ -2604,5 +2604,7 @@
   "qr_visits": "Besuche",
   "qr_orders": "Bestellungen",
   "qr_total": "Gesamt",
-  "ts_approx_min": "~{} Min."
+  "ts_approx_min": "~{} Min.",
+  "bo_cover_brand_hint": "Marken-Cover",
+  "bo_cover_use_brand": "Marken-Cover"
 }

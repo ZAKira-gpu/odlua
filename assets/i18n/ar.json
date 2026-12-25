@@ -2609,5 +2609,7 @@
   "qr_visits": "الزيارات",
   "qr_orders": "الطلبات",
   "qr_total": "المجموع",
-  "ts_approx_min": "~{} د"
+  "ts_approx_min": "~{} د",
+  "bo_cover_brand_hint": "غلاف odlua",
+  "bo_cover_use_brand": "استخدام غلاف odlua"
 }
