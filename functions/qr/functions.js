@@ -135,7 +135,7 @@ exports.renderSellerQrJob = onDocumentWritten({
     const { renderSellerQr } = require("./generate");
     const files = await renderSellerQr({ ...inp, slug: u.qrSlug }, {
       executablePath: await chromium.executablePath(),
-      args: puppeteer.defaultArgs({ args: chromium.args, headless: "shell" }),
+      args: await puppeteer.defaultArgs({ args: chromium.args, headless: "shell" }),
       headless: "shell",
     });
     const bucket = admin.storage().bucket();
@@ -159,7 +159,7 @@ exports.renderSellerQrJob = onDocumentWritten({
 
 // Seller opens "My QR code": creates the slug/files for sellers approved
 // before this feature, or retries after an error.
-exports.requestMyQr = onCall(async (request) => {
+exports.requestMyQr = onCall({ invoker: "public" }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid) throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
   const u = (await db().doc(`users/${uid}`).get()).data();
@@ -174,7 +174,7 @@ exports.requestMyQr = onCall(async (request) => {
 });
 
 // Admin: create slugs + files for all approved sellers that have none.
-exports.adminBackfillSellerQr = onCall({ timeoutSeconds: 300 }, async (request) => {
+exports.adminBackfillSellerQr = onCall({ timeoutSeconds: 300, invoker: "public" }, async (request) => {
   const uid = request.auth && request.auth.uid;
   if (!uid || !(await db().doc(`admins/${uid}`).get()).exists) {
     throw new functions.https.HttpsError("permission-denied", "Admins only.");
@@ -206,7 +206,7 @@ async function lookupSlug(slug) {
 }
 
 // App opened by an App Link / Universal Link (the website is not hit then).
-exports.recordQrVisit = onCall(async (request) => {
+exports.recordQrVisit = onCall({ invoker: "public" }, async (request) => {
   const slug = String((request.data && request.data.slug) || "").toLowerCase();
   const s = String((request.data && request.data.s) || "");
   const uid = await lookupSlug(slug);
@@ -254,30 +254,35 @@ color:#F7F2E2;text-decoration:none;font-weight:600;min-height:20px}a.alt{backgro
 <a href="${esc(play)}">Google Play</a><a class="alt" href="${esc(ios)}">App Store</a></main></body></html>`;
 }
 
-exports.goLink = onRequest({ maxInstances: 10 }, async (req, res) => {
+exports.goLink = onRequest({ maxInstances: 10, invoker: "public" }, async (req, res) => {
   res.set("Cache-Control", "no-store");
-  const slug = String(req.path || "/").replace(/^\/+|\/+$/g, "").toLowerCase();
+  const rawPath = String(req.path || "/").replace(/^\/+|\/+$/g, "");
+  const isUidFallback = /^u\/[A-Za-z0-9_-]{6,64}$/.test(rawPath);
+  const slug = isUidFallback ? "" : rawPath.toLowerCase();
   const s = String(req.query.s || "");
   const ua = String(req.get("user-agent") || "");
   const al = String(req.get("accept-language") || "").slice(0, 2).toLowerCase();
   const lang = PAGE_TEXT[al] ? al : "en";
   const t = PAGE_TEXT[lang];
 
-  let uid = null;
-  try {
-    uid = await lookupSlug(slug);
-  } catch (e) {
-    logger.warn(`goLink lookup failed: ${e.message}`);
+  let uid = isUidFallback ? rawPath.slice(2) : null;
+  if (!uid) {
+    try {
+      uid = await lookupSlug(slug);
+    } catch (e) {
+      logger.warn(`goLink lookup failed: ${e.message}`);
+    }
   }
   const code = CODES.includes(s) ? s : "x";
-  const referrer = `utm_source=odlua_qr&utm_medium=qr&utm_campaign=${code}&utm_content=${slug}`;
+  const content = isUidFallback ? `u_${uid}` : slug;
+  const referrer = `utm_source=odlua_qr&utm_medium=qr&utm_campaign=${code}&utm_content=${content}`;
   const play = `${PLAY_URL}${PLAY_URL.includes("?") ? "&" : "?"}referrer=${encodeURIComponent(referrer)}`;
 
   if (!uid) {
     res.status(slug ? 404 : 200).send(page(lang, slug ? t[2] : t[0], t[1], PLAY_URL, APPSTORE_URL));
     return;
   }
-  if (req.method === "GET" && !BOT.test(ua)) {
+  if (!isUidFallback && req.method === "GET" && !BOT.test(ua)) {
     try {
       await countVisit(uid, s);
     } catch (e) {

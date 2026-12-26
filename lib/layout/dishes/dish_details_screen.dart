@@ -23,6 +23,7 @@ import 'package:odlua/layout/dishes/share_portion_review_screen.dart';
 import 'package:odlua/layout/dishes/widgets/share_portion_request_sheet.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/helpers/qr_link_service.dart';
 import 'package:odlua/utils/models/dish_model.dart';
 import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/utils/services/moderation_service.dart';
@@ -301,7 +302,8 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
     final dish = widget.dish;
     final text =
         '${dish.name} by ${dish.chefName} — ${dish.price > 0 ? '€${dish.price.toStringAsFixed(2)}' : 'dish_details.free'.tr()}';
-    Share.share('$text\nhttps://odlua.com/?chef=${dish.chefId}&dish=${dish.id}', subject: dish.name);
+    final url = QrLinkService.profileLinkFor(dish.chefId);
+    Share.share('$text\n$url', subject: dish.name);
   }
 
   void _showReportSheet() {

@@ -703,10 +703,7 @@ class _OffersTab extends StatelessWidget {
   final TasteKitchen kitchen;
   const _OffersTab({required this.kitchen});
 
-  String get _link {
-    final slug = (kitchen.raw['qrSlug'] ?? '').toString();
-    return slug.isNotEmpty ? QrLinkService.linkFor(slug) : 'https://odlua.com/?chef=${kitchen.id}';
-  }
+  String get _link => QrLinkService.profileLinkFor(kitchen.id, slug: (kitchen.raw['qrSlug'] ?? '').toString());
 
   @override
   Widget build(BuildContext context) {

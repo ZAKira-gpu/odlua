@@ -64,6 +64,7 @@ class _MyQrScreenState extends State<MyQrScreen> {
     try {
       await FirebaseFunctions.instance.httpsCallable('requestMyQr').call({'retry': retry});
     } catch (e) {
+      debugPrint('requestMyQr failed: $e');
       if (mounted && retry) boSnack(context, 'ts_action_failed'.tr());
     }
   }

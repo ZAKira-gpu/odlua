@@ -23,6 +23,7 @@ import 'package:odlua/layout/taste/taste_cart_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
 import 'package:odlua/layout/taste/taste_widgets.dart';
+import 'package:odlua/utils/helpers/qr_link_service.dart';
 import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/utils/models/chef_story_model.dart';
 import 'package:odlua/utils/services/moderation_service.dart';
@@ -374,9 +375,10 @@ class _SellerPageState extends State<SellerPage> {
                       _iconBtn(_rtl ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded, 'slr_back'.tr(),
                           () => Navigator.maybePop(context)),
                       const Spacer(),
-                      _iconBtn(Icons.ios_share_rounded, 'slr_share'.tr(),
-                          () => Share.share('${'bo_share_text'.tr(args: [k.name])}\nhttps://odlua.com/?chef=${k.id}',
-                              subject: k.name)),
+                      _iconBtn(Icons.ios_share_rounded, 'slr_share'.tr(), () {
+                        final url = QrLinkService.profileLinkFor(k.id, slug: (k.raw['qrSlug'] ?? '').toString());
+                        Share.share('${'bo_share_text'.tr(args: [k.name])}\n$url', subject: k.name);
+                      }),
                     ],
                   ),
                   const SizedBox(height: 4),

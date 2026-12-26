@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 
 import 'package:app_links/app_links.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:odlua/utils/notifications/deep_link_handler.dart';
@@ -29,6 +30,10 @@ class QrLinkService {
   static String linkFor(String slug, [String? s]) =>
       'https://$host/$slug${s == null ? '' : '?s=$s'}';
 
+  /// Deep link that opens this seller's profile directly in the app.
+  static String profileLinkFor(String sellerId, {String slug = ''}) =>
+      slug.isNotEmpty ? linkFor(slug) : 'https://$host/u/$sellerId';
+
   Future<void> init() async {
     if (kIsWeb) return;
     try {
@@ -42,32 +47,53 @@ class QrLinkService {
   }
 
   Future<void> _handle(Uri uri) async {
-    if (uri.host != host) return;
-    final slug = uri.pathSegments.isEmpty ? '' : uri.pathSegments.first.toLowerCase();
-    if (!RegExp(r'^[a-z0-9-]{2,40}$').hasMatch(slug)) return;
+    if (uri.host != host || uri.pathSegments.isEmpty) return;
     final key = uri.toString();
     if (key == _lastHandled) return; // same link reported twice on cold start
+    // Fallback share links without a slug: https://go.odlua.com/u/<sellerId>
+    if (uri.pathSegments.length >= 2 && uri.pathSegments.first == 'u') {
+      final uid = uri.pathSegments[1];
+      if (!RegExp(r'^[A-Za-z0-9_-]{6,64}$').hasMatch(uid)) return;
+      _lastHandled = key;
+      await DeepLinkHandler.instance.handleDeepLink({'type': 'seller_story', 'sellerId': uid});
+      return;
+    }
+    final slug = uri.pathSegments.first.toLowerCase();
+    if (!RegExp(r'^[a-z0-9-]{2,40}$').hasMatch(slug)) return;
     _lastHandled = key;
     await _open(slug, uri.queryParameters['s'] ?? '', count: true);
   }
 
   Future<void> _open(String slug, String s, {required bool count}) async {
+    String sellerId = '';
     try {
       final res = await FirebaseFunctions.instance
           .httpsCallable('recordQrVisit')
           .call({'slug': slug, 's': s, 'count': count});
-      final sellerId = (res.data is Map ? res.data['sellerId'] : null)?.toString() ?? '';
-      if (sellerId.isEmpty) return;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_visitKey, jsonEncode({
-        'sellerId': sellerId,
-        's': s,
-        'at': DateTime.now().millisecondsSinceEpoch,
-      }));
-      await DeepLinkHandler.instance.handleDeepLink({'type': 'seller_story', 'sellerId': sellerId});
+      sellerId = (res.data is Map ? res.data['sellerId'] : null)?.toString() ?? '';
     } catch (e) {
-      debugPrint('QR link open failed: $e');
+      debugPrint('QR recordQrVisit failed, falling back to Firestore: $e');
     }
+    if (sellerId.isEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance.collection('qr_slugs').doc(slug).get();
+        sellerId = (doc.data()?['uid'] ?? '').toString();
+      } catch (e) {
+        debugPrint('QR slug lookup failed: $e');
+      }
+    }
+    if (sellerId.isEmpty) return;
+    try {
+      if (count) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_visitKey, jsonEncode({
+          'sellerId': sellerId,
+          's': s,
+          'at': DateTime.now().millisecondsSinceEpoch,
+        }));
+      }
+    } catch (_) {}
+    await DeepLinkHandler.instance.handleDeepLink({'type': 'seller_story', 'sellerId': sellerId});
   }
 
   // Android: after an install from the QR code, Google Play passes the
@@ -81,7 +107,15 @@ class QrLinkService {
       final details = await PlayInstallReferrer.installReferrer;
       final ref = Uri.splitQueryString(details.installReferrer ?? '');
       if (ref['utm_source'] != 'odlua_qr') return;
-      final slug = (ref['utm_content'] ?? '').toLowerCase();
+      final content = ref['utm_content'] ?? '';
+      if (content.startsWith('u_')) {
+        final uid = content.substring(2);
+        if (RegExp(r'^[A-Za-z0-9_-]{6,64}$').hasMatch(uid)) {
+          await DeepLinkHandler.instance.handleDeepLink({'type': 'seller_story', 'sellerId': uid});
+        }
+        return;
+      }
+      final slug = content.toLowerCase();
       if (slug.isEmpty) return;
       // The visit was already counted when the link redirected to Play.
       await _open(slug, ref['utm_campaign'] ?? '', count: false);

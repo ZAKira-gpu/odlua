@@ -23,6 +23,7 @@ import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
+import 'package:odlua/utils/helpers/qr_link_service.dart';
 import 'package:odlua/utils/models/chef_story_model.dart';
 import 'package:odlua/utils/models/dish_model.dart';
 import 'package:odlua/utils/services/moderation_service.dart';
@@ -931,7 +932,8 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
                     decoration: const BoxDecoration(color: Colors.white70, shape: BoxShape.circle),
                     child: IconButton(
                       icon: const Icon(Icons.share_outlined, color: Colors.black87, size: 20),
-                      onPressed: () => Share.share('$chefName · Odlua\nhttps://odlua.com/?chef=${widget.chefId}'),
+                      onPressed: () =>
+                          Share.share('$chefName · Odlua\n${QrLinkService.profileLinkFor(widget.chefId)}'),
                     ),
                   ),
                   Container(

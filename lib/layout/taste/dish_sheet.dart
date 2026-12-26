@@ -11,6 +11,7 @@ import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
 import 'package:odlua/layout/taste/taste_widgets.dart';
+import 'package:odlua/utils/helpers/qr_link_service.dart';
 
 const kAllergenKeys = [
   'gluten', 'dairy', 'eggs', 'peanuts', 'tree_nuts', 'soy', 'fish', //
@@ -20,10 +21,13 @@ const kAllergenKeys = [
 String allergenLabel(String key) => 'allergen_$key'.tr();
 
 /// Shares a menu item with a link to the seller's page.
-Future<void> shareTasteDish(TasteKitchen k, TasteDish d) => Share.share(
-      '${'ts_share_dish_text'.tr(args: [d.name, k.name])}\nhttps://odlua.com/?chef=${k.id}&dish=${d.id}',
-      subject: d.name,
-    );
+Future<void> shareTasteDish(TasteKitchen k, TasteDish d) {
+  final url = QrLinkService.profileLinkFor(k.id, slug: (k.raw['qrSlug'] ?? '').toString());
+  return Share.share(
+    '${'ts_share_dish_text'.tr(args: [d.name, k.name])}\n$url',
+    subject: d.name,
+  );
+}
 
 Future<void> showDishSheet(BuildContext context, {required TasteKitchen kitchen, required TasteDish dish}) {
   return showModalBottomSheet(
