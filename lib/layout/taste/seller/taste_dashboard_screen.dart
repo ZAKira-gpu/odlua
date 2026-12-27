@@ -6,6 +6,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -21,6 +22,7 @@ import 'package:odlua/layout/taste/seller/menu_editor_screen.dart';
 import 'package:odlua/layout/taste/seller/my_qr_screen.dart';
 import 'package:odlua/layout/taste/seller/new_order_alert_screen.dart';
 import 'package:odlua/layout/taste/seller/seller_order_details_screen.dart';
+import 'package:odlua/layout/taste/seller/seller_shares_screen.dart';
 import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
@@ -587,29 +589,10 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-// ── Shared items (Share listings posted by this business) ───
+// ── Shared items button (opens SellerSharesScreen) ──────────
 class _MySharesList extends StatelessWidget {
   final String uid;
   const _MySharesList({required this.uid});
-
-  static bool _isShare(Map<String, dynamic> d) =>
-      d['isSharing'] == true ||
-      (d['category'] ?? '').toString().toLowerCase() == 'share' ||
-      const {'donate', 'exchange'}.contains((d['availabilityType'] ?? '').toString().toLowerCase());
-
-  Future<void> _setActive(BuildContext context, String id, bool active) async {
-    await FirebaseFirestore.instance.collection('dishes').doc(id).update({
-      'isAvailable': active,
-      'isHidden': !active,
-      if (active) 'autoDeactivatedAt': null,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text((active ? 'share_resumed' : 'share_stopped').tr())),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -617,83 +600,59 @@ class _MySharesList extends StatelessWidget {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('dishes').where('chefID', isEqualTo: uid).snapshots(),
       builder: (context, snap) {
-        final docs = (snap.data?.docs ?? const []).where((d) => _isShare(d.data())).toList()
-          ..sort((a, b) {
-            final ta = a.data()['createdAt'], tb = b.data()['createdAt'];
-            if (ta is Timestamp && tb is Timestamp) return tb.compareTo(ta);
-            return 0;
-          });
-        if (docs.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 16),
-            Text('ts_my_shares'.tr(),
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BoColors.text)),
-            const SizedBox(height: 8),
-            for (final doc in docs.take(10)) _row(context, doc.id, doc.data()),
-          ],
+        final count = (snap.data?.docs ?? const []).where((d) => isSellerShareDoc(d.data())).length;
+        if (count == 0) return const SizedBox.shrink();
+        final rtl = Directionality.of(context) == ui.TextDirection.rtl;
+        return Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Material(
+            color: BoColors.card,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => SellerSharesScreen(uid: uid)),
+              ),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: BoColors.border),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.volunteer_activism_outlined, color: BoColors.green, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'ts_my_shares'.tr(),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BoColors.text),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: BoColors.shareTint,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: BoColors.green),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                      color: BoColors.green,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         );
       },
-    );
-  }
-
-  Widget _row(BuildContext context, String id, Map<String, dynamic> d) {
-    final name = (d['name'] ?? d['title'] ?? '').toString();
-    final stock = ((d['availableStock'] ?? d['stock'] ?? 0) as num).toInt();
-    final exp = d['expirationDate'];
-    final expired = exp is Timestamp && exp.toDate().isBefore(DateTime.now());
-    final active = d['isAvailable'] != false && stock > 0 && !expired;
-    final paused = d['isAvailable'] == false && stock > 0 && !expired;
-    final status = active
-        ? '$stock ${'portions_left'.tr()}'
-        : paused
-            ? 'share_stopped'.tr()
-            : 'completed_or_expired'.tr();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: BoColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: BoColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: BoColors.text)),
-          const SizedBox(height: 2),
-          Text(status, style: const TextStyle(fontSize: 12.5, color: BoColors.muted)),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            if (active)
-              TsOutlineButton(
-                label: 'stop_sharing'.tr(),
-                icon: Icons.stop_circle_outlined,
-                onTap: () => _setActive(context, id, false),
-              )
-            else if (paused)
-              TsOutlineButton(
-                label: 'resume_listing'.tr(),
-                icon: Icons.play_arrow_rounded,
-                onTap: () => _setActive(context, id, true),
-              ),
-            TsOutlineButton(
-              label: 'delete'.tr(),
-              icon: Icons.delete_outline_rounded,
-              fg: TsColors.red,
-              onTap: () async {
-                final ok = await tsConfirm(context,
-                    title: 'delete'.tr(), message: 'ts_share_delete_msg'.tr(args: [name]), confirm: 'delete'.tr());
-                if (ok) await FirebaseFirestore.instance.collection('dishes').doc(id).delete();
-              },
-            ),
-          ]),
-        ],
-      ),
     );
   }
 }
