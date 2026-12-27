@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────
 
 import 'dart:async';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -674,16 +675,11 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFBEFD6),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Center(
-                          child: Text('🍲', style: TextStyle(fontSize: 22)),
-                        ),
+                      _mealThumb(
+                        url: _extractImageUrl(data),
+                        size: 44,
+                        bg: const Color(0xFFFBEFD6),
+                        fallbackEmoji: '🍲',
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1026,21 +1022,14 @@ class _UserActivityScreenState extends State<UserActivityScreen>
                 children: [
                 Row(
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: isExpired
-                          ? Colors.grey.shade100
-                          : const Color(0xFFE7EDDD),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Center(
-                      child: Text(
-                        isExpired ? '⌛' : '🍲',
-                        style: const TextStyle(fontSize: 22),
-                      ),
-                    ),
+                  _mealThumb(
+                    url: _extractImageUrl(data),
+                    size: 52,
+                    bg: isExpired
+                        ? Colors.grey.shade100
+                        : const Color(0xFFE7EDDD),
+                    fallbackEmoji: isExpired ? '⌛' : '🍲',
+                    dimmed: isExpired,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -1152,6 +1141,66 @@ class _UserActivityScreenState extends State<UserActivityScreen>
         );
       },
     );
+  }
+
+  String _extractImageUrl(Map<String, dynamic> data) {
+    for (final listKey in const ['imageURLs', 'images']) {
+      final v = data[listKey];
+      if (v is List) {
+        for (final item in v) {
+          final s = item?.toString().trim() ?? '';
+          if (s.startsWith('http')) return s;
+        }
+      }
+    }
+    for (final key in const ['dishImage', 'imageUrl', 'image', 'photoUrl']) {
+      final s = data[key]?.toString().trim() ?? '';
+      if (s.startsWith('http')) return s;
+    }
+    final items = data['items'];
+    if (items is List) {
+      for (final item in items) {
+        if (item is Map) {
+          final s = item['image']?.toString().trim() ?? '';
+          if (s.startsWith('http')) return s;
+        }
+      }
+    }
+    return '';
+  }
+
+  Widget _mealThumb({
+    required String url,
+    required double size,
+    required Color bg,
+    required String fallbackEmoji,
+    bool dimmed = false,
+  }) {
+    final fallback = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Center(
+        child: Text(fallbackEmoji, style: const TextStyle(fontSize: 22)),
+      ),
+    );
+    if (url.isEmpty) return fallback;
+    final img = ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: CachedNetworkImage(
+        imageUrl: url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        memCacheWidth: 200,
+        placeholder: (_, __) => Container(width: size, height: size, color: bg),
+        errorWidget: (_, __, ___) => fallback,
+      ),
+    );
+    return dimmed ? Opacity(opacity: 0.55, child: img) : img;
   }
 
   Widget _buildStatusPill(String status) {
