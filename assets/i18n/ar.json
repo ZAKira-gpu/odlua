@@ -2611,5 +2611,18 @@
   "qr_total": "المجموع",
   "ts_approx_min": "~{} د",
   "bo_cover_brand_hint": "غلاف odlua",
-  "bo_cover_use_brand": "استخدام غلاف odlua"
+  "bo_cover_use_brand": "استخدام غلاف odlua",
+  "ts_eod_published": "منشور",
+  "ts_eod_off": "موقوف",
+  "ts_eod_paused": "متوقف اليوم",
+  "ts_eod_original_price": "القيمة الأصلية (€)",
+  "ts_eod_discount": "نسبة الخصم %",
+  "ts_eod_box_price": "سعر الصندوق (€)",
+  "ts_eod_save_amount": "وفّر {}",
+  "ts_eod_preview": "معاينة الزبون",
+  "ts_eod_save_publish": "حفظ ونشر",
+  "ts_eod_published_msg": "تم نشر صندوق نهاية اليوم!",
+  "ts_eod_hidden_msg": "تم إخفاء صندوق نهاية اليوم.",
+  "ts_eod_pickup_window": "الاستلام {}–{} · متبقي {}",
+  "ts_eod_listing_desc": "صندوق مفاجآت للاستلام {}–{}. خصم {}%."
 }

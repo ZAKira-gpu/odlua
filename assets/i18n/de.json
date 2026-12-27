@@ -2606,5 +2606,18 @@
   "qr_total": "Gesamt",
   "ts_approx_min": "~{} Min.",
   "bo_cover_brand_hint": "Marken-Cover",
-  "bo_cover_use_brand": "Marken-Cover"
+  "bo_cover_use_brand": "Marken-Cover",
+  "ts_eod_published": "Veröffentlicht",
+  "ts_eod_off": "Aus",
+  "ts_eod_paused": "Heute pausiert",
+  "ts_eod_original_price": "Originalwert (€)",
+  "ts_eod_discount": "Rabatt %",
+  "ts_eod_box_price": "Box-Preis (€)",
+  "ts_eod_save_amount": "Spare {}",
+  "ts_eod_preview": "Kundenvorschau",
+  "ts_eod_save_publish": "Speichern & Veröffentlichen",
+  "ts_eod_published_msg": "End-of-Day-Box veröffentlicht!",
+  "ts_eod_hidden_msg": "End-of-Day-Box ausgeblendet.",
+  "ts_eod_pickup_window": "Abholung {}–{} · noch {}",
+  "ts_eod_listing_desc": "Überraschungsbox zum Abholen {}–{}. {} % sparen."
 }

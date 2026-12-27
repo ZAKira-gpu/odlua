@@ -2606,5 +2606,18 @@
   "qr_total": "Total",
   "ts_approx_min": "~{} min",
   "bo_cover_brand_hint": "Brand cover",
-  "bo_cover_use_brand": "Use brand cover"
+  "bo_cover_use_brand": "Use brand cover",
+  "ts_eod_published": "Published",
+  "ts_eod_off": "Off",
+  "ts_eod_paused": "Paused today",
+  "ts_eod_original_price": "Original value (€)",
+  "ts_eod_discount": "Discount %",
+  "ts_eod_box_price": "Box price (€)",
+  "ts_eod_save_amount": "Save {}",
+  "ts_eod_preview": "Customer preview",
+  "ts_eod_save_publish": "Save & Publish",
+  "ts_eod_published_msg": "End-of-Day Box published!",
+  "ts_eod_hidden_msg": "End-of-Day Box hidden.",
+  "ts_eod_pickup_window": "Pickup {}–{} · {} left",
+  "ts_eod_listing_desc": "Surprise box picked up {}–{}. Save {}%."
 }

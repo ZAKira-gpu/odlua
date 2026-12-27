@@ -45,6 +45,93 @@ class TasteService {
     );
   }
 
+  /// Saves End-of-Day Box settings on the seller's user doc and publishes (or
+  /// hides) the corresponding `dishes/eod_{uid}` listing so customers see it
+  /// immediately in Explore / Share / Taste.
+  Future<void> saveAndPublishEndOfDayBox({
+    required TasteKitchen kitchen,
+    required Map<String, dynamic> box,
+    required String title,
+    required String description,
+  }) async {
+    final u = uid;
+    if (u == null) return;
+    final enabled = box['enabled'] == true;
+    final skippedToday = box['skipDate'] == todayKey();
+    final publish = enabled && !skippedToday;
+    final boxes = ((box['boxes'] as num?)?.toInt() ?? 1).clamp(1, 999);
+    final originalPrice = (box['originalPrice'] as num?)?.toDouble() ?? 0.0;
+    final price = (box['price'] as num?)?.toDouble() ?? 0.0;
+    final discountPct = originalPrice > 0
+        ? (((1 - (price / originalPrice)) * 100).round()).clamp(0, 100)
+        : (price == 0 ? 100 : 0);
+    final isFree = price <= 0;
+    final from = (box['from'] ?? '21:30').toString();
+    final to = (box['to'] ?? '22:00').toString();
+    final hero = kitchen.cover.isNotEmpty ? kitchen.cover : kitchen.image;
+    final addr = kitchen.raw['pickupAddress'] ?? kitchen.raw['exactLocation'];
+    final coords = addr is Map ? addr['coordinates'] : null;
+
+    final normalizedBox = <String, dynamic>{
+      ...box,
+      'enabled': enabled,
+      'from': from,
+      'to': to,
+      'boxes': boxes,
+      'originalPrice': double.parse(originalPrice.toStringAsFixed(2)),
+      'price': double.parse(price.toStringAsFixed(2)),
+      'discountPercent': discountPct,
+    };
+
+    final batch = _db.batch();
+    batch.set(
+      _db.collection('users').doc(u),
+      {'endOfDayBox': normalizedBox, 'updatedAt': FieldValue.serverTimestamp()},
+      SetOptions(merge: true),
+    );
+    batch.set(
+      _db.collection('dishes').doc('eod_$u'),
+      {
+        'chefID': u,
+        'chefId': u,
+        'chefName': kitchen.name,
+        if (kitchen.image.isNotEmpty) 'chefImage': kitchen.image,
+        'name': title,
+        'title': title,
+        'description': description,
+        'type': 'end_of_day_box',
+        'isEndOfDayBox': true,
+        'category': isFree ? 'share' : (kitchen.isDiscover ? 'discover' : 'taste'),
+        'businessType': isFree ? 'sharing' : kitchen.businessType,
+        'businessPillar': isFree ? 'share' : (kitchen.isDiscover ? 'discover' : 'taste'),
+        'sellerBusinessType': kitchen.businessType,
+        'isSharing': isFree,
+        'availabilityType': isFree ? 'donate' : 'sell',
+        'price': normalizedBox['price'],
+        'originalPrice': normalizedBox['originalPrice'],
+        'discountPercent': discountPct,
+        'currency': 'EUR',
+        'stock': boxes,
+        'availableStock': boxes,
+        'quantityAvailable': boxes,
+        'portions': boxes,
+        'pickupFrom': from,
+        'pickupTo': to,
+        if (hero.isNotEmpty) 'imageURLs': [hero],
+        if (addr != null) 'pickupAddress': addr,
+        if (coords != null) 'coordinates': coords,
+        'isAvailable': publish,
+        'isHidden': !publish,
+        'autoDeactivatedAt': null,
+        'expirationDate': Timestamp.fromDate(DateTime.now().add(const Duration(days: 1))),
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+    await batch.commit();
+  }
+
   // ── Menu ──────────────────────────────────
   Stream<List<TasteDish>> watchMenu(String chefId) {
     return _db
@@ -55,7 +142,9 @@ class TasteService {
       final list = s.docs
           .where((d) {
             final m = d.data();
-            return m['isSharing'] != true && (m['availabilityType'] ?? 'sell') != 'donate';
+            return m['isSharing'] != true &&
+                m['isEndOfDayBox'] != true &&
+                (m['availabilityType'] ?? 'sell') != 'donate';
           })
           .map(TasteDish.fromDoc)
           .toList();

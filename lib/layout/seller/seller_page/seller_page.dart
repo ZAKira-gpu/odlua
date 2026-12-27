@@ -1111,12 +1111,112 @@ class _SellerPageState extends State<SellerPage> {
           ];
         }
         final sig = k.isDiscover ? null : _signature(x, dishes);
+        final eod = _endOfDayCard(k);
         return [
+          if (eod != null) SliverToBoxAdapter(child: eod),
           if (sig != null) SliverToBoxAdapter(child: _signatureCard(k, x, sig)),
           ..._menuSlivers(k, x, dishes),
           SliverToBoxAdapter(child: _guests(x)),
         ];
     }
+  }
+
+  // ── End-of-Day Box highlight (when published) ──
+  Widget? _endOfDayCard(TasteKitchen k) {
+    final raw = k.raw['endOfDayBox'];
+    if (raw is! Map) return null;
+    final box = Map<String, dynamic>.from(raw);
+    if (box['enabled'] != true || box['skipDate'] == todayKey()) return null;
+    final from = (box['from'] ?? '21:30').toString();
+    final to = (box['to'] ?? '22:00').toString();
+    final count = (box['boxes'] as num?)?.toInt() ?? 0;
+    if (count <= 0) return null;
+    final orig = (box['originalPrice'] as num?)?.toDouble() ?? 0;
+    final price = (box['price'] as num?)?.toDouble() ?? 0;
+    final pct = orig > 0
+        ? (((1 - (price / orig)) * 100).round()).clamp(0, 100)
+        : (price <= 0 ? 100 : (box['discountPercent'] as num?)?.toInt() ?? 0);
+    final savings = orig > price ? orig - price : 0.0;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 14, 20, 2),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: SpColors.shareBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: SpColors.saffron.withValues(alpha: 0.65), width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: price <= 0 ? SpColors.saffron : SpColors.green,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(
+              price <= 0 ? 'ts_eod_free'.tr() : '-$pct%',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: price <= 0 ? SpColors.green : SpColors.paper,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ts_eod_box'.tr(),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: SpColors.green),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'ts_eod_pickup_window'.tr(args: [from, to, '$count']),
+                  style: const TextStyle(fontSize: 12, color: SpColors.text2),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    if (orig > 0 && orig > price) ...[
+                      Text(
+                        eur(context, orig),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: SpColors.text2,
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      price > 0 ? eur(context, price) : 'ts_eod_free'.tr(),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: SpColors.green),
+                    ),
+                    if (savings > 0) ...[
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'ts_eod_save_amount'.tr(args: [eur(context, savings)]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: TsColors.openGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── 5. Signature dish ───────────────────────

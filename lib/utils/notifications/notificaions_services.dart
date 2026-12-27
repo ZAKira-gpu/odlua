@@ -35,6 +35,7 @@ class NotificationService {
   bool _isInitialized = false;
   String? _fcmToken;
   StreamSubscription<User?>? _authSubscription;
+  StreamSubscription<String>? _tokenRefreshSubscription;
 
   final DeepLinkHandler _deepLinkHandler = DeepLinkHandler.instance;
 
@@ -177,10 +178,25 @@ class NotificationService {
       await _loadNotificationSettings();
       DebugHelper.logInfo('⚙️ Notification settings loaded');
 
+      // Listen for FCM token refreshes once (even if initial getToken failed).
+      _tokenRefreshSubscription ??=
+          _firebaseMessaging.onTokenRefresh.listen((newToken) async {
+        try {
+          _fcmToken = newToken;
+          await _saveFcmTokenToUser();
+          DebugHelper.log('🔄 FCM token refreshed');
+        } catch (e) {
+          DebugHelper.logError('❌ Error refreshing FCM token: $e');
+        }
+      });
+
       // Ensure FCM token & settings sync whenever user logs in after boot
       _authSubscription ??= FirebaseAuth.instance.authStateChanges().listen((user) async {
         if (user != null) {
-          _fcmToken ??= await _firebaseMessaging.getToken();
+          try {
+            final latest = await _firebaseMessaging.getToken();
+            if (latest != null) _fcmToken = latest;
+          } catch (_) {}
           if (_fcmToken != null) {
             await _saveFcmTokenToUser();
           }
@@ -309,26 +325,6 @@ class NotificationService {
 
       DebugHelper.logSuccess(
           ' FCM token saved to user document (platform: $platform)');
-
-      _firebaseMessaging.onTokenRefresh.listen((newToken) async {
-        try {
-          _fcmToken = newToken;
-          final user = FirebaseAuth.instance.currentUser;
-          if (user != null) {
-            await FirebaseFirestore.instance
-                .collection('users')
-                .doc(user.uid)
-                .update({
-              'fcmToken': newToken,
-              'fcmTokens': FieldValue.arrayUnion([newToken]),
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
-            DebugHelper.log('🔄 FCM token refreshed: $newToken');
-          }
-        } catch (e) {
-          DebugHelper.logError('❌ Error refreshing FCM token: $e');
-        }
-      });
     } catch (e) {
       DebugHelper.logError(' Error saving FCM token: $e');
     }

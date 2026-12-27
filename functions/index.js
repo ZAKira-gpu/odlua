@@ -982,7 +982,7 @@ exports.sendReservationNotification = onDocumentUpdated(
         const status = afterData.status;
         const rawDishName = afterData.dishName || "";
         const customerId = afterData.customerId;
-        const chefId = afterData.chefId;
+        const chefId = afterData.chefId || afterData.chefID;
 
         const buildTexts = (T, dishName) => {
           switch (status) {
@@ -1173,7 +1173,7 @@ exports.sendNewOrderNotification = onDocumentCreated(
         const dishName = orderData.dishName || "a dish";
         const customerName = orderData.customerName || "A customer";
         const quantity = orderData.quantity || 1;
-        const chefId = orderData.chefId;
+        const chefId = orderData.chefId || orderData.chefID;
 
         if (!chefId) {
           logger.log("❌ No chefId in order data");
@@ -1246,10 +1246,10 @@ exports.sendNewOrderNotification = onDocumentCreated(
               channelId: "odlua_channel", // Use the main channel created by the app
               sound: "default",
               clickAction: "FLUTTER_NOTIFICATION_CLICK",
-              icon: "ic_launcher",
-              color: "#197533",
+              icon: "ic_notification",
+              color: "#173B2F",
               tag: `order_${orderId}`,
-              priority: "max", // Maximum priority for new orders
+              priority: "high",
               visibility: "public",
             },
           },
@@ -1276,13 +1276,24 @@ exports.sendNewOrderNotification = onDocumentCreated(
         const res = await admin.messaging().sendEachForMulticast(message);
         const response = `${res.successCount}/${tokens.length} delivered`;
         const dead = [];
+        const errors = [];
         res.responses.forEach((r, i) => {
-          const code = r.error && r.error.code;
-          if (code === "messaging/registration-token-not-registered" ||
-              code === "messaging/invalid-registration-token") dead.push(tokens[i]);
+          if (!r.success) {
+            const code = r.error && r.error.code;
+            errors.push(code || r.error?.message || "unknown");
+            if (code === "messaging/registration-token-not-registered" ||
+                code === "messaging/invalid-registration-token") dead.push(tokens[i]);
+          }
         });
+        if (errors.length) {
+          logger.warn(`New order push partial/failed for ${chefId}`, { orderId, errors });
+        }
         if (dead.length) {
-          await chefDoc.ref.update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+          const cleanup = { fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) };
+          if (dead.includes(chefData.fcmToken)) {
+            cleanup.fcmToken = admin.firestore.FieldValue.delete();
+          }
+          await chefDoc.ref.update(cleanup);
         }
         logger.info(`✅ New order notification sent to chef`, {
           messageId: response,
@@ -1293,7 +1304,8 @@ exports.sendNewOrderNotification = onDocumentCreated(
 
         // Update order with notification status
         await admin.firestore().collection("orders").doc(orderId).update({
-          chefNotified: true,
+          chefNotified: res.successCount > 0,
+          chefNotifyResult: response,
           chefNotifiedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
 
@@ -1320,7 +1332,7 @@ exports.sendOrderNotification = onDocumentUpdated(
         const status = String(afterData.status || "");
         const dishName = afterData.dishName || "";
         const customerId = afterData.customerId;
-        const chefId = afterData.chefId;
+        const chefId = afterData.chefId || afterData.chefID;
         const kitchen = afterData.chefName || "";
         const isDelivery = afterData.fulfillment === "delivery";
         const code = afterData.pickupCode ? String(afterData.pickupCode) : "";
@@ -1528,7 +1540,11 @@ exports.sendOrderNotification = onDocumentUpdated(
               c === "messaging/invalid-registration-token") dead.push(tokens[i]);
         });
         if (dead.length) {
-          await recipientDoc.ref.update({ fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) });
+          const cleanup = { fcmTokens: admin.firestore.FieldValue.arrayRemove(...dead) };
+          if (dead.includes(r.fcmToken)) {
+            cleanup.fcmToken = admin.firestore.FieldValue.delete();
+          }
+          await recipientDoc.ref.update(cleanup);
         }
         logger.info(`✅ Order step "${step}" sent ${res.successCount}/${tokens.length}`, { orderId, recipientId });
         return null;

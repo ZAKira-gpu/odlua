@@ -12,9 +12,10 @@ import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/taste/taste_widgets.dart';
 
 bool isSellerShareDoc(Map<String, dynamic> d) =>
-    d['isSharing'] == true ||
-    (d['category'] ?? '').toString().toLowerCase() == 'share' ||
-    const {'donate', 'exchange'}.contains((d['availabilityType'] ?? '').toString().toLowerCase());
+    d['isEndOfDayBox'] != true &&
+    (d['isSharing'] == true ||
+        (d['category'] ?? '').toString().toLowerCase() == 'share' ||
+        const {'donate', 'exchange'}.contains((d['availabilityType'] ?? '').toString().toLowerCase()));
 
 class SellerSharesScreen extends StatelessWidget {
   final String uid;

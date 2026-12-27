@@ -2606,5 +2606,18 @@
   "qr_total": "Total",
   "ts_approx_min": "~{} min",
   "bo_cover_brand_hint": "Fond odlua",
-  "bo_cover_use_brand": "Utiliser le fond"
+  "bo_cover_use_brand": "Utiliser le fond",
+  "ts_eod_published": "Publié",
+  "ts_eod_off": "Désactivé",
+  "ts_eod_paused": "En pause aujourd'hui",
+  "ts_eod_original_price": "Valeur d'origine (€)",
+  "ts_eod_discount": "Réduction %",
+  "ts_eod_box_price": "Prix du panier (€)",
+  "ts_eod_save_amount": "Économisez {}",
+  "ts_eod_preview": "Aperçu client",
+  "ts_eod_save_publish": "Enregistrer et publier",
+  "ts_eod_published_msg": "Panier de fin de journée publié !",
+  "ts_eod_hidden_msg": "Panier de fin de journée masqué.",
+  "ts_eod_pickup_window": "Retrait {}–{} · {} restants",
+  "ts_eod_listing_desc": "Panier surprise à retirer {}–{}. -{} %."
 }

@@ -673,8 +673,31 @@ class _OffersTab extends StatelessWidget {
     final from = (box['from'] ?? '21:30').toString();
     final to = (box['to'] ?? '22:00').toString();
     final boxes = (box['boxes'] as num?)?.toInt() ?? 3;
+    final originalPrice = (box['originalPrice'] as num?)?.toDouble() ?? 0;
     final price = (box['price'] as num?)?.toDouble() ?? 0;
+    final discountPct = originalPrice > 0
+        ? (((1 - (price / originalPrice)) * 100).round()).clamp(0, 100)
+        : (price <= 0 ? 100 : (box['discountPercent'] as num?)?.toInt() ?? 0);
+    final savings = originalPrice > price ? originalPrice - price : 0.0;
     final skippedToday = box['skipDate'] == todayKey();
+    final isLive = enabled && !skippedToday;
+
+    Future<void> syncBox(Map<String, dynamic> next, {bool showMsg = false}) async {
+      await TasteService.instance.saveAndPublishEndOfDayBox(
+        kitchen: kitchen,
+        box: next,
+        title: 'ts_eod_box'.tr(),
+        description: 'ts_eod_listing_desc'.tr(args: [
+          (next['from'] ?? from).toString(),
+          (next['to'] ?? to).toString(),
+          '${next['discountPercent'] ?? discountPct}',
+        ]),
+      );
+      if (showMsg && context.mounted) {
+        final live = next['enabled'] == true && next['skipDate'] != todayKey();
+        boSnack(context, (live ? 'ts_eod_published_msg' : 'ts_eod_hidden_msg').tr(), error: false);
+      }
+    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -687,43 +710,157 @@ class _OffersTab extends StatelessWidget {
                 const Text('🥡', style: TextStyle(fontSize: 22)),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('ts_eod_box'.tr(),
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('ts_eod_box'.tr(),
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text)),
+                      const SizedBox(height: 2),
+                      Row(children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isLive
+                                ? TsColors.openGreen
+                                : (skippedToday ? TsColors.amber : BoColors.muted),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          isLive
+                              ? 'ts_eod_published'.tr()
+                              : (skippedToday && enabled ? 'ts_eod_paused'.tr() : 'ts_eod_off'.tr()),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isLive ? TsColors.openGreen : BoColors.muted,
+                          ),
+                        ),
+                      ]),
+                    ],
+                  ),
                 ),
                 Switch.adaptive(
                   value: enabled,
                   activeTrackColor: BoColors.green,
-                  onChanged: (v) => TasteService.instance.updateMyKitchen({
-                    'endOfDayBox': {...box, 'enabled': v, 'from': from, 'to': to, 'boxes': boxes, 'price': price},
-                  }),
+                  onChanged: (v) => syncBox({
+                    ...box,
+                    'enabled': v,
+                    'from': from,
+                    'to': to,
+                    'boxes': boxes,
+                    'originalPrice': originalPrice,
+                    'price': price,
+                    'discountPercent': discountPct,
+                  }, showMsg: true),
                 ),
               ]),
-              const SizedBox(height: 4),
-              Text(
-                skippedToday
-                    ? 'ts_eod_skipped'.tr()
-                    : 'ts_eod_summary'.tr(args: [
-                        from,
-                        to,
-                        '$boxes',
-                        price > 0 ? eur(context, price) : 'ts_eod_free'.tr(),
-                      ]),
-                style: const TextStyle(fontSize: 13, color: BoColors.muted),
+              const SizedBox(height: 10),
+              // Pricing & discount % badge
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: isLive ? BoColors.discTint : BoColors.bg,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: isLive ? BoColors.discBorder : BoColors.border),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: price <= 0 ? TsColors.amber : BoColors.green,
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        price <= 0 ? 'ts_eod_free'.tr() : '-$discountPct%',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: price <= 0 ? BoColors.green : BoColors.bg,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              if (originalPrice > 0 && originalPrice > price) ...[
+                                Text(
+                                  eur(context, originalPrice),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    color: BoColors.muted,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Text(
+                                price > 0 ? eur(context, price) : 'ts_eod_free'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  color: BoColors.text,
+                                ),
+                              ),
+                              if (savings > 0) ...[
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    'ts_eod_save_amount'.tr(args: [eur(context, savings)]),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: TsColors.openGreen,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            skippedToday
+                                ? 'ts_eod_skipped'.tr()
+                                : 'ts_eod_pickup_window'.tr(args: [from, to, '$boxes']),
+                            style: const TextStyle(fontSize: 12, color: BoColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               Row(children: [
                 TsOutlineButton(
                   label: 'edit'.tr(),
                   icon: Icons.edit_outlined,
-                  onTap: () => _editBox(context, box, from, to, boxes, price),
+                  onTap: () => _editBox(context, kitchen, box, from, to, boxes, originalPrice, price, discountPct),
                 ),
                 const SizedBox(width: 8),
                 if (enabled)
                   TsOutlineButton(
                     label: skippedToday ? 'ts_eod_resume'.tr() : 'ts_eod_none_today'.tr(),
-                    onTap: () => TasteService.instance.updateMyKitchen({
-                      'endOfDayBox': {...box, 'skipDate': skippedToday ? '' : todayKey()},
-                    }),
+                    onTap: () => syncBox({
+                      ...box,
+                      'enabled': true,
+                      'skipDate': skippedToday ? '' : todayKey(),
+                      'from': from,
+                      'to': to,
+                      'boxes': boxes,
+                      'originalPrice': originalPrice,
+                      'price': price,
+                      'discountPercent': discountPct,
+                    }, showMsg: true),
                   ),
               ]),
             ],
@@ -967,10 +1104,23 @@ class _OffersTab extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => AddDishesScreen(fromMenu: dish)));
   }
 
-  Future<void> _editBox(BuildContext context, Map<String, dynamic> box, String from, String to, int boxes,
-      double price) async {
+  Future<void> _editBox(
+    BuildContext context,
+    TasteKitchen kitchen,
+    Map<String, dynamic> box,
+    String from,
+    String to,
+    int boxes,
+    double originalPrice,
+    double price,
+    int discountPct,
+  ) async {
     var f = from, t = to, n = boxes;
+    var pct = discountPct;
+    final origCtl = TextEditingController(text: originalPrice > 0 ? originalPrice.toStringAsFixed(2) : '');
     final priceCtl = TextEditingController(text: price > 0 ? price.toStringAsFixed(2) : '');
+
+    double parseMoney(String s) => (double.tryParse(s.replaceAll(',', '.').trim()) ?? 0).clamp(0, 9999);
     TimeOfDay parse(String s) {
       final p = s.split(':');
       return TimeOfDay(hour: int.tryParse(p[0]) ?? 21, minute: int.tryParse(p.length > 1 ? p[1] : '0') ?? 0);
@@ -978,74 +1128,230 @@ class _OffersTab extends StatelessWidget {
 
     String fmt(TimeOfDay d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
+    // Formula: price = original * (1 - pct / 100)
+    void applyDiscount(int d, StateSetter setS) {
+      final orig = parseMoney(origCtl.text);
+      setS(() {
+        pct = d.clamp(0, 100);
+        if (d == 100) {
+          priceCtl.text = '';
+        } else if (orig > 0) {
+          final next = (orig * (1 - pct / 100)).clamp(0, orig);
+          priceCtl.text = next > 0 ? next.toStringAsFixed(2) : '';
+        }
+      });
+    }
+
+    // Reverse formula: pct = round((1 - price / original) * 100)
+    void syncPctFromPrices(StateSetter setS) {
+      final orig = parseMoney(origCtl.text);
+      final pr = parseMoney(priceCtl.text);
+      setS(() {
+        if (pr <= 0) {
+          pct = 100;
+        } else if (orig > 0) {
+          pct = (((1 - (pr / orig)) * 100).round()).clamp(0, 100);
+        } else {
+          pct = 0;
+        }
+      });
+    }
+
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: BoColors.bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => Padding(
-          padding: EdgeInsets.fromLTRB(16, 20, 16, 12 + MediaQuery.of(ctx).viewInsets.bottom),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('ts_eod_box'.tr(),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
-                Text('ts_eod_box_sub'.tr(), style: const TextStyle(fontSize: 13, color: BoColors.muted)),
-                const SizedBox(height: 14),
-                Row(children: [
-                  Expanded(
-                    child: TsOutlineButton(
-                      label: '${'ts_from'.tr()} $f',
-                      icon: Icons.schedule_rounded,
-                      onTap: () async {
-                        final r = await showTimePicker(context: ctx, initialTime: parse(f));
-                        if (r != null) setS(() => f = fmt(r));
-                      },
+        builder: (ctx, setS) {
+          final orig = parseMoney(origCtl.text);
+          final pr = parseMoney(priceCtl.text);
+          final savings = orig > pr ? orig - pr : 0.0;
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(16, 20, 16, 12 + MediaQuery.of(ctx).viewInsets.bottom),
+            child: SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('ts_eod_box'.tr(),
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
+                  Text('ts_eod_box_sub'.tr(), style: const TextStyle(fontSize: 13, color: BoColors.muted)),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Expanded(
+                      child: TsOutlineButton(
+                        label: '${'ts_from'.tr()} $f',
+                        icon: Icons.schedule_rounded,
+                        onTap: () async {
+                          final r = await showTimePicker(context: ctx, initialTime: parse(f));
+                          if (r != null) setS(() => f = fmt(r));
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TsOutlineButton(
+                        label: '${'ts_to'.tr()} $t',
+                        icon: Icons.schedule_rounded,
+                        onTap: () async {
+                          final r = await showTimePicker(context: ctx, initialTime: parse(t));
+                          if (r != null) setS(() => t = fmt(r));
+                        },
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Expanded(
+                      child: Text('ts_eod_boxes'.tr(),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BoColors.text)),
+                    ),
+                    TsStepper(value: n, min: 1, onChanged: (v) => setS(() => n = v)),
+                  ]),
+                  const SizedBox(height: 14),
+                  Text('ts_eod_original_price'.tr(),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: origCtl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) {
+                      final o = parseMoney(origCtl.text);
+                      if (pct > 0 && pct < 100 && o > 0) {
+                        setS(() => priceCtl.text = (o * (1 - pct / 100)).toStringAsFixed(2));
+                      } else {
+                        syncPctFromPrices(setS);
+                      }
+                    },
+                    decoration: tsInputDecoration('12.00').copyWith(prefixText: '€ '),
+                  ),
+                  const SizedBox(height: 14),
+                  Text('ts_eod_discount'.tr(),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final d in const [30, 50, 60, 70, 100])
+                      BoChip(
+                        label: d == 100 ? 'ts_eod_free'.tr() : '-$d%',
+                        selected: pct == d,
+                        onTap: () => applyDiscount(d, setS),
+                      ),
+                  ]),
+                  const SizedBox(height: 14),
+                  Text('ts_eod_box_price'.tr(),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: priceCtl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => syncPctFromPrices(setS),
+                    decoration: tsInputDecoration('ts_eod_price_hint'.tr()).copyWith(prefixText: '€ '),
+                  ),
+                  const SizedBox(height: 14),
+                  // Live preview card
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: BoColors.discTint,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: BoColors.discBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('ts_eod_preview'.tr(),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BoColors.muted)),
+                        const SizedBox(height: 6),
+                        Row(children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: pr <= 0 ? TsColors.amber : BoColors.green,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              pr <= 0 ? 'ts_eod_free'.tr() : '-$pct%',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                color: pr <= 0 ? BoColors.green : BoColors.bg,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          if (orig > 0 && orig > pr) ...[
+                            Text(
+                              eur(ctx, orig),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: BoColors.muted,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            pr > 0 ? eur(ctx, pr) : 'ts_eod_free'.tr(),
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BoColors.text),
+                          ),
+                          if (savings > 0) ...[
+                            const Spacer(),
+                            Text(
+                              'ts_eod_save_amount'.tr(args: [eur(ctx, savings)]),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: TsColors.openGreen,
+                              ),
+                            ),
+                          ],
+                        ]),
+                        const SizedBox(height: 4),
+                        Text(
+                          'ts_eod_pickup_window'.tr(args: [f, t, '$n']),
+                          style: const TextStyle(fontSize: 12, color: BoColors.muted),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TsOutlineButton(
-                      label: '${'ts_to'.tr()} $t',
-                      icon: Icons.schedule_rounded,
-                      onTap: () async {
-                        final r = await showTimePicker(context: ctx, initialTime: parse(t));
-                        if (r != null) setS(() => t = fmt(r));
-                      },
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 14),
-                Row(children: [
-                  Expanded(
-                    child: Text('ts_eod_boxes'.tr(),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BoColors.text)),
-                  ),
-                  TsStepper(value: n, min: 1, onChanged: (v) => setS(() => n = v)),
-                ]),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: priceCtl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: tsInputDecoration('ts_eod_price_hint'.tr()).copyWith(prefixText: '€ '),
-                ),
-                const SizedBox(height: 16),
-                BoPrimaryButton(label: 'save'.tr(), onPressed: () => Navigator.pop(ctx, true)),
-              ],
+                  const SizedBox(height: 16),
+                  BoPrimaryButton(label: 'ts_eod_save_publish'.tr(), onPressed: () => Navigator.pop(ctx, true)),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
-    final p = double.tryParse(priceCtl.text.replaceAll(',', '.')) ?? 0;
     if (ok == true) {
-      await TasteService.instance.updateMyKitchen({
-        'endOfDayBox': {...box, 'enabled': true, 'from': f, 'to': t, 'boxes': n, 'price': p},
-      });
+      final orig = parseMoney(origCtl.text);
+      final rawPrice = parseMoney(priceCtl.text);
+      final p = orig > 0 && rawPrice > orig ? orig : rawPrice;
+      final finalPct = orig > 0
+          ? (((1 - (p / orig)) * 100).round()).clamp(0, 100)
+          : (p <= 0 ? 100 : pct);
+      await TasteService.instance.saveAndPublishEndOfDayBox(
+        kitchen: kitchen,
+        box: {
+          ...box,
+          'enabled': true,
+          'skipDate': '',
+          'from': f,
+          'to': t,
+          'boxes': n,
+          'originalPrice': orig,
+          'price': p,
+          'discountPercent': finalPct,
+        },
+        title: 'ts_eod_box'.tr(),
+        description: 'ts_eod_listing_desc'.tr(args: [f, t, '$finalPct']),
+      );
+      if (context.mounted) boSnack(context, 'ts_eod_published_msg'.tr(), error: false);
     }
+    origCtl.dispose();
+    priceCtl.dispose();
   }
 
   Future<void> _sharePoster(BuildContext context) async {
