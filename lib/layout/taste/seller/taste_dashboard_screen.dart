@@ -28,6 +28,7 @@ import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
 import 'package:odlua/layout/taste/taste_widgets.dart';
 import 'package:odlua/utils/helpers/qr_link_service.dart';
+import 'package:odlua/utils/notifications/notificaions_services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -78,7 +79,11 @@ class _TasteDashboardScreenState extends State<TasteDashboardScreen> {
     if (newOnes.isEmpty || _alertOpen || !mounted) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
     _alertOpen = true;
-    SystemSound.play(SystemSoundType.alert);
+    NotificationService.instance.playOrderAlert(
+      newOnes.first.id,
+      title: 'ts_new_order'.tr(),
+      body: '${newOnes.first.customerName} · ${eur(context, newOnes.first.total)}',
+    );
     Navigator.push(
       context,
       MaterialPageRoute(

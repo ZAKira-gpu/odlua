@@ -11,6 +11,7 @@ import 'package:odlua/layout/client_orders/client_orders_screen.dart';
 import 'package:odlua/layout/notifications/notifications_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_review_status_screen.dart';
 import 'package:odlua/layout/seller/seller_page/seller_page.dart';
+import 'package:odlua/layout/taste/seller/my_qr_screen.dart';
 import 'package:odlua/layout/follow/follow_list_screen.dart';
 import 'package:odlua/layout/taste/taste_order_status_screen.dart';
 import 'package:odlua/utils/cubit/cubit.dart';
@@ -88,6 +89,22 @@ class DeepLinkHandler {
               builder: (_) =>
                   const FollowListScreen(mode: FollowListMode.followers)));
           return true;
+        case 'new_review':
+        case 'review_thanks':
+        case 'new_dish':
+        case 'end_of_day_box':
+          final sellerId = (data['sellerId'] ?? data['chefId'] ?? '').toString();
+          if (sellerId.isEmpty) return _navigateToNotifications(navigator, data);
+          navigator.push(MaterialPageRoute(builder: (_) => SellerPage(sellerId: sellerId)));
+          return true;
+        case 'qr_ready':
+          navigator.push(MaterialPageRoute(builder: (_) => const MyQrScreen()));
+          return true;
+        case 'custom_dish_request':
+          return _navigateToOrders(navigator, {...data, 'screen': 'chef_order_management'});
+        case 'admin_application':
+        case 'admin_report':
+          return _navigateToNotifications(navigator, data);
         case 'general':
         case 'promo':
         case 'marketing':

@@ -1243,13 +1243,13 @@ exports.sendNewOrderNotification = onDocumentCreated(
           android: {
             priority: "high",
             notification: {
-              channelId: "odlua_channel", // Use the main channel created by the app
-              sound: "default",
+              channelId: "odlua_orders_channel", // Dedicated seller order channel with custom chime
+              sound: "order_alert",
               clickAction: "FLUTTER_NOTIFICATION_CLICK",
               icon: "ic_notification",
               color: "#173B2F",
               tag: `order_${orderId}`,
-              priority: "high",
+              priority: "max",
               visibility: "public",
             },
           },
@@ -1264,10 +1264,11 @@ exports.sendNewOrderNotification = onDocumentCreated(
                   title: title,
                   body: body,
                 },
-                "sound": "default",
+                "sound": "order_alert.wav",
                 "badge": 1,
                 "content-available": 1,
                 "mutable-content": 1,
+                "thread-id": `order_${orderId}`,
               },
             },
           },
@@ -3543,3 +3544,6 @@ exports.onFollowCreated = onDocumentCreated("follows/{id}", async (event) => {
 
 // Seller QR codes, go.odlua.com links and tracking.
 Object.assign(exports, require("./qr/functions"));
+
+// Comprehensive push notifications (reviews, applications, approvals, QR ready, EOD box, dishes, reports).
+Object.assign(exports, require("./notifications"));

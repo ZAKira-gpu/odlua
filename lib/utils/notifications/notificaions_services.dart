@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -49,6 +50,15 @@ class NotificationService {
   static const String _channelName = 'Odlua Notifications';
   static const String _channelDescription =
       'Notifications for orders, reservations, and messages';
+
+  // Dedicated channel for incoming seller orders with the custom chime sound.
+  // Must be a new channel ID because Android caches sound per channel forever.
+  static const String orderChannelId = 'odlua_orders_channel';
+  static const String _orderChannelName = 'New Orders';
+  static const String _orderChannelDescription =
+      'Loud alert with special sound when a seller receives a new order';
+  static const String _orderSoundAndroid = 'order_alert';
+  static const String _orderSoundIos = 'order_alert.wav';
 
   // ✅ UPDATED WITH YOUR ACTUAL CLOUD FUNCTION URL
   static const String _cloudFunctionUrl =
@@ -280,6 +290,18 @@ class NotificationService {
               AndroidFlutterLocalNotificationsPlugin>();
       if (androidPlugin != null) {
         await androidPlugin.createNotificationChannel(channel);
+        final orderChannel = AndroidNotificationChannel(
+          orderChannelId,
+          _orderChannelName,
+          description: _orderChannelDescription,
+          importance: Importance.max,
+          playSound: true,
+          sound: const RawResourceAndroidNotificationSound(_orderSoundAndroid),
+          enableVibration: true,
+          vibrationPattern: Int64List.fromList([0, 350, 120, 350, 120, 500]),
+          showBadge: true,
+        );
+        await androidPlugin.createNotificationChannel(orderChannel);
       }
     }
   }
@@ -341,6 +363,16 @@ class NotificationService {
         if (enableForegroundNotification) {
           // Show elegant in-app banner instead of system notification
           _showInAppNotificationBanner(message);
+          // Also play the special order alert chime in foreground for sellers
+          final msgType = message.data['type']?.toString() ?? '';
+          if (msgType == 'order_created' || msgType == 'new_order') {
+            final oid = message.data['orderId']?.toString() ?? message.messageId ?? '';
+            if (oid.isNotEmpty) {
+              playOrderAlert(oid,
+                  title: message.notification?.title ?? message.data['title']?.toString(),
+                  body: message.notification?.body ?? message.data['body']?.toString());
+            }
+          }
           // Also store in notification inbox
           _storeRemoteNotificationInInbox(message);
         }
@@ -624,15 +656,26 @@ class NotificationService {
         return;
       }
 
+      final effectiveChannel = channelId ??
+          ((payload?['type'] == 'order_created' || payload?['type'] == 'new_order')
+              ? orderChannelId
+              : _channelId);
+      final isOrderAlert = effectiveChannel == orderChannelId;
+
       final AndroidNotificationDetails androidDetails =
           AndroidNotificationDetails(
-        channelId ?? _channelId,
-        channelId ?? _channelName,
-        channelDescription: _channelDescription,
-        importance: Importance.high,
-        priority: Priority.high,
+        effectiveChannel,
+        isOrderAlert ? _orderChannelName : _channelName,
+        channelDescription: isOrderAlert ? _orderChannelDescription : _channelDescription,
+        importance: isOrderAlert ? Importance.max : Importance.high,
+        priority: isOrderAlert ? Priority.max : Priority.high,
         playSound: true,
+        sound: isOrderAlert
+            ? const RawResourceAndroidNotificationSound(_orderSoundAndroid)
+            : null,
         enableVibration: true,
+        vibrationPattern:
+            isOrderAlert ? Int64List.fromList([0, 350, 120, 350, 120, 500]) : null,
         showWhen: true,
         autoCancel: true,
         icon: '@drawable/ic_notification',
@@ -640,10 +683,11 @@ class NotificationService {
         styleInformation: BigTextStyleInformation(body),
       );
 
-      const DarwinNotificationDetails iosDetails = DarwinNotificationDetails(
+      final DarwinNotificationDetails iosDetails = DarwinNotificationDetails(
         presentAlert: true,
         presentBadge: true,
         presentSound: true,
+        sound: isOrderAlert ? _orderSoundIos : null,
         badgeNumber: 1,
       );
 
@@ -673,6 +717,46 @@ class NotificationService {
       DebugHelper.logSuccess(' Local notification shown: $title');
     } catch (e) {
       DebugHelper.logError(' Error showing local notification: $e');
+    }
+  }
+
+  /// Plays the special seller order-received chime once per [orderId].
+  Future<void> playOrderAlert(String orderId, {String? title, String? body}) async {
+    if (_isDuplicate('order_chime:$orderId', windowSeconds: 30)) return;
+    try {
+      final androidDetails = AndroidNotificationDetails(
+        orderChannelId,
+        _orderChannelName,
+        channelDescription: _orderChannelDescription,
+        importance: Importance.max,
+        priority: Priority.max,
+        playSound: true,
+        sound: const RawResourceAndroidNotificationSound(_orderSoundAndroid),
+        enableVibration: true,
+        vibrationPattern: Int64List.fromList([0, 350, 120, 350, 120, 500]),
+        icon: '@drawable/ic_notification',
+        color: const Color(0xFF173B2F),
+        tag: 'order_$orderId',
+      );
+      const iosDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+        sound: _orderSoundIos,
+      );
+      await _localNotifications.show(
+        orderId.hashCode & 0x7fffffff,
+        title ?? 'New order!',
+        body ?? 'Tap to accept or decline.',
+        NotificationDetails(android: androidDetails, iOS: iosDetails),
+        payload: jsonEncode({
+          'type': 'order_created',
+          'orderId': orderId,
+          'screen': 'chef_order_management',
+        }),
+      );
+    } catch (e) {
+      DebugHelper.logError('Error playing order alert: $e');
     }
   }
 
