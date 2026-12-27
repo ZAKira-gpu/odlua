@@ -6,7 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dart';
-import 'package:odlua/layout/seller/chef_dashboard/chef_dashboard_screen.dart';
+import 'package:odlua/layout/taste/seller/taste_dashboard_screen.dart';
 import 'package:odlua/layout/client_orders/client_orders_screen.dart';
 import 'package:odlua/layout/notifications/notifications_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_review_status_screen.dart';
@@ -179,7 +179,7 @@ class DeepLinkHandler {
       } catch (_) {}
       navigator.push(
         MaterialPageRoute(
-          builder: (_) => const ChefDashboardScreen(),
+          builder: (_) => const TasteDashboardScreen(),
         ),
       );
       DebugHelper.logSuccess('✅ Navigated to chef dashboard');

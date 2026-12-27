@@ -14,7 +14,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/dishes/dishes_screen/dishes_screens.dart';
-import 'package:odlua/layout/seller/chef_dashboard/chef_dashboard_screen.dart';
 import 'package:odlua/layout/taste/seller/taste_dashboard_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/activity/user_activity_screen.dart';
@@ -27,10 +26,29 @@ import '../helpers/cache_helper.dart';
 
 class OdluaCubit extends Cubit<OdluaStates> {
   OdluaCubit() : super(OdluaInitialState()) {
-    // Load cached seller flag if available
+    // Load cached seller role fields if available so approved sellers open
+    // directly on the business dashboard instead of the old one.
     final cachedSeller = CacheHelper.getBoolean(key: 'isSeller');
     if (cachedSeller != null) {
-      userModel = UserModel(businessApproved: cachedSeller);
+      userModel = UserModel(
+        businessApproved: cachedSeller,
+        businessPillar: CacheHelper.getData(key: 'businessPillar')?.toString(),
+        businessType: CacheHelper.getData(key: 'businessType')?.toString(),
+      );
+    }
+  }
+
+  Future<void> _cacheSellerRole(UserModel? u) async {
+    await CacheHelper.putBoolean(key: 'isSeller', value: u?.isSeller ?? false);
+    if (u != null && (u.businessPillar ?? '').isNotEmpty) {
+      await CacheHelper.saveData(key: 'businessPillar', value: u.businessPillar);
+    } else {
+      await CacheHelper.removeData(key: 'businessPillar');
+    }
+    if (u != null && (u.businessType ?? '').isNotEmpty) {
+      await CacheHelper.saveData(key: 'businessType', value: u.businessType);
+    } else {
+      await CacheHelper.removeData(key: 'businessType');
     }
   }
   static OdluaCubit get(context) => BlocProvider.of(context);
@@ -63,7 +81,7 @@ class OdluaCubit extends Cubit<OdluaStates> {
           old.businessType != next.businessType;
       if (!roleChanged) return;
       userModel = next;
-      CacheHelper.putBoolean(key: 'isSeller', value: next.isSeller);
+      _cacheSellerRole(next);
       emit(OdluaGetUserSuccessState());
     }, onError: (e) => DebugHelper.logError('User watch failed: $e'));
   }
@@ -166,11 +184,9 @@ class OdluaCubit extends Cubit<OdluaStates> {
         const HomeScreen(),
         const DishesScreen(),
         const AddDishesScreen(),
-        isTasteSeller
+        isSeller
             ? const TasteDashboardScreen()
-            : isSeller
-                ? const ChefDashboardScreen()
-                : const UserActivityScreen(),
+            : const UserActivityScreen(),
         const ProfileScreen(),
       ];
 
@@ -226,9 +242,8 @@ class OdluaCubit extends Cubit<OdluaStates> {
         if (value.exists && value.data() != null) {
           userModel = UserModel.fromJson(value.data()!);
 
-          // Cache the seller flag after successful load
-          await CacheHelper.putBoolean(
-              key: 'isSeller', value: userModel?.isSeller ?? false);
+          // Cache the seller role fields after successful load
+          await _cacheSellerRole(userModel);
 
           emit(OdluaGetUserSuccessState());
           _watchUser(user.uid);

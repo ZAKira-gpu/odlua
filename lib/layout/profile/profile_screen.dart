@@ -26,6 +26,7 @@ import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
 import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
+import 'package:odlua/utils/helpers/cache_helper.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
 import 'package:odlua/utils/services/thanks_service.dart';
@@ -88,6 +89,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _signOut() async {
     await ChatRepository().updatePresence(false);
+    await CacheHelper.removeData(key: 'isSeller');
+    await CacheHelper.removeData(key: 'businessPillar');
+    await CacheHelper.removeData(key: 'businessType');
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
