@@ -474,27 +474,6 @@ class _DishesScreenState extends State<DishesScreen> {
                       color: isSelected ? creamColor : textPrimary,
                     ),
                   ),
-                  if (id == 'taste' || id == 'discover') ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? creamColor.withValues(alpha: 0.25)
-                            : dotColor.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        'soon'.tr(),
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: isSelected ? creamColor : dotColor,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),

@@ -2636,5 +2636,6 @@
   "st_no_data": "Noch keine abgeschlossenen Bestellungen in diesem Zeitraum.",
   "st_growth": "Wachstum & Reichweite",
   "st_reviews": "Bewertungen",
-  "st_followers": "Follower"
+  "st_followers": "Follower",
+  "qr_downloaded": "Datei gespeichert"
 }

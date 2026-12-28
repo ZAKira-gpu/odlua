@@ -2636,5 +2636,6 @@
   "st_no_data": "No completed orders in this period yet.",
   "st_growth": "Growth & Reach",
   "st_reviews": "Reviews",
-  "st_followers": "Followers"
+  "st_followers": "Followers",
+  "qr_downloaded": "File saved"
 }

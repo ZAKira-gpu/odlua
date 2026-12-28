@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -77,23 +78,48 @@ class _MyQrScreenState extends State<MyQrScreen> {
     if (mounted) boSnack(context, 'qr_saved'.tr(), error: false);
   }
 
-  Future<File?> _download(String url, String name) async {
+  Future<Uint8List?> _fetchBytes(String url) async {
     final res = await http.get(Uri.parse(url));
     if (res.statusCode != 200) return null;
-    final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/$name');
-    await f.writeAsBytes(res.bodyBytes);
-    return f;
+    return res.bodyBytes;
+  }
+
+  Future<void> _saveFile(String key, String url, String fileName, String ext) async {
+    if (_busy.isNotEmpty) return;
+    setState(() => _busy = key);
+    try {
+      final bytes = await _fetchBytes(url);
+      if (bytes == null) throw StateError('download');
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: fileName,
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: [ext],
+        bytes: bytes,
+      );
+      if (savedPath != null && mounted) {
+        boSnack(context, 'qr_downloaded'.tr(), error: false);
+      }
+    } catch (e) {
+      debugPrint('QR save failed: $e');
+      if (mounted) boSnack(context, 'ts_action_failed'.tr());
+    } finally {
+      if (mounted) setState(() => _busy = '');
+    }
   }
 
   Future<void> _shareFile(String key, String url, String fileName, String mime, String text) async {
     if (_busy.isNotEmpty) return;
     setState(() => _busy = key);
     try {
-      final f = await _download(url, fileName);
-      if (f == null) throw StateError('download');
+      final bytes = await _fetchBytes(url);
+      if (bytes == null) throw StateError('download');
+      final dir = await getTemporaryDirectory();
+      final f = File('${dir.path}/$fileName');
+      await f.writeAsBytes(bytes);
       await Share.shareXFiles([XFile(f.path, mimeType: mime)], text: text);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('QR share failed: $e');
       if (mounted) boSnack(context, 'ts_action_failed'.tr());
     } finally {
       if (mounted) setState(() => _busy = '');
@@ -300,38 +326,67 @@ class _MyQrScreenState extends State<MyQrScreen> {
   Widget _action(String key, IconData icon, String label, dynamic url, String file, String mime, String name,
       String link) {
     final u = (url ?? '').toString();
-    final busy = _busy == key;
+    final isPdf = mime == 'application/pdf';
+    final ext = isPdf ? 'pdf' : 'png';
+    final shareText = '${'bo_share_text'.tr(args: [name])}\n$link';
+    final busyPrimary = _busy == key;
+    final busyAlt = _busy == '${key}_alt';
+    final busy = busyPrimary || busyAlt;
+    void onPrimary() => isPdf ? _saveFile(key, u, file, ext) : _shareFile(key, u, file, mime, shareText);
+    void onAlt() => isPdf ? _shareFile('${key}_alt', u, file, mime, shareText) : _saveFile('${key}_alt', u, file, ext);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: BoColors.bg,
         borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: u.isEmpty ? null : () => _shareFile(key, u, file, mime, '${'bo_share_text'.tr(args: [name])}\n$link'),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(children: [
-                Icon(icon, color: u.isEmpty ? BoColors.muted : BoColors.green),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(label,
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: u.isEmpty ? BoColors.muted : BoColors.text)),
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(14)).resolve(Directionality.of(context)),
+                onTap: u.isEmpty || busy ? null : onPrimary,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 6, 10),
+                    child: Row(children: [
+                      Icon(icon, color: u.isEmpty ? BoColors.muted : BoColors.green),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(label,
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: u.isEmpty ? BoColors.muted : BoColors.text)),
+                      ),
+                      if (busyPrimary)
+                        const SizedBox(
+                            width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: BoColors.green))
+                      else
+                        Icon(isPdf ? Icons.download_rounded : Icons.ios_share_rounded,
+                            size: 20, color: u.isEmpty ? BoColors.muted : BoColors.green),
+                    ]),
+                  ),
                 ),
-                if (busy)
-                  const SizedBox(
-                      width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: BoColors.green))
-                else
-                  Icon(mime == 'application/pdf' ? Icons.download_rounded : Icons.ios_share_rounded,
-                      size: 20, color: u.isEmpty ? BoColors.muted : BoColors.green),
-              ]),
+              ),
             ),
-          ),
+            Container(width: 1, height: 28, color: BoColors.border),
+            InkWell(
+              borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(14)).resolve(Directionality.of(context)),
+              onTap: u.isEmpty || busy ? null : onAlt,
+              child: SizedBox(
+                width: 48,
+                height: 52,
+                child: Center(
+                  child: busyAlt
+                      ? const SizedBox(
+                          width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: BoColors.green))
+                      : Icon(isPdf ? Icons.ios_share_rounded : Icons.download_rounded,
+                          size: 20, color: u.isEmpty ? BoColors.muted : BoColors.green),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -2636,5 +2636,6 @@
   "st_no_data": "Aucune commande terminée sur cette période.",
   "st_growth": "Croissance et portée",
   "st_reviews": "Avis",
-  "st_followers": "Abonnés"
+  "st_followers": "Abonnés",
+  "qr_downloaded": "Fichier enregistré"
 }

@@ -94,7 +94,7 @@ class CategoriesHubWidget extends StatelessWidget {
                   shapeColor: const Color(0xFFEFCBB2),
                   iconBoxColor: chipTaste, // #F6DCCB
                   accentColor: secondaryColor, // #D9845B
-                  isComingSoon: true,
+                  isComingSoon: false,
                   onTap: () => _openCategory(context, 'taste'),
                 ),
               ),
@@ -118,7 +118,7 @@ class CategoriesHubWidget extends StatelessWidget {
                   shapeColor: const Color(0xFFCCDBBE),
                   iconBoxColor: chipDisc, // #DCE7D1
                   accentColor: discoveryColor, // #6E9A5A
-                  isComingSoon: true,
+                  isComingSoon: false,
                   onTap: () => _openCategory(context, 'discover'),
                 ),
               ),
