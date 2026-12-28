@@ -2642,5 +2642,7 @@
   "st_growth": "النمو والانتشار",
   "st_reviews": "التقييمات",
   "st_followers": "المتابعون",
-  "qr_downloaded": "تم حفظ الملف"
+  "qr_downloaded": "تم حفظ الملف",
+  "ts_st_pending_sub_biz": "بانتظار تأكيد البائع لطلبك.",
+  "ts_waiting_confirm": "بانتظار التأكيد"
 }

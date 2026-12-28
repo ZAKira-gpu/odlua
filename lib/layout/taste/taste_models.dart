@@ -618,9 +618,9 @@ class TasteOrder {
   DateTime? get acceptDeadline =>
       createdAt?.add(const Duration(minutes: kAcceptWindowMinutes));
 
-  /// Pending but the kitchen did not answer in time.
+  /// Pending but the kitchen did not answer in time (Taste only; Discover has no accept window).
   bool get isExpired {
-    if (status != TasteOrderStatus.pending) return false;
+    if (isDiscover || status != TasteOrderStatus.pending) return false;
     final d = acceptDeadline;
     return d != null && DateTime.now().isAfter(d);
   }

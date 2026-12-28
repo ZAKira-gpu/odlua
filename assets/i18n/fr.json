@@ -2637,5 +2637,7 @@
   "st_growth": "Croissance et portée",
   "st_reviews": "Avis",
   "st_followers": "Abonnés",
-  "qr_downloaded": "Fichier enregistré"
+  "qr_downloaded": "Fichier enregistré",
+  "ts_st_pending_sub_biz": "En attente de la confirmation du vendeur.",
+  "ts_waiting_confirm": "En attente de confirmation"
 }

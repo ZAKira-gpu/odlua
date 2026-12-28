@@ -314,8 +314,12 @@ class _OrderCard extends StatelessWidget {
     final isNew = o.status == TasteOrderStatus.pending && !o.isExpired;
     String line2;
     if (isNew) {
-      final left = o.acceptDeadline?.difference(DateTime.now()).inMinutes ?? kAcceptWindowMinutes;
-      line2 = 'ts_accept_within'.tr(args: ['${left.clamp(0, kAcceptWindowMinutes)}']);
+      if (o.isDiscover || kitchen.isDiscover) {
+        line2 = 'ts_waiting_confirm'.tr();
+      } else {
+        final left = o.acceptDeadline?.difference(DateTime.now()).inMinutes ?? kAcceptWindowMinutes;
+        line2 = 'ts_accept_within'.tr(args: ['${left.clamp(0, kAcceptWindowMinutes)}']);
+      }
     } else if (o.status == TasteOrderStatus.accepted || o.status == TasteOrderStatus.preparing) {
       line2 = 'ts_ready_at'.tr(args: [hhmm(o.readyAt)]);
     } else if (o.status == TasteOrderStatus.ready) {

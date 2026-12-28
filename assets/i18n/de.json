@@ -2637,5 +2637,7 @@
   "st_growth": "Wachstum & Reichweite",
   "st_reviews": "Bewertungen",
   "st_followers": "Follower",
-  "qr_downloaded": "Datei gespeichert"
+  "qr_downloaded": "Datei gespeichert",
+  "ts_st_pending_sub_biz": "Wartet auf die Bestätigung des Verkäufers.",
+  "ts_waiting_confirm": "Wartet auf Bestätigung"
 }

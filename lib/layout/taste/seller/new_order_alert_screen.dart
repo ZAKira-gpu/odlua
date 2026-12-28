@@ -33,13 +33,15 @@ class _NewOrderAlertScreenState extends State<NewOrderAlertScreen> {
     super.initState();
     _mins = _choices.reduce((a, b) => (a - widget.defaultMinutes).abs() <= (b - widget.defaultMinutes).abs() ? a : b);
     HapticFeedback.heavyImpact();
-    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      setState(() {});
-      if (_left == Duration.zero) {
-        _tick?.cancel();
-      }
-    });
+    if (!widget.order.isDiscover) {
+      _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() {});
+        if (_left == Duration.zero) {
+          _tick?.cancel();
+        }
+      });
+    }
   }
 
   @override
@@ -87,8 +89,9 @@ class _NewOrderAlertScreenState extends State<NewOrderAlertScreen> {
   @override
   Widget build(BuildContext context) {
     final o = widget.order;
+    final hasTimer = !o.isDiscover;
     final left = _left;
-    final expired = left == Duration.zero;
+    final expired = hasTimer && left == Duration.zero;
     final mm = left.inMinutes.toString();
     final ss = (left.inSeconds % 60).toString().padLeft(2, '0');
     final progress = left.inSeconds / (kAcceptWindowMinutes * 60);
@@ -122,36 +125,38 @@ class _NewOrderAlertScreenState extends State<NewOrderAlertScreen> {
                       style: const TextStyle(
                           fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: TsColors.amber)),
                   const SizedBox(height: 16),
-                  Center(
-                    child: SizedBox(
-                      width: 140,
-                      height: 140,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CircularProgressIndicator(
-                            value: progress.clamp(0, 1),
-                            strokeWidth: 8,
-                            backgroundColor: Colors.white12,
-                            color: TsColors.amber,
-                          ),
-                          Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('$mm:$ss',
-                                    style: const TextStyle(
-                                        fontSize: 34, fontWeight: FontWeight.w800, color: Colors.white)),
-                                Text(expired ? 'ts_expired'.tr() : 'ts_to_accept'.tr(),
-                                    style: const TextStyle(fontSize: 13, color: Colors.white70)),
-                              ],
+                  if (hasTimer) ...[
+                    Center(
+                      child: SizedBox(
+                        width: 140,
+                        height: 140,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            CircularProgressIndicator(
+                              value: progress.clamp(0, 1),
+                              strokeWidth: 8,
+                              backgroundColor: Colors.white12,
+                              color: TsColors.amber,
                             ),
-                          ),
-                        ],
+                            Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text('$mm:$ss',
+                                      style: const TextStyle(
+                                          fontSize: 34, fontWeight: FontWeight.w800, color: Colors.white)),
+                                  Text(expired ? 'ts_expired'.tr() : 'ts_to_accept'.tr(),
+                                      style: const TextStyle(fontSize: 13, color: Colors.white70)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
+                  ],
                   Text('${o.customerName} · ${o.numberLabel}',
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white)),

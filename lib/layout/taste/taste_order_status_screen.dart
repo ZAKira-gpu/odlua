@@ -69,7 +69,7 @@ class _TasteOrderStatusScreenState extends State<TasteOrderStatusScreen> {
       _ when o.isExpired => ('ts_st_expired'.tr(args: [o.kitchenName]), bizKey('ts_st_expired_sub', o.isDiscover).tr(), '⌛'),
       TasteOrderStatus.pending => (
           'ts_st_pending'.tr(args: [o.kitchenName]),
-          'ts_st_pending_sub'.tr(args: [hhmm(o.acceptDeadline)]),
+          o.isDiscover ? 'ts_st_pending_sub_biz'.tr() : 'ts_st_pending_sub'.tr(args: [hhmm(o.acceptDeadline)]),
           '🧾'
         ),
       TasteOrderStatus.accepted => (

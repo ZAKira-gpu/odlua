@@ -2637,5 +2637,7 @@
   "st_growth": "Growth & Reach",
   "st_reviews": "Reviews",
   "st_followers": "Followers",
-  "qr_downloaded": "File saved"
+  "qr_downloaded": "File saved",
+  "ts_st_pending_sub_biz": "Waiting for the seller to confirm your order.",
+  "ts_waiting_confirm": "Waiting for confirmation"
 }
