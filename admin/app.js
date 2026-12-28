@@ -376,7 +376,7 @@ async function viewSellers() {
     <button class="btn sm" id="sExp">Export contacts</button>`;
   const go = () => { sellerSearch = $('sq').value.trim(); route(); };
   $('sgo').onclick = go;
-  $('sq').onkeydown = (e) => e.key === 'Enter' && go();
+  $('sq').onkeydown = (e) => { if (e.key === 'Enter') go(); };
   if ($('sclr')) $('sclr').onclick = () => { sellerSearch = ''; route(); };
   $('sExp').onclick = () => openExportContacts('sellers');
   const head = ['Business', 'Type', 'Store', 'Verified', 'Since', ''];
@@ -466,7 +466,7 @@ async function viewUsers() {
   $('uExp').onclick = () => openExportContacts('all');
   $('uroles').onclick = () => normalizeRoles($('uroles'));
   $('ugo').onclick = go;
-  $('uq').onkeydown = (e) => e.key === 'Enter' && go();
+  $('uq').onkeydown = (e) => { if (e.key === 'Enter') go(); };
   if ($('uclr')) $('uclr').onclick = () => { userSearch = ''; route(); };
 
   const head = ['User', 'Phone', 'Role', 'Status', ''];
@@ -921,7 +921,7 @@ async function viewDishes() {
     ${dishSeller ? `<button class="btn sm" id="dclr">✕</button>` : ''}`;
   const go = () => { dishSeller = $('dq').value.trim(); route(); };
   $('dgo').onclick = go;
-  $('dq').onkeydown = (e) => e.key === 'Enter' && go();
+  $('dq').onkeydown = (e) => { if (e.key === 'Enter') go(); };
   if ($('dclr')) $('dclr').onclick = () => { dishSeller = ''; route(); };
   const head = ['', 'Dish', 'Seller', 'Price', 'Visible', ''];
   const row = (d) => {
