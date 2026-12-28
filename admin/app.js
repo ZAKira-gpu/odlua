@@ -324,22 +324,86 @@ async function openApplication(d) {
 }
 
 // ══ Sellers ══════════════════════════════════════════════════
+let sellerSearch = '';
+let _usersCache = null;
+let _usersCacheAt = 0;
+
+async function fetchAllDocs(colName, filterQuery = []) {
+  const all = [];
+  let last = null;
+  for (;;) {
+    const snap = await getDocs(query(collection(db, colName), ...filterQuery, ...(last ? [startAfter(last)] : []), limit(400)));
+    if (snap.empty) break;
+    snap.forEach((d) => all.push(d));
+    last = snap.docs[snap.docs.length - 1];
+    if (snap.size < 400) break;
+  }
+  return all;
+}
+
+async function fetchAllUsers(force = false) {
+  if (!force && _usersCache && Date.now() - _usersCacheAt < 60000) return _usersCache;
+  const all = await fetchAllDocs('users');
+  _usersCache = all;
+  _usersCacheAt = Date.now();
+  return all;
+}
+
+function matchesUserQuery(docSnap, rawQ) {
+  const q = rawQ.trim().toLowerCase();
+  if (!q) return true;
+  const qDigits = q.replace(/[\s\-()]/g, '');
+  const u = docSnap.data() || {};
+  const haystack = [
+    docSnap.id,
+    u.name, u.displayName, u.firstName, u.lastName, u.username,
+    u.businessName, u.ownerName, u.chefName,
+    u.email, u.phone, u.publicPhone, u.qrSlug,
+    u.pickupAddress && u.pickupAddress.city,
+  ].filter(Boolean).map((x) => String(x).toLowerCase());
+  if (haystack.some((h) => h.includes(q))) return true;
+  if (qDigits.length >= 3) {
+    const phoneDigits = [u.phone, u.publicPhone].filter(Boolean).map((x) => String(x).replace(/[\s\-()]/g, '').toLowerCase());
+    if (phoneDigits.some((p) => p.includes(qDigits))) return true;
+  }
+  return false;
+}
+
 async function viewSellers() {
-  $('toolbar').innerHTML = `<button class="btn sm" id="sExp">Export contacts</button>`;
+  $('toolbar').innerHTML = `<input id="sq" placeholder="Search business, owner, email or phone" value="${esc(sellerSearch)}" style="width:260px" />
+    <button class="btn sm" id="sgo">Search</button>
+    ${sellerSearch ? `<button class="btn sm" id="sclr">✕</button>` : ''}
+    <button class="btn sm" id="sExp">Export contacts</button>`;
+  const go = () => { sellerSearch = $('sq').value.trim(); route(); };
+  $('sgo').onclick = go;
+  $('sq').onkeydown = (e) => e.key === 'Enter' && go();
+  if ($('sclr')) $('sclr').onclick = () => { sellerSearch = ''; route(); };
   $('sExp').onclick = () => openExportContacts('sellers');
+  const head = ['Business', 'Type', 'Store', 'Verified', 'Since', ''];
+  const row = (d) => {
+    const u = d.data();
+    return `<tr class="row" data-id="${d.id}">
+      <td>${avatar(u.image || u.profileImage, u.businessName)} <b>${esc(u.businessName || u.name)}</b><div class="sub">${esc(u.email || u.phone || '')}</div></td>
+      <td>${esc(u.businessPillar || '')} · ${esc((u.businessType || '').replace(/_/g, ' '))}</td>
+      <td>${u.isBlocked ? pill('blocked') : pill(u.storeStatus || 'open')}</td>
+      <td>${u.isVerified ? '✓' : '—'}</td>
+      <td>${fmtDate(u.businessApprovedAt)}</td>
+      <td><div class="actions">${sellerButtons(d.id, u)}</div></td></tr>`;
+  };
+  if (sellerSearch) {
+    $('view').innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody id="tb"><tr><td colspan="6" class="empty">Searching…</td></tr></tbody></table>`;
+    const all = await fetchAllUsers();
+    const matches = all.filter((d) => d.data()?.businessApproved === true && matchesUserQuery(d, sellerSearch));
+    const tb = $('tb');
+    tb.innerHTML = matches.length ? matches.map(row).join('') : `<tr><td colspan="6" class="empty">No sellers matching "${esc(sellerSearch)}".</td></tr>`;
+    tb.onclick = (e) => { if (e.target.closest('button, a, input, select')) return; const tr = e.target.closest('tr[data-id]'); if (tr) openUser(tr.dataset.id); };
+    wireSellerButtons(tb);
+    return;
+  }
   await pagedTable({
-    head: ['Business', 'Type', 'Store', 'Verified', 'Since', ''],
+    head,
     build: (last) => query(collection(db, 'users'), where('businessApproved', '==', true), ...(last ? [startAfter(last)] : []), limit(PAGE)),
-    row: (d) => {
-      const u = d.data();
-      return `<tr class="row" data-id="${d.id}">
-        <td>${avatar(u.image || u.profileImage, u.businessName)} <b>${esc(u.businessName || u.name)}</b><div class="sub">${esc(u.email || u.phone || '')}</div></td>
-        <td>${esc(u.businessPillar || '')} · ${esc((u.businessType || '').replace(/_/g, ' '))}</td>
-        <td>${u.isBlocked ? pill('blocked') : pill(u.storeStatus || 'open')}</td>
-        <td>${u.isVerified ? '✓' : '—'}</td>
-        <td>${fmtDate(u.businessApprovedAt)}</td>
-        <td><div class="actions">${sellerButtons(d.id, u)}</div></td></tr>`;
-    },
+    row,
     onOpen: (d) => openUser(d.id),
     emptyText: 'No approved sellers yet.',
   }).then(({ tb }) => wireSellerButtons(tb));
@@ -358,6 +422,7 @@ function wireSellerButtons(root) {
       const v = b.dataset.v === '1';
       if (await run(b, async () => {
         await updateDoc(doc(db, 'users', id), { isVerified: v, updatedAt: serverTimestamp() });
+        _usersCache = null;
         await logAction(v ? 'verify_seller' : 'unverify_seller', id);
       }, v ? 'Verified' : 'Verification removed')) route();
     }
@@ -365,6 +430,7 @@ function wireSellerButtons(root) {
       const v = b.dataset.v;
       if (await run(b, async () => {
         await updateDoc(doc(db, 'users', id), { storeStatus: v, acceptingOrders: v === 'open', updatedAt: serverTimestamp() });
+        _usersCache = null;
         await logAction(v === 'paused' ? 'pause_store' : 'reopen_store', id);
       }, v === 'paused' ? 'Store paused' : 'Store reopened')) route();
     }
@@ -380,6 +446,7 @@ function wireSellerButtons(root) {
           updatedAt: serverTimestamp(),
         });
         await logAction('reject_application', id, { business: b.dataset.name, reason: reason.trim(), from: 'sellers' });
+        _usersCache = null;
       }, 'Declined')) route();
     }
   });
@@ -390,8 +457,9 @@ let userSearch = '';
 async function viewUsers() {
   $('toolbar').innerHTML = `<button class="btn primary sm" id="uNew">+ Create user</button>
     <button class="btn sm" id="uExp">Export contacts</button>
-    <input id="uq" placeholder="Search email, phone or exact name" value="${esc(userSearch)}" style="width:240px" />
+    <input id="uq" placeholder="Search name, business, email, phone or ID" value="${esc(userSearch)}" style="width:270px" />
     <button class="btn sm" id="ugo">Search</button>
+    ${userSearch ? `<button class="btn sm" id="uclr">✕</button>` : ''}
     <button class="btn sm" id="uroles" title="Set userType to customer / seller and remove old chef fields">Clean up roles</button>`;
   const go = () => { userSearch = $('uq').value.trim(); route(); };
   $('uNew').onclick = openCreateUser;
@@ -399,34 +467,31 @@ async function viewUsers() {
   $('uroles').onclick = () => normalizeRoles($('uroles'));
   $('ugo').onclick = go;
   $('uq').onkeydown = (e) => e.key === 'Enter' && go();
+  if ($('uclr')) $('uclr').onclick = () => { userSearch = ''; route(); };
 
   const head = ['User', 'Phone', 'Role', 'Status', ''];
   const row = (d) => {
     const u = d.data();
     const role = u.businessApproved ? `seller · ${u.businessPillar || 'taste'}` : 'customer';
+    const label = u.businessName && u.businessApproved ? u.businessName : (u.name || '—');
     return `<tr class="row" data-id="${d.id}">
-      <td>${avatar(u.image || u.profileImage, u.name)} <b>${esc(u.name || '—')}</b><div class="sub">${esc(u.email || '')}</div></td>
-      <td>${esc(u.phone || '')}</td><td>${pill(role === 'customer' ? 'draft' : 'approved', role)}</td>
+      <td>${avatar(u.image || u.profileImage, label)} <b>${esc(label)}</b><div class="sub">${esc(u.email || '')}</div></td>
+      <td>${esc(u.phone || u.publicPhone || '')}</td><td>${pill(role === 'customer' ? 'draft' : 'approved', role)}</td>
       <td>${u.isBlocked ? pill('blocked') : pill('active')}</td>
       <td><button class="btn sm ${u.isBlocked ? '' : 'danger'}" data-block="${d.id}" data-v="${u.isBlocked ? 0 : 1}">${u.isBlocked ? 'Unblock' : 'Block'}</button></td></tr>`;
   };
+  let tb;
   if (userSearch) {
-    // Firestore has no full-text search: try exact matches on the common fields.
-    const q = userSearch;
-    const tries = [['email', q.toLowerCase()], ['email', q], ['phone', q], ['name', q]];
-    const found = new Map();
-    for (const [f, v] of tries) {
-      (await getDocs(query(collection(db, 'users'), where(f, '==', v), limit(20)))).forEach((d) => found.set(d.id, d));
-    }
-    const byId = await getDoc(doc(db, 'users', q)).catch(() => null);
-    if (byId?.exists()) found.set(byId.id, byId);
-    $('view').innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody id="tb">
-      ${found.size ? [...found.values()].map(row).join('') : `<tr><td colspan="5" class="empty">No user with that exact email, phone (+49…), name or ID.</td></tr>`}</tbody></table>`;
-    $('tb').onclick = (e) => { const tr = e.target.closest('tr[data-id]'); if (tr && !e.target.closest('button')) openUser(tr.dataset.id); };
+    $('view').innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody id="tb"><tr><td colspan="5" class="empty">Searching…</td></tr></tbody></table>`;
+    const all = await fetchAllUsers();
+    const matches = all.filter((d) => matchesUserQuery(d, userSearch));
+    tb = $('tb');
+    tb.innerHTML = matches.length ? matches.map(row).join('') : `<tr><td colspan="5" class="empty">No users matching "${esc(userSearch)}".</td></tr>`;
+    tb.onclick = (e) => { const tr = e.target.closest('tr[data-id]'); if (tr && !e.target.closest('button')) openUser(tr.dataset.id); };
   } else {
-    await pagedTable({ head, build: (last) => query(collection(db, 'users'), ...(last ? [startAfter(last)] : []), limit(PAGE)), row, onOpen: (d) => openUser(d.id) });
+    ({ tb } = await pagedTable({ head, build: (last) => query(collection(db, 'users'), ...(last ? [startAfter(last)] : []), limit(PAGE)), row, onOpen: (d) => openUser(d.id) }));
   }
-  wireBlockButtons($('view'));
+  wireBlockButtons(tb);
 }
 // One-time cleanup: only two roles exist, customer and seller (an approved
 // Taste / Discover business). Removes the old chef fields.
@@ -465,6 +530,7 @@ async function normalizeRoles(btn) {
       if (snap.size < 400) break;
     }
     await logAction('normalize_roles', 'users', { seen, changed, sellers });
+    _usersCache = null;
     btn.textContent = 'Clean up roles';
     toast(`${seen} users checked, ${changed} updated (${sellers} sellers, ${seen - sellers} customers)`);
   }, null);
@@ -483,6 +549,7 @@ function wireBlockButtons(root) {
         isBlocked: disabled, blockedBy: auth.currentUser.uid, blockedAt: disabled ? serverTimestamp() : null,
       });
       await logAction(disabled ? 'block_user' : 'unblock_user', b.dataset.block);
+      _usersCache = null;
     }, disabled ? 'User blocked' : 'User unblocked')) route();
   });
 }
@@ -610,6 +677,7 @@ function openCreateUser() {
       }
       $('cuOpen').onclick = () => openUser(data.uid);
       toast('User account created');
+      _usersCache = null;
       route();
     } catch (err) {
       $('cuErr').textContent = err.message || 'Could not create user.';
@@ -848,29 +916,50 @@ function openOrder(d) {
 // ══ Dishes ═══════════════════════════════════════════════════
 let dishSeller = '';
 async function viewDishes() {
-  $('toolbar').innerHTML = `<input id="dq" placeholder="Seller user ID (optional)" value="${esc(dishSeller)}" style="width:260px" />
-    <button class="btn sm" id="dgo">Filter</button>`;
+  $('toolbar').innerHTML = `<input id="dq" placeholder="Search dish, seller, category or ID" value="${esc(dishSeller)}" style="width:270px" />
+    <button class="btn sm" id="dgo">Search</button>
+    ${dishSeller ? `<button class="btn sm" id="dclr">✕</button>` : ''}`;
   const go = () => { dishSeller = $('dq').value.trim(); route(); };
   $('dgo').onclick = go;
   $('dq').onkeydown = (e) => e.key === 'Enter' && go();
-  const { tb } = await pagedTable({
-    head: ['', 'Dish', 'Seller', 'Price', 'Visible', ''],
-    build: (last) => query(collection(db, 'dishes'), ...(dishSeller ? [where('chefID', '==', dishSeller)] : []), ...(last ? [startAfter(last)] : []), limit(PAGE)),
-    row: (d) => {
-      const x = d.data();
-      const img = (x.imageURLs || [])[0] || x.imageURL || '';
-      const visible = x.isAvailable !== false && x.hiddenByAdmin !== true;
-      return `<tr class="row" data-id="${d.id}">
-        <td>${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy" />` : '<span class="thumb"></span>'}</td>
-        <td><b>${esc(x.name)}</b><div class="sub">${esc(x.category || '')}</div></td>
-        <td>${esc(x.chefName || '')}</td><td>${eur(x.price)}</td>
-        <td>${x.hiddenByAdmin ? pill('hidden', 'hidden by admin') : visible ? pill('active', 'visible') : pill('paused', 'off')}</td>
-        <td><div class="actions">
-          <button class="btn sm" data-hide="${d.id}" data-v="${x.hiddenByAdmin ? 0 : 1}">${x.hiddenByAdmin ? 'Show' : 'Hide'}</button>
-          <button class="btn sm danger" data-del="${d.id}">Delete</button></div></td></tr>`;
-    },
-    onOpen: openDish,
-  });
+  if ($('dclr')) $('dclr').onclick = () => { dishSeller = ''; route(); };
+  const head = ['', 'Dish', 'Seller', 'Price', 'Visible', ''];
+  const row = (d) => {
+    const x = d.data();
+    const img = (x.imageURLs || [])[0] || x.imageURL || '';
+    const visible = x.isAvailable !== false && x.hiddenByAdmin !== true;
+    return `<tr class="row" data-id="${d.id}">
+      <td>${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy" />` : '<span class="thumb"></span>'}</td>
+      <td><b>${esc(x.name)}</b><div class="sub">${esc(x.category || '')}</div></td>
+      <td>${esc(x.chefName || '')}</td><td>${eur(x.price)}</td>
+      <td>${x.hiddenByAdmin ? pill('hidden', 'hidden by admin') : visible ? pill('active', 'visible') : pill('paused', 'off')}</td>
+      <td><div class="actions">
+        <button class="btn sm" data-hide="${d.id}" data-v="${x.hiddenByAdmin ? 0 : 1}">${x.hiddenByAdmin ? 'Show' : 'Hide'}</button>
+        <button class="btn sm danger" data-del="${d.id}">Delete</button></div></td></tr>`;
+  };
+  let tb;
+  if (dishSeller) {
+    const q = dishSeller.toLowerCase();
+    $('view').innerHTML = `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody id="tb"><tr><td colspan="6" class="empty">Searching…</td></tr></tbody></table>`;
+    const all = await fetchAllDocs('dishes');
+    const docsMap = new Map();
+    const matches = all.filter((d) => {
+      const x = d.data() || {};
+      const hay = [d.id, x.name, x.title, x.chefName, x.chefID, x.chefId, x.category, x.businessType].filter(Boolean).map((v) => String(v).toLowerCase());
+      return hay.some((h) => h.includes(q));
+    });
+    matches.forEach((d) => docsMap.set(d.id, d));
+    tb = $('tb');
+    tb.innerHTML = matches.length ? matches.map(row).join('') : `<tr><td colspan="6" class="empty">No dishes matching "${esc(dishSeller)}".</td></tr>`;
+    tb.onclick = (e) => { if (e.target.closest('button, a, input, select')) return; const tr = e.target.closest('tr[data-id]'); if (tr) openDish(docsMap.get(tr.dataset.id)); };
+  } else {
+    ({ tb } = await pagedTable({
+      head,
+      build: (last) => query(collection(db, 'dishes'), ...(last ? [startAfter(last)] : []), limit(PAGE)),
+      row,
+      onOpen: openDish,
+    }));
+  }
   tb.addEventListener('click', async (e) => {
     const h = e.target.closest('button[data-hide]');
     const del = e.target.closest('button[data-del]');
