@@ -56,9 +56,6 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
   final _personName = TextEditingController();
   final _roots = TextEditingController();
   final _quote = TextEditingController();
-  final _aboutWho = TextEditingController();
-  final _aboutRecipes = TextEditingController();
-  final _aboutMatters = TextEditingController();
   final _specialNote = TextEditingController();
   final _signatureStory = TextEditingController();
   final _company = TextEditingController();
@@ -104,7 +101,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
   void dispose() {
     for (final c in [
       _name, _bio, _radius, _fee, _minOrder, _prep, _publicPhone,
-      _personName, _roots, _quote, _aboutWho, _aboutRecipes, _aboutMatters,
+      _personName, _roots, _quote,
       _specialNote, _signatureStory, _company, _legalAddress,
       ..._captions, ..._socials.values,
     ]) {
@@ -154,9 +151,6 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       _personName.text = s('personName');
       _roots.text = s('roots');
       _quote.text = s('quote');
-      _aboutWho.text = s('aboutWho');
-      _aboutRecipes.text = s('aboutRecipes');
-      _aboutMatters.text = s('aboutMatters');
       _specialDay = s('specialDay');
       _specialNote.text = s('specialNote');
       _voiceUrl = s('voiceUrl');
@@ -325,12 +319,11 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       'personName': _personName.text.trim(),
       'roots': _roots.text.trim(),
       'quote': _quote.text.trim(),
-      'aboutWho': _aboutWho.text.trim(),
-      'aboutRecipes': _aboutRecipes.text.trim(),
-      'aboutMatters': _aboutMatters.text.trim(),
       'kitchenPhotos': photos,
-      'specialDay': _openDays.contains(_specialDay) ? _specialDay : '',
-      'specialNote': _specialNote.text.trim(),
+      if (_pillar != 'discover') ...{
+        'specialDay': _openDays.contains(_specialDay) ? _specialDay : '',
+        'specialNote': _specialNote.text.trim(),
+      },
       'voiceUrl': _voiceUrl,
       'voiceSeconds': _voiceSeconds,
       'signatureDishId': _signatureDishId,
@@ -919,15 +912,6 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       gap,
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('slr_edit_about'.tr()),
-          _field(_aboutWho, 'slr_q_who'.tr(), maxLines: 3, maxLength: 240),
-          _field(_aboutRecipes, 'slr_q_recipes'.tr(), maxLines: 3, maxLength: 240),
-          _field(_aboutMatters, 'slr_q_matters'.tr(), maxLines: 3, maxLength: 240),
-        ]),
-      ),
-      gap,
-      BoCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _label('slr_edit_photos'.tr()),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -954,27 +938,29 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
           ),
         ]),
       ),
-      gap,
-      BoCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label(bizKey('slr_edit_special', _pillar == 'discover').tr()),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            BoChip(
-              label: 'slr_edit_special_none'.tr(),
-              selected: !_openDays.contains(_specialDay),
-              onTap: () => setState(() => _specialDay = ''),
-            ),
-            for (final d in _days.where(_openDays.contains))
+      if (_pillar != 'discover') ...[
+        gap,
+        BoCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _label('slr_edit_special'.tr()),
+            Wrap(spacing: 8, runSpacing: 8, children: [
               BoChip(
-                label: 'bo_day_${d.toLowerCase()}'.tr(),
-                selected: _specialDay == d,
-                onTap: () => setState(() => _specialDay = d),
+                label: 'slr_edit_special_none'.tr(),
+                selected: !_openDays.contains(_specialDay),
+                onTap: () => setState(() => _specialDay = ''),
               ),
+              for (final d in _days.where(_openDays.contains))
+                BoChip(
+                  label: 'bo_day_${d.toLowerCase()}'.tr(),
+                  selected: _specialDay == d,
+                  onTap: () => setState(() => _specialDay = d),
+                ),
+            ]),
+            const SizedBox(height: 8),
+            _field(_specialNote, 'slr_edit_special_note'.tr(), maxLines: 2, maxLength: 120),
           ]),
-          const SizedBox(height: 8),
-          _field(_specialNote, 'slr_edit_special_note'.tr(), maxLines: 2, maxLength: 120),
-        ]),
-      ),
+        ),
+      ],
       gap,
       BoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

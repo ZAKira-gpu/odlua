@@ -671,20 +671,6 @@ class _SellerPageState extends State<SellerPage> {
               if (x.voiceUrl.isNotEmpty) const SizedBox(height: 14),
               Text(k.bio, style: const TextStyle(fontSize: 14, height: 1.7, color: SpColors.text2)),
             ],
-            if (x.about.isNotEmpty) ...[
-              _h2('slr_behind_door'.tr()),
-              for (final (q, a) in x.about)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: '${q.tr()} ', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      TextSpan(text: a, style: const TextStyle(color: SpColors.text2)),
-                    ]),
-                    style: const TextStyle(fontSize: 14, height: 1.7, color: SpColors.green),
-                  ),
-                ),
-            ],
             if (x.kitchenPhotos.isNotEmpty) ...[
               _h2(bizKey('slr_from_kitchen', k.isDiscover).tr()),
               _polaroids(x),
@@ -692,7 +678,7 @@ class _SellerPageState extends State<SellerPage> {
             if (k.openDays.isNotEmpty) ...[
               _h2('bo_opening_hours'.tr()),
               _week(k, x),
-              if (x.specialNote.isNotEmpty)
+              if (!k.isDiscover && x.specialNote.isNotEmpty)
                 Container(
                   margin: const EdgeInsets.only(top: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -863,7 +849,7 @@ class _SellerPageState extends State<SellerPage> {
 
   Widget _day(String d, TasteKitchen k, SellerExtras x) {
     final on = k.openDays.contains(d);
-    final special = on && x.specialDay == d;
+    final special = !k.isDiscover && on && x.specialDay == d;
     final label = 'bo_day_${d.toLowerCase()}'.tr();
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 6),
