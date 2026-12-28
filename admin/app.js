@@ -325,6 +325,8 @@ async function openApplication(d) {
 
 // ══ Sellers ══════════════════════════════════════════════════
 async function viewSellers() {
+  $('toolbar').innerHTML = `<button class="btn sm" id="sExp">Export contacts</button>`;
+  $('sExp').onclick = () => openExportContacts('sellers');
   await pagedTable({
     head: ['Business', 'Type', 'Store', 'Verified', 'Since', ''],
     build: (last) => query(collection(db, 'users'), where('businessApproved', '==', true), ...(last ? [startAfter(last)] : []), limit(PAGE)),
@@ -387,11 +389,13 @@ function wireSellerButtons(root) {
 let userSearch = '';
 async function viewUsers() {
   $('toolbar').innerHTML = `<button class="btn primary sm" id="uNew">+ Create user</button>
-    <input id="uq" placeholder="Search email, phone or exact name" value="${esc(userSearch)}" style="width:260px" />
+    <button class="btn sm" id="uExp">Export contacts</button>
+    <input id="uq" placeholder="Search email, phone or exact name" value="${esc(userSearch)}" style="width:240px" />
     <button class="btn sm" id="ugo">Search</button>
     <button class="btn sm" id="uroles" title="Set userType to customer / seller and remove old chef fields">Clean up roles</button>`;
   const go = () => { userSearch = $('uq').value.trim(); route(); };
   $('uNew').onclick = openCreateUser;
+  $('uExp').onclick = () => openExportContacts('all');
   $('uroles').onclick = () => normalizeRoles($('uroles'));
   $('ugo').onclick = go;
   $('uq').onkeydown = (e) => e.key === 'Enter' && go();
@@ -611,6 +615,169 @@ function openCreateUser() {
       $('cuErr').textContent = err.message || 'Could not create user.';
       btn.disabled = false;
       btn.textContent = 'Create account';
+    }
+  };
+}
+
+function csvCell(v) {
+  let s = String(v ?? '').replace(/\r?\n/g, ' ').trim();
+  if (/^[=@\t\r]/.test(s)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function openExportContacts(defaultGroup = 'all') {
+  openDrawer(`<h2>Export Contacts</h2>
+    <p class="muted" style="margin:6px 0 14px">Export emails and phone numbers from your Firestore users.</p>
+    <div class="form">
+      <label class="full">Who to export
+        <select id="exGroup">
+          <option value="all"${defaultGroup === 'all' ? ' selected' : ''}>All users (customers & sellers)</option>
+          <option value="customers"${defaultGroup === 'customers' ? ' selected' : ''}>Customers only</option>
+          <option value="sellers"${defaultGroup === 'sellers' ? ' selected' : ''}>Sellers only (approved businesses)</option>
+        </select>
+      </label>
+      <label class="full">What to export
+        <select id="exFmt">
+          <option value="csv">CSV spreadsheet (Name, Role, Email, Phone, Language, Status)</option>
+          <option value="emails_txt">Emails only (.txt, one per line)</option>
+          <option value="emails_comma">Emails only (comma-separated for BCC)</option>
+          <option value="phones_txt">Phone numbers only (.txt, one per line)</option>
+          <option value="phones_csv">Emails & phone numbers only (.csv)</option>
+        </select>
+      </label>
+      <label class="full switch">
+        <input type="checkbox" id="exSkipBlocked" />
+        <span>Exclude blocked users</span>
+      </label>
+      <label class="full switch">
+        <input type="checkbox" id="exOnlyContact" checked />
+        <span>Skip users with no email and no phone</span>
+      </label>
+    </div>
+    <p id="exStatus" class="muted" style="margin:12px 0 0;min-height:1.2em"></p>
+    <div class="row-gap">
+      <button type="button" class="btn primary" id="exDownload">Download file</button>
+      <button type="button" class="btn" id="exCopy">Copy to clipboard</button>
+    </div>
+    <div id="exPreviewWrap" class="section hidden">
+      <h4>Preview</h4>
+      <textarea id="exPreview" readonly rows="8" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px"></textarea>
+    </div>`);
+
+  const buildExport = async (btn) => {
+    const group = $('exGroup').value;
+    const fmt = $('exFmt').value;
+    const skipBlocked = $('exSkipBlocked').checked;
+    const onlyContact = $('exOnlyContact').checked;
+    const prevLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Loading…';
+    $('exStatus').textContent = 'Fetching users…';
+
+    try {
+      const rows = [];
+      let last = null;
+      for (;;) {
+        const snap = await getDocs(query(collection(db, 'users'), ...(last ? [startAfter(last)] : []), limit(400)));
+        if (snap.empty) break;
+        snap.forEach((d) => {
+          const u = d.data() || {};
+          const isSeller = u.businessApproved === true;
+          if (group === 'sellers' && !isSeller) return;
+          if (group === 'customers' && isSeller) return;
+          if (skipBlocked && u.isBlocked === true) return;
+          const email = String(u.email || '').trim().toLowerCase();
+          const phone = String(u.phone || u.publicPhone || '').trim();
+          if (onlyContact && !email && !phone) return;
+          rows.push({
+            uid: d.id,
+            name: String(isSeller ? (u.businessName || u.name || '') : (u.name || '')).trim(),
+            role: isSeller ? `seller (${u.businessPillar || 'taste'})` : 'customer',
+            email,
+            phone,
+            lang: String(u.language || u.languageCode || '').slice(0, 2),
+            status: u.isBlocked ? 'blocked' : 'active',
+          });
+        });
+        last = snap.docs[snap.docs.length - 1];
+        if (snap.size < 400) break;
+      }
+
+      const uniqueEmails = [...new Set(rows.map((r) => r.email).filter(Boolean))];
+      const uniquePhones = [...new Set(rows.map((r) => r.phone).filter(Boolean))];
+      const today = new Date().toISOString().slice(0, 10);
+      let content = '';
+      let filename = `odlua-${group}-${today}`;
+      let mime = 'text/plain;charset=utf-8';
+      let bom = false;
+
+      if (fmt === 'csv') {
+        content = [
+          ['Name', 'Role', 'Email', 'Phone', 'Language', 'Status'].map(csvCell).join(','),
+          ...rows.map((r) => [r.name, r.role, r.email, r.phone, r.lang, r.status].map(csvCell).join(',')),
+        ].join('\r\n');
+        filename += '-contacts.csv';
+        mime = 'text/csv;charset=utf-8';
+        bom = true;
+      } else if (fmt === 'phones_csv') {
+        content = [
+          ['Email', 'Phone'].map(csvCell).join(','),
+          ...rows.map((r) => [r.email, r.phone].map(csvCell).join(',')),
+        ].join('\r\n');
+        filename += '-emails-phones.csv';
+        mime = 'text/csv;charset=utf-8';
+        bom = true;
+      } else if (fmt === 'emails_txt') {
+        content = uniqueEmails.join('\n');
+        filename += '-emails.txt';
+      } else if (fmt === 'emails_comma') {
+        content = uniqueEmails.join(', ');
+        filename += '-emails.txt';
+      } else if (fmt === 'phones_txt') {
+        content = uniquePhones.join('\n');
+        filename += '-phones.txt';
+      }
+
+      $('exStatus').textContent = `${rows.length} users · ${uniqueEmails.length} unique emails · ${uniquePhones.length} unique phone numbers`;
+      $('exPreviewWrap').classList.remove('hidden');
+      $('exPreview').value = content.slice(0, 15000);
+      return { content, filename, mime, bom, count: rows.length, emails: uniqueEmails.length, phones: uniquePhones.length, group, fmt };
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prevLabel;
+    }
+  };
+
+  $('exDownload').onclick = async () => {
+    try {
+      const res = await buildExport($('exDownload'));
+      if (!res) return;
+      const blob = new Blob([res.bom ? '\uFEFF' + res.content : res.content], { type: res.mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await logAction('export_contacts', res.group, { format: res.fmt, users: res.count, emails: res.emails, phones: res.phones });
+      toast(`Downloaded ${res.filename}`);
+    } catch (err) {
+      toast(err.message || 'Export failed', true);
+    }
+  };
+
+  $('exCopy').onclick = async () => {
+    try {
+      const res = await buildExport($('exCopy'));
+      if (!res) return;
+      if (!navigator.clipboard) throw new Error('Clipboard not available — use Download instead.');
+      await navigator.clipboard.writeText(res.content);
+      await logAction('export_contacts', res.group, { format: `${res.fmt}_copy`, users: res.count, emails: res.emails, phones: res.phones });
+      toast('Copied to clipboard');
+    } catch (err) {
+      toast(err.message || 'Copy failed', true);
     }
   };
 }
