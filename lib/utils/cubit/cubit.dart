@@ -26,19 +26,42 @@ import '../helpers/cache_helper.dart';
 
 class OdluaCubit extends Cubit<OdluaStates> {
   OdluaCubit() : super(OdluaInitialState()) {
-    // Load cached seller role fields if available so approved sellers open
-    // directly on the business dashboard instead of the old one.
+    // Load cached seller role fields only when they belong to the currently
+    // signed-in user, so approved sellers open directly on the business
+    // dashboard without flashing Activity.
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    final cachedUid = CacheHelper.getData(key: 'cachedRoleUid')?.toString();
     final cachedSeller = CacheHelper.getBoolean(key: 'isSeller');
-    if (cachedSeller != null) {
+    if (currentUid != null && cachedUid == currentUid && cachedSeller != null) {
       userModel = UserModel(
+        uID: currentUid,
         businessApproved: cachedSeller,
         businessPillar: CacheHelper.getData(key: 'businessPillar')?.toString(),
         businessType: CacheHelper.getData(key: 'businessType')?.toString(),
       );
     }
+
+    // Always keep userModel & role synced with FirebaseAuth state changes
+    // (covers email/password login, cold-start auth restore, and sign-out).
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user == null) {
+        _userWatch?.cancel();
+        _userWatch = null;
+        _watchedUid = null;
+        userModel = null;
+        _clearCachedSellerRole();
+        emit(OdluaGetUserSuccessState());
+        return;
+      }
+      _watchUser(user.uid);
+      if (userModel?.uID != user.uid) {
+        getUserData(forceRefresh: true);
+      }
+    });
   }
 
-  Future<void> _cacheSellerRole(UserModel? u) async {
+  Future<void> _cacheSellerRole(String uid, UserModel? u) async {
+    await CacheHelper.saveData(key: 'cachedRoleUid', value: uid);
     await CacheHelper.putBoolean(key: 'isSeller', value: u?.isSeller ?? false);
     if (u != null && (u.businessPillar ?? '').isNotEmpty) {
       await CacheHelper.saveData(key: 'businessPillar', value: u.businessPillar);
@@ -51,16 +74,24 @@ class OdluaCubit extends Cubit<OdluaStates> {
       await CacheHelper.removeData(key: 'businessType');
     }
   }
+
+  Future<void> _clearCachedSellerRole() async {
+    await CacheHelper.removeData(key: 'cachedRoleUid');
+    await CacheHelper.removeData(key: 'isSeller');
+    await CacheHelper.removeData(key: 'businessPillar');
+    await CacheHelper.removeData(key: 'businessType');
+  }
   static OdluaCubit get(context) => BlocProvider.of(context);
 
   UserModel? userModel;
   int currentIndex = 0;
 
+  StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userWatch;
   String? _watchedUid;
 
   /// Keeps role fields live, so approving a business in the admin dashboard
-  /// switches the app to the seller dashboard without a restart.
+  /// or restoring a seller session switches to the business dashboard right away.
   void _watchUser(String uid) {
     if (_watchedUid == uid && _userWatch != null) return;
     _userWatch?.cancel();
@@ -74,15 +105,17 @@ class OdluaCubit extends Cubit<OdluaStates> {
       if (data == null || FirebaseAuth.instance.currentUser?.uid != uid) return;
       _syncSellerIdentity(uid, data);
       final old = userModel;
-      final next = UserModel.fromJson(data);
+      final next = UserModel.fromJson({...data, 'uID': uid});
       final roleChanged = old == null ||
+          old.uID != next.uID ||
           old.businessApproved != next.businessApproved ||
           old.businessPillar != next.businessPillar ||
           old.businessType != next.businessType;
-      if (!roleChanged) return;
       userModel = next;
-      _cacheSellerRole(next);
-      emit(OdluaGetUserSuccessState());
+      _cacheSellerRole(uid, next);
+      if (roleChanged) {
+        emit(OdluaGetUserSuccessState());
+      }
     }, onError: (e) => DebugHelper.logError('User watch failed: $e'));
   }
 
@@ -123,6 +156,7 @@ class OdluaCubit extends Cubit<OdluaStates> {
 
   @override
   Future<void> close() {
+    _authSub?.cancel();
     _userWatch?.cancel();
     return super.close();
   }
@@ -219,43 +253,46 @@ class OdluaCubit extends Cubit<OdluaStates> {
   }
 
   Future<void> getUserData({bool forceRefresh = false}) async {
-    // Skip if already loading (prevent duplicate calls)
-    if (state is OdluaGetUserLoadingState) {
+    // Skip duplicate non-forced loads while already loading.
+    if (!forceRefresh && state is OdluaGetUserLoadingState) {
       return;
     }
 
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      emit(OdluaGetUserErrorState('No user logged in'));
+      return;
+    }
+
+    // Always attach the live watcher so role updates arrive even if the
+    // one-shot get() times out on a slow network.
+    _watchUser(user.uid);
     emit(OdluaGetUserLoadingState());
 
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        final value = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get()
-            .timeout(
-              const Duration(seconds: 5),
-              onTimeout: () =>
-                  throw TimeoutException('User data fetch timed out'),
-            );
+    try {
+      final value = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get()
+          .timeout(
+            const Duration(seconds: 8),
+            onTimeout: () =>
+                throw TimeoutException('User data fetch timed out'),
+          );
 
-        if (value.exists && value.data() != null) {
-          userModel = UserModel.fromJson(value.data()!);
+      if (value.exists && value.data() != null) {
+        userModel = UserModel.fromJson({...value.data()!, 'uID': user.uid});
 
-          // Cache the seller role fields after successful load
-          await _cacheSellerRole(userModel);
+        // Cache the seller role fields after successful load
+        await _cacheSellerRole(user.uid, userModel);
 
-          emit(OdluaGetUserSuccessState());
-          _watchUser(user.uid);
-        } else {
-          emit(OdluaGetUserErrorState('User data not found'));
-        }
-      } catch (error) {
-        DebugHelper.logError(error.toString());
-        emit(OdluaGetUserErrorState(error.toString()));
+        emit(OdluaGetUserSuccessState());
+      } else {
+        emit(OdluaGetUserErrorState('User data not found'));
       }
-    } else {
-      emit(OdluaGetUserErrorState('No user logged in'));
+    } catch (error) {
+      DebugHelper.logError(error.toString());
+      emit(OdluaGetUserErrorState(error.toString()));
     }
   }
 }

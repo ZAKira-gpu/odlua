@@ -26,6 +26,7 @@ import 'package:odlua/layout/seller/business_onboarding/business_onboarding_flow
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
 import 'package:odlua/layout/seller/seller_profile_screen.dart';
 import 'package:odlua/layout/seller/seller_page/seller_page_data.dart';
+import 'package:odlua/utils/cubit/cubit.dart';
 import 'package:odlua/utils/helpers/cache_helper.dart';
 import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/services/chat_repository.dart';
@@ -71,12 +72,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .timeout(const Duration(seconds: 4));
 
       if (mounted && doc.exists) {
+        final fetched = doc.data();
+        final isSeller = fetched?['businessApproved'] == true;
         setState(() {
-          userData = doc.data();
-          _isSeller = userData?['businessApproved'] == true;
-          _isOrganization = userData?['isOrganization'] == true;
+          userData = fetched;
+          _isSeller = isSeller;
+          _isOrganization = fetched?['isOrganization'] == true;
           _isLoading = false;
         });
+        try {
+          final cubit = OdluaCubit.get(context);
+          if (cubit.isSeller != isSeller) {
+            cubit.getUserData(forceRefresh: true);
+          }
+        } catch (_) {}
       } else if (mounted) {
         setState(() => _isLoading = false);
       }
@@ -89,6 +98,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _signOut() async {
     await ChatRepository().updatePresence(false);
+    await CacheHelper.removeData(key: 'cachedRoleUid');
     await CacheHelper.removeData(key: 'isSeller');
     await CacheHelper.removeData(key: 'businessPillar');
     await CacheHelper.removeData(key: 'businessType');
