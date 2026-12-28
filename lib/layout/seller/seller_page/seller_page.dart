@@ -34,7 +34,8 @@ import 'package:video_player/video_player.dart';
 
 class SellerPage extends StatefulWidget {
   final String sellerId;
-  const SellerPage({super.key, required this.sellerId});
+  final String? initialDishId;
+  const SellerPage({super.key, required this.sellerId, this.initialDishId});
 
   @override
   State<SellerPage> createState() => _SellerPageState();
@@ -58,6 +59,7 @@ class _SellerPageState extends State<SellerPage> {
   bool _reviewsLoaded = false;
   bool _followBusy = false;
   int? _followers;
+  bool _initialDishOpened = false;
 
   VideoPlayerController? _voice;
   bool _voicePlaying = false;
@@ -277,6 +279,22 @@ class _SellerPageState extends State<SellerPage> {
             final dishes = ms.data ?? const <TasteDish>[];
             final loading = ms.connectionState == ConnectionState.waiting && !ms.hasData;
             final showCart = !_isOwn && !_cart.isEmpty && _cart.kitchen?.id == k.id;
+            if (!_initialDishOpened && !loading && widget.initialDishId != null) {
+              TasteDish? target;
+              for (final d in dishes) {
+                if (d.id == widget.initialDishId) {
+                  target = d;
+                  break;
+                }
+              }
+              if (target != null) {
+                _initialDishOpened = true;
+                final picked = target;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) showDishSheet(context, kitchen: k, dish: picked);
+                });
+              }
+            }
             return Scaffold(
               backgroundColor: SpColors.paper,
               body: Column(

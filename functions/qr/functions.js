@@ -240,30 +240,62 @@ const PAGE_TEXT = {
   ar: ["افتح في تطبيق odlua", "حمّل التطبيق لرؤية هذه الصفحة والطلب.", "هذا الرمز غير مفعّل."],
 };
 
-function page(lang, title, sub, play, ios) {
+function page(lang, title, sub, play, ios, ogImage = "") {
   const rtl = lang === "ar";
+  const imgTag = ogImage ? `<meta property="og:image" content="${esc(ogImage)}">` : "";
   return `<!doctype html><html lang="${lang}" dir="${rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta property="og:title" content="${esc(title)} · odlua">
+<meta property="og:description" content="${esc(sub)}">
+${imgTag}
 <title>${esc(title)} · odlua</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F7F2E2;
 font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#173B2F}
-main{max-width:420px;padding:32px 24px;text-align:center}img{height:44px}h1{font-size:24px;margin:24px 0 8px}
+main{max-width:420px;padding:32px 24px;text-align:center}img{height:44px}img.hero{width:180px;height:180px;object-fit:cover;border-radius:24px;margin:0 auto 12px;display:block}h1{font-size:24px;margin:24px 0 8px}
 p{opacity:.8;margin:0 0 28px}a{display:block;margin:12px 0;padding:14px 20px;border-radius:999px;background:#173B2F;
 color:#F7F2E2;text-decoration:none;font-weight:600;min-height:20px}a.alt{background:transparent;color:#173B2F;border:2px solid #173B2F}</style>
-</head><body><main><img src="/logo-wordmark.svg" alt="odlua"><h1>${esc(title)}</h1><p>${esc(sub)}</p>
+</head><body><main><img src="/logo-wordmark.svg" alt="odlua">${ogImage ? `<img class="hero" src="${esc(ogImage)}" alt="${esc(title)}">` : ""}<h1>${esc(title)}</h1><p>${esc(sub)}</p>
 <a href="${esc(play)}">Google Play</a><a class="alt" href="${esc(ios)}">App Store</a></main></body></html>`;
 }
 
 exports.goLink = onRequest({ maxInstances: 10, invoker: "public" }, async (req, res) => {
   res.set("Cache-Control", "no-store");
   const rawPath = String(req.path || "/").replace(/^\/+|\/+$/g, "");
+  const isDishLink = /^d\/[A-Za-z0-9_-]{6,64}$/.test(rawPath);
   const isUidFallback = /^u\/[A-Za-z0-9_-]{6,64}$/.test(rawPath);
-  const slug = isUidFallback ? "" : rawPath.toLowerCase();
+  const slug = (isUidFallback || isDishLink) ? "" : rawPath.toLowerCase();
   const s = String(req.query.s || "");
   const ua = String(req.get("user-agent") || "");
   const al = String(req.get("accept-language") || "").slice(0, 2).toLowerCase();
   const lang = PAGE_TEXT[al] ? al : "en";
   const t = PAGE_TEXT[lang];
+
+  if (isDishLink) {
+    const dishId = rawPath.slice(2);
+    const referrer = `utm_source=odlua_qr&utm_medium=share&utm_campaign=d&utm_content=d_${dishId}`;
+    const play = `${PLAY_URL}${PLAY_URL.includes("?") ? "&" : "?"}referrer=${encodeURIComponent(referrer)}`;
+    if (/android/i.test(ua)) return res.redirect(302, play);
+    if (/iphone|ipad|ipod/i.test(ua)) return res.redirect(302, APPSTORE_URL);
+    let dishTitle = "";
+    let dishDesc = t[1];
+    let dishImg = "";
+    try {
+      const ds = await db().doc(`dishes/${dishId}`).get();
+      if (ds.exists) {
+        const d = ds.data() || {};
+        dishTitle = String(d.name || d.title || "").trim();
+        const chef = String(d.chefName || "").trim();
+        if (chef) dishDesc = `${chef} · odlua`;
+        const urls = Array.isArray(d.imageURLs) ? d.imageURLs : (Array.isArray(d.images) ? d.images : []);
+        const first = urls.find((u) => typeof u === "string" && u.startsWith("http")) || d.imageUrl || d.image || "";
+        if (typeof first === "string" && first.startsWith("http")) dishImg = first;
+      }
+    } catch (_) {
+      dishTitle = "";
+    }
+    res.status(200).send(page(lang, dishTitle || t[0], dishDesc, play, APPSTORE_URL, dishImg));
+    return;
+  }
 
   let uid = isUidFallback ? rawPath.slice(2) : null;
   if (!uid) {

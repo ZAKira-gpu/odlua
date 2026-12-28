@@ -20,9 +20,9 @@ const kAllergenKeys = [
 
 String allergenLabel(String key) => 'allergen_$key'.tr();
 
-/// Shares a menu item with a link to the seller's page.
+/// Shares a menu item with a direct link to this dish.
 Future<void> shareTasteDish(TasteKitchen k, TasteDish d) {
-  final url = QrLinkService.profileLinkFor(k.id, slug: (k.raw['qrSlug'] ?? '').toString());
+  final url = QrLinkService.dishLinkFor(d.id);
   return Share.share(
     '${'ts_share_dish_text'.tr(args: [d.name, k.name])}\n$url',
     subject: d.name,

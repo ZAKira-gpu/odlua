@@ -302,7 +302,7 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
     final dish = widget.dish;
     final text =
         '${dish.name} by ${dish.chefName} — ${dish.price > 0 ? '€${dish.price.toStringAsFixed(2)}' : 'dish_details.free'.tr()}';
-    final url = QrLinkService.profileLinkFor(dish.chefId);
+    final url = QrLinkService.dishLinkFor(dish.id);
     Share.share('$text\n$url', subject: dish.name);
   }
 

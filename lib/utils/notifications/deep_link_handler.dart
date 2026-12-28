@@ -4,9 +4,12 @@
 // Contains: processLink, pendingLink, navigatorKey
 // ─────────────────────────────────────────
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:odlua/layout/chat/chat_conversation/chat_conversation_screen.dart';
+import 'package:odlua/layout/dishes/dish_details_screen.dart';
 import 'package:odlua/layout/taste/seller/taste_dashboard_screen.dart';
+import 'package:odlua/utils/models/dish_model.dart';
 import 'package:odlua/layout/client_orders/client_orders_screen.dart';
 import 'package:odlua/layout/notifications/notifications_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_review_status_screen.dart';
@@ -79,6 +82,8 @@ class DeepLinkHandler {
           navigator.push(MaterialPageRoute(
               builder: (_) => const BusinessReviewStatusScreen()));
           return true;
+        case 'dish_detail':
+          return _navigateToDish(navigator, data);
         case 'seller_story':
           final sellerId = (data['sellerId'] ?? '').toString();
           if (sellerId.isEmpty) return _navigateToNotifications(navigator, data);
@@ -217,6 +222,46 @@ class DeepLinkHandler {
       DebugHelper.logSuccess('✅ Navigated to client orders');
     }
     return true;
+  }
+
+  Future<bool> _navigateToDish(NavigatorState navigator, Map<String, dynamic> data) async {
+    final dishId = (data['dishId'] ?? '').toString().trim();
+    if (dishId.isEmpty) return false;
+    try {
+      final doc = await FirebaseFirestore.instance.collection('dishes').doc(dishId).get();
+      if (!doc.exists || doc.data() == null) return false;
+      final d = doc.data()!;
+      final chefId = (d['chefID'] ?? d['chefId'] ?? '').toString().trim();
+      final cat = (d['category'] ?? '').toString().toLowerCase();
+      final avail = (d['availabilityType'] ?? '').toString().toLowerCase();
+      final isShare = d['isSharing'] == true ||
+          cat == 'share' ||
+          avail == 'donate' ||
+          avail == 'exchange';
+
+      // Share dishes open directly in DishDetailsScreen.
+      if (isShare || chefId.isEmpty) {
+        final dish = Dish.fromFirestore(doc);
+        navigator.push(MaterialPageRoute(builder: (_) => DishDetailsScreen(dish: dish)));
+        return true;
+      }
+
+      // Taste / Discover menu items open on the seller page with that dish sheet raised.
+      final userDoc = await FirebaseFirestore.instance.collection('users').doc(chefId).get();
+      final approved = userDoc.data()?['businessApproved'] == true;
+      if (approved) {
+        navigator.push(
+          MaterialPageRoute(builder: (_) => SellerPage(sellerId: chefId, initialDishId: dishId)),
+        );
+      } else {
+        final dish = Dish.fromFirestore(doc);
+        navigator.push(MaterialPageRoute(builder: (_) => DishDetailsScreen(dish: dish)));
+      }
+      return true;
+    } catch (e) {
+      DebugHelper.logError('❌ Error navigating to dish $dishId: $e');
+      return false;
+    }
   }
 
   bool _navigateToNotifications(

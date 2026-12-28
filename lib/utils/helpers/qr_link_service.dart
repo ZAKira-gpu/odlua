@@ -34,6 +34,9 @@ class QrLinkService {
   static String profileLinkFor(String sellerId, {String slug = ''}) =>
       slug.isNotEmpty ? linkFor(slug) : 'https://$host/u/$sellerId';
 
+  /// Deep link that opens a specific dish / plate directly in the app.
+  static String dishLinkFor(String dishId) => 'https://$host/d/$dishId';
+
   Future<void> init() async {
     if (kIsWeb) return;
     try {
@@ -50,6 +53,14 @@ class QrLinkService {
     if (uri.host != host || uri.pathSegments.isEmpty) return;
     final key = uri.toString();
     if (key == _lastHandled) return; // same link reported twice on cold start
+    // Dish share links: https://go.odlua.com/d/<dishId>
+    if (uri.pathSegments.length >= 2 && uri.pathSegments.first == 'd') {
+      final dishId = uri.pathSegments[1];
+      if (!RegExp(r'^[A-Za-z0-9_-]{6,64}$').hasMatch(dishId)) return;
+      _lastHandled = key;
+      await DeepLinkHandler.instance.handleDeepLink({'type': 'dish_detail', 'dishId': dishId});
+      return;
+    }
     // Fallback share links without a slug: https://go.odlua.com/u/<sellerId>
     if (uri.pathSegments.length >= 2 && uri.pathSegments.first == 'u') {
       final uid = uri.pathSegments[1];
@@ -108,6 +119,13 @@ class QrLinkService {
       final ref = Uri.splitQueryString(details.installReferrer ?? '');
       if (ref['utm_source'] != 'odlua_qr') return;
       final content = ref['utm_content'] ?? '';
+      if (content.startsWith('d_')) {
+        final dishId = content.substring(2);
+        if (RegExp(r'^[A-Za-z0-9_-]{6,64}$').hasMatch(dishId)) {
+          await DeepLinkHandler.instance.handleDeepLink({'type': 'dish_detail', 'dishId': dishId});
+        }
+        return;
+      }
       if (content.startsWith('u_')) {
         final uid = content.substring(2);
         if (RegExp(r'^[A-Za-z0-9_-]{6,64}$').hasMatch(uid)) {
