@@ -3547,3 +3547,6 @@ Object.assign(exports, require("./qr/functions"));
 
 // Comprehensive push notifications (reviews, applications, approvals, QR ready, EOD box, dishes, reports).
 Object.assign(exports, require("./notifications"));
+
+// Admin dashboard: create user accounts directly.
+Object.assign(exports, require("./admin_users"));

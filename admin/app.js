@@ -386,10 +386,12 @@ function wireSellerButtons(root) {
 // ══ Users ════════════════════════════════════════════════════
 let userSearch = '';
 async function viewUsers() {
-  $('toolbar').innerHTML = `<input id="uq" placeholder="Search email, phone or exact name" value="${esc(userSearch)}" style="width:280px" />
+  $('toolbar').innerHTML = `<button class="btn primary sm" id="uNew">+ Create user</button>
+    <input id="uq" placeholder="Search email, phone or exact name" value="${esc(userSearch)}" style="width:260px" />
     <button class="btn sm" id="ugo">Search</button>
     <button class="btn sm" id="uroles" title="Set userType to customer / seller and remove old chef fields">Clean up roles</button>`;
   const go = () => { userSearch = $('uq').value.trim(); route(); };
+  $('uNew').onclick = openCreateUser;
   $('uroles').onclick = () => normalizeRoles($('uroles'));
   $('ugo').onclick = go;
   $('uq').onkeydown = (e) => e.key === 'Enter' && go();
@@ -502,6 +504,115 @@ async function openUser(uid) {
   wireBlockButtons($('uActs'));
   wireSellerButtons($('uActs'));
   $('uOrders').onclick = () => { orderFilter = { field: u.businessApproved ? 'chefId' : 'customerId', uid }; };
+}
+
+function openCreateUser() {
+  const tasteOpts = `<option value="cultural_restaurant">Cultural Restaurant</option><option value="bakery">Bakery</option>`;
+  const discoverOpts = `<option value="farm">Farm</option><option value="beekeeper">Beekeeper</option><option value="producer">Producer</option><option value="shop">Shop</option>`;
+  openDrawer(`<h2>Create User Account</h2>
+    <p class="muted" style="margin:6px 0 14px">Creates a verified Firebase login and Firestore profile right away.</p>
+    <form id="cuForm" class="form">
+      <label class="full">Account role
+        <select id="cuRole">
+          <option value="customer">Customer</option>
+          <option value="seller">Approved Seller (Taste / Discover)</option>
+        </select>
+      </label>
+      <label>Full name *<input id="cuName" required placeholder="e.g. Sara Benali" /></label>
+      <label>Email *<input id="cuEmail" type="email" required placeholder="user@example.com" /></label>
+      <label>Phone (optional)<input id="cuPhone" placeholder="+491701234567" /></label>
+      <label>Language
+        <select id="cuLang">
+          <option value="de">Deutsch (de)</option>
+          <option value="en" selected>English (en)</option>
+          <option value="fr">Français (fr)</option>
+          <option value="ar">العربية (ar)</option>
+        </select>
+      </label>
+      <label class="full">Password (leave blank to auto-generate)
+        <input id="cuPass" type="text" minlength="6" placeholder="Min. 6 characters or leave empty" autocomplete="off" />
+      </label>
+      <div id="cuSeller" class="full hidden" style="display:contents">
+        <label class="full">Business name *<input id="cuBiz" placeholder="e.g. Restaurant Zaytoun" /></label>
+        <label>Category
+          <select id="cuPillar">
+            <option value="taste">Taste</option>
+            <option value="discover">Discover</option>
+          </select>
+        </label>
+        <label>Business type
+          <select id="cuType">${tasteOpts}</select>
+        </label>
+        <label class="full">City / District (optional)<input id="cuCity" placeholder="e.g. Frankfurt" /></label>
+      </div>
+      <p id="cuErr" class="error full"></p>
+      <div class="row-gap full" style="margin-top:4px">
+        <button type="submit" class="btn primary" id="cuSubmit">Create account</button>
+      </div>
+    </form>
+    <div id="cuDone" class="card section hidden"></div>`);
+
+  const toggleSeller = () => {
+    const isSeller = $('cuRole').value === 'seller';
+    $('cuSeller').classList.toggle('hidden', !isSeller);
+    $('cuSeller').style.display = isSeller ? 'contents' : 'none';
+  };
+  toggleSeller();
+  $('cuRole').onchange = toggleSeller;
+  $('cuPillar').onchange = () => {
+    $('cuType').innerHTML = $('cuPillar').value === 'discover' ? discoverOpts : tasteOpts;
+  };
+
+  $('cuForm').onsubmit = async (e) => {
+    e.preventDefault();
+    $('cuErr').textContent = '';
+    const role = $('cuRole').value;
+    const payload = {
+      role,
+      name: $('cuName').value.trim(),
+      email: $('cuEmail').value.trim(),
+      phone: $('cuPhone').value.trim(),
+      language: $('cuLang').value,
+      password: $('cuPass').value,
+      ...(role === 'seller' ? {
+        businessName: $('cuBiz').value.trim() || $('cuName').value.trim(),
+        businessPillar: $('cuPillar').value,
+        businessType: $('cuType').value,
+        city: $('cuCity').value.trim(),
+      } : {}),
+    };
+    const btn = $('cuSubmit');
+    btn.disabled = true;
+    btn.textContent = 'Creating…';
+    try {
+      const res = await httpsCallable(functions, 'adminCreateUser')(payload);
+      const data = res.data || {};
+      const pwLine = data.tempPassword
+        ? `<p style="margin:8px 0"><b>Temporary password:</b> <code id="cuTemp">${esc(data.tempPassword)}</code> <button class="btn sm" type="button" id="cuCopy">Copy</button></p>
+           <p class="muted" style="font-size:12px;margin:0">Save this password now — it won't be shown again.</p>`
+        : `<p class="muted" style="margin:8px 0 0">The user can sign in with the password you set.</p>`;
+      $('cuForm').classList.add('hidden');
+      $('cuDone').classList.remove('hidden');
+      $('cuDone').innerHTML = `<h4 style="margin:0 0 6px">Account created ✓</h4>
+        <p style="margin:0"><b>${esc(data.email)}</b> (${esc(data.role)})</p>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">UID: ${esc(data.uid)}</p>
+        ${pwLine}
+        <div class="row-gap"><button class="btn primary sm" type="button" id="cuOpen">Open user</button></div>`;
+      if ($('cuCopy')) {
+        $('cuCopy').onclick = () => {
+          navigator.clipboard?.writeText(data.tempPassword);
+          toast('Password copied');
+        };
+      }
+      $('cuOpen').onclick = () => openUser(data.uid);
+      toast('User account created');
+      route();
+    } catch (err) {
+      $('cuErr').textContent = err.message || 'Could not create user.';
+      btn.disabled = false;
+      btn.textContent = 'Create account';
+    }
+  };
 }
 
 // ══ Orders ═══════════════════════════════════════════════════
