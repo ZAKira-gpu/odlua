@@ -1141,6 +1141,24 @@ class _SellerPageState extends State<SellerPage> {
         ? (((1 - (price / orig)) * 100).round()).clamp(0, 100)
         : (price <= 0 ? 100 : (box['discountPercent'] as num?)?.toInt() ?? 0);
     final savings = orig > price ? orig - price : 0.0;
+    final customImg = (box['imageUrl'] ?? '').toString().trim();
+    final includedNames = box['includedDishNames'] is List
+        ? (box['includedDishNames'] as List).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : (box['includedDishes'] is List
+            ? (box['includedDishes'] as List)
+                .whereType<Map>()
+                .map((m) => (m['name'] ?? '').toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : <String>[]);
+    final firstDishImg = box['includedDishes'] is List
+        ? (box['includedDishes'] as List)
+            .whereType<Map>()
+            .map((m) => (m['image'] ?? '').toString().trim())
+            .firstWhere((e) => e.startsWith('http'), orElse: () => '')
+        : '';
+    final boxImg = customImg.startsWith('http') ? customImg : firstDishImg;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 14, 20, 2),
       padding: const EdgeInsets.all(14),
@@ -1151,35 +1169,79 @@ class _SellerPageState extends State<SellerPage> {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: price <= 0 ? SpColors.saffron : SpColors.green,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Text(
-              price <= 0 ? 'ts_eod_free'.tr() : '-$pct%',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                color: price <= 0 ? SpColors.green : SpColors.paper,
+          if (boxImg.isNotEmpty) ...[
+            GestureDetector(
+              onTap: () => openImageViewer(context, [boxImg]),
+              child: TsImage(
+                url: boxImg,
+                width: 60,
+                height: 60,
+                radius: BorderRadius.circular(14),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
+          ] else ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: price <= 0 ? SpColors.saffron : SpColors.green,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                price <= 0 ? 'ts_eod_free'.tr() : '-$pct%',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: price <= 0 ? SpColors.green : SpColors.paper,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'ts_eod_box'.tr(),
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: SpColors.green),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'ts_eod_box'.tr(),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: SpColors.green),
+                      ),
+                    ),
+                    if (boxImg.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: price <= 0 ? SpColors.saffron : SpColors.green,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          price <= 0 ? 'ts_eod_free'.tr() : '-$pct%',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                            color: price <= 0 ? SpColors.green : SpColors.paper,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   'ts_eod_pickup_window'.tr(args: [from, to, '$count']),
                   style: const TextStyle(fontSize: 12, color: SpColors.text2),
                 ),
+                if (includedNames.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    'ts_eod_contains'.tr(args: [includedNames.join(', ')]),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: SpColors.green),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Row(
                   children: [

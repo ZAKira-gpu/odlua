@@ -68,7 +68,26 @@ class TasteService {
     final isFree = price <= 0;
     final from = (box['from'] ?? '21:30').toString();
     final to = (box['to'] ?? '22:00').toString();
-    final hero = kitchen.cover.isNotEmpty ? kitchen.cover : kitchen.image;
+    final includedRaw = box['includedDishes'];
+    final includedDishes = includedRaw is List
+        ? includedRaw
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .where((m) => (m['name'] ?? '').toString().trim().isNotEmpty)
+            .toList()
+        : <Map<String, dynamic>>[];
+    final includedDishNames = includedDishes
+        .map((m) => (m['name'] ?? '').toString().trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final customImg = (box['imageUrl'] ?? '').toString().trim();
+    final firstDishImg = includedDishes
+        .map((m) => (m['image'] ?? '').toString().trim())
+        .firstWhere((s) => s.startsWith('http'), orElse: () => '');
+    final fallbackHero = kitchen.cover.isNotEmpty ? kitchen.cover : kitchen.image;
+    final hero = customImg.startsWith('http')
+        ? customImg
+        : (firstDishImg.isNotEmpty ? firstDishImg : fallbackHero);
     final addr = kitchen.raw['pickupAddress'] ?? kitchen.raw['exactLocation'];
     final coords = addr is Map ? addr['coordinates'] : null;
 
@@ -81,6 +100,9 @@ class TasteService {
       'originalPrice': double.parse(originalPrice.toStringAsFixed(2)),
       'price': double.parse(price.toStringAsFixed(2)),
       'discountPercent': discountPct,
+      'imageUrl': customImg,
+      'includedDishes': includedDishes,
+      'includedDishNames': includedDishNames,
     };
 
     final batch = _db.batch();
@@ -101,6 +123,8 @@ class TasteService {
         'description': description,
         'type': 'end_of_day_box',
         'isEndOfDayBox': true,
+        'includedDishes': includedDishes,
+        'includedDishNames': includedDishNames,
         'category': isFree ? 'share' : (kitchen.isDiscover ? 'discover' : 'taste'),
         'businessType': isFree ? 'sharing' : kitchen.businessType,
         'businessPillar': isFree ? 'share' : (kitchen.isDiscover ? 'discover' : 'taste'),

@@ -2639,5 +2639,15 @@
   "st_followers": "Follower",
   "qr_downloaded": "Datei gespeichert",
   "ts_st_pending_sub_biz": "Wartet auf die Bestätigung des Verkäufers.",
-  "ts_waiting_confirm": "Wartet auf Bestätigung"
+  "ts_waiting_confirm": "Wartet auf Bestätigung",
+  "ts_eod_contents": "Inhalt der Box",
+  "ts_eod_contents_hint": "Wähle Gerichte, die in dieser Box enthalten sind (optional)",
+  "ts_eod_contains": "Enthält: {}",
+  "ts_eod_photo": "Box-Foto",
+  "ts_eod_pick_from_dishes": "Aus Gerichten",
+  "ts_eod_pick_from_phone": "Vom Handy",
+  "ts_eod_no_dishes": "Noch keine Gerichte im Menü.",
+  "ts_eod_no_dish_photos": "Noch keine Gerichtsfotos vorhanden.",
+  "ts_eod_use_dishes_total": "Summe übernehmen ({})",
+  "ts_eod_pick_photo_title": "Gerichtsfoto wählen"
 }

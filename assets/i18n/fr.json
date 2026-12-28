@@ -2639,5 +2639,15 @@
   "st_followers": "Abonnés",
   "qr_downloaded": "Fichier enregistré",
   "ts_st_pending_sub_biz": "En attente de la confirmation du vendeur.",
-  "ts_waiting_confirm": "En attente de confirmation"
+  "ts_waiting_confirm": "En attente de confirmation",
+  "ts_eod_contents": "Contenu du panier",
+  "ts_eod_contents_hint": "Sélectionnez les plats inclus dans ce panier (facultatif)",
+  "ts_eod_contains": "Contient : {}",
+  "ts_eod_photo": "Photo du panier",
+  "ts_eod_pick_from_dishes": "Depuis les plats",
+  "ts_eod_pick_from_phone": "Depuis le téléphone",
+  "ts_eod_no_dishes": "Aucun plat au menu pour l'instant.",
+  "ts_eod_no_dish_photos": "Aucune photo de plat disponible.",
+  "ts_eod_use_dishes_total": "Utiliser le total ({})",
+  "ts_eod_pick_photo_title": "Choisir une photo de plat"
 }

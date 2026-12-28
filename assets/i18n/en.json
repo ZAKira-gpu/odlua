@@ -2639,5 +2639,15 @@
   "st_followers": "Followers",
   "qr_downloaded": "File saved",
   "ts_st_pending_sub_biz": "Waiting for the seller to confirm your order.",
-  "ts_waiting_confirm": "Waiting for confirmation"
+  "ts_waiting_confirm": "Waiting for confirmation",
+  "ts_eod_contents": "What's in the Box",
+  "ts_eod_contents_hint": "Select dishes included in this box (optional)",
+  "ts_eod_contains": "Includes: {}",
+  "ts_eod_photo": "Box Photo",
+  "ts_eod_pick_from_dishes": "From Dishes",
+  "ts_eod_pick_from_phone": "From Phone",
+  "ts_eod_no_dishes": "No menu items yet.",
+  "ts_eod_no_dish_photos": "No dish photos available yet.",
+  "ts_eod_use_dishes_total": "Use total ({})",
+  "ts_eod_pick_photo_title": "Choose Dish Photo"
 }

@@ -11,8 +11,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/seller/business_onboarding/bo_widgets.dart';
 import 'package:odlua/layout/seller/business_onboarding/business_profile_edit_screen.dart';
@@ -716,17 +718,40 @@ class _OffersTab extends StatelessWidget {
     final savings = originalPrice > price ? originalPrice - price : 0.0;
     final skippedToday = box['skipDate'] == todayKey();
     final isLive = enabled && !skippedToday;
+    final boxImg = (box['imageUrl'] ?? '').toString().trim();
+    final boxDishNames = box['includedDishNames'] is List
+        ? (box['includedDishNames'] as List).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : (box['includedDishes'] is List
+            ? (box['includedDishes'] as List)
+                .whereType<Map>()
+                .map((m) => (m['name'] ?? '').toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : <String>[]);
+    final boxPreviewImg = boxImg.startsWith('http')
+        ? boxImg
+        : (box['includedDishes'] is List
+            ? (box['includedDishes'] as List)
+                .whereType<Map>()
+                .map((m) => (m['image'] ?? '').toString().trim())
+                .firstWhere((e) => e.startsWith('http'), orElse: () => '')
+            : '');
 
     Future<void> syncBox(Map<String, dynamic> next, {bool showMsg = false}) async {
+      final names = next['includedDishNames'] is List
+          ? (next['includedDishNames'] as List).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+          : <String>[];
+      final baseDesc = 'ts_eod_listing_desc'.tr(args: [
+        (next['from'] ?? from).toString(),
+        (next['to'] ?? to).toString(),
+        '${next['discountPercent'] ?? discountPct}',
+      ]);
+      final fullDesc = names.isNotEmpty ? '$baseDesc ${'ts_eod_contains'.tr(args: [names.join(', ')])}' : baseDesc;
       await TasteService.instance.saveAndPublishEndOfDayBox(
         kitchen: kitchen,
         box: next,
         title: 'ts_eod_box'.tr(),
-        description: 'ts_eod_listing_desc'.tr(args: [
-          (next['from'] ?? from).toString(),
-          (next['to'] ?? to).toString(),
-          '${next['discountPercent'] ?? discountPct}',
-        ]),
+        description: fullDesc,
       );
       if (showMsg && context.mounted) {
         final live = next['enabled'] == true && next['skipDate'] != todayKey();
@@ -803,38 +828,47 @@ class _OffersTab extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: price <= 0 ? TsColors.amber : BoColors.green,
-                        borderRadius: BorderRadius.circular(99),
+                    if (boxPreviewImg.isNotEmpty) ...[
+                      TsImage(
+                        url: boxPreviewImg,
+                        width: 52,
+                        height: 52,
+                        radius: BorderRadius.circular(12),
                       ),
-                      child: Text(
-                        price <= 0 ? 'ts_eod_free'.tr() : '-$discountPct%',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: price <= 0 ? BoColors.green : BoColors.bg,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: price <= 0 ? TsColors.amber : BoColors.green,
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  price <= 0 ? 'ts_eod_free'.tr() : '-$discountPct%',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: price <= 0 ? BoColors.green : BoColors.bg,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
                               if (originalPrice > 0 && originalPrice > price) ...[
                                 Text(
                                   eur(context, originalPrice),
                                   style: const TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 12,
                                     color: BoColors.muted,
                                     decoration: TextDecoration.lineThrough,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 5),
                               ],
                               Text(
                                 price > 0 ? eur(context, price) : 'ts_eod_free'.tr(),
@@ -861,13 +895,26 @@ class _OffersTab extends StatelessWidget {
                               ],
                             ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             skippedToday
                                 ? 'ts_eod_skipped'.tr()
                                 : 'ts_eod_pickup_window'.tr(args: [from, to, '$boxes']),
                             style: const TextStyle(fontSize: 12, color: BoColors.muted),
                           ),
+                          if (boxDishNames.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              'ts_eod_contains'.tr(args: [boxDishNames.join(', ')]),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: BoColors.text,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -1155,6 +1202,18 @@ class _OffersTab extends StatelessWidget {
     final origCtl = TextEditingController(text: originalPrice > 0 ? originalPrice.toStringAsFixed(2) : '');
     final priceCtl = TextEditingController(text: price > 0 ? price.toStringAsFixed(2) : '');
 
+    // Preload previously selected dish IDs + custom photo.
+    final selectedMap = <String, Map<String, dynamic>>{};
+    if (box['includedDishes'] is List) {
+      for (final raw in (box['includedDishes'] as List).whereType<Map>()) {
+        final m = Map<String, dynamic>.from(raw);
+        final id = (m['id'] ?? '').toString();
+        if (id.isNotEmpty) selectedMap[id] = m;
+      }
+    }
+    var customImageUrl = (box['imageUrl'] ?? '').toString().trim();
+    var uploadingPhoto = false;
+
     double parseMoney(String s) => (double.tryParse(s.replaceAll(',', '.').trim()) ?? 0).clamp(0, 9999);
     TimeOfDay parse(String s) {
       final p = s.split(':');
@@ -1192,6 +1251,113 @@ class _OffersTab extends StatelessWidget {
       });
     }
 
+    Future<void> pickFromPhone(BuildContext ctx, StateSetter setS) async {
+      final x = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (x == null) return;
+      setS(() => uploadingPhoto = true);
+      try {
+        final bytes = await x.readAsBytes();
+        final ref = FirebaseStorage.instance
+            .ref()
+            .child('business_media')
+            .child(kitchen.id)
+            .child('eod_box_${DateTime.now().millisecondsSinceEpoch}.jpg');
+        await ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+        final url = await ref.getDownloadURL();
+        setS(() => customImageUrl = url);
+      } catch (_) {
+        if (ctx.mounted) boSnack(ctx, 'bo_err_upload'.tr());
+      } finally {
+        setS(() => uploadingPhoto = false);
+      }
+    }
+
+    Future<void> pickFromDishes(BuildContext ctx, List<TasteDish> menu, StateSetter setS) async {
+      final withImg = menu.where((d) => d.image.startsWith('http')).toList();
+      if (withImg.isEmpty) {
+        boSnack(ctx, 'ts_eod_no_dish_photos'.tr());
+        return;
+      }
+      final picked = await showModalBottomSheet<String>(
+        context: ctx,
+        backgroundColor: BoColors.bg,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (pCtx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ts_eod_pick_photo_title'.tr(),
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: BoColors.text)),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                    ),
+                    itemCount: withImg.length,
+                    itemBuilder: (_, i) {
+                      final d = withImg[i];
+                      final selected = customImageUrl == d.image;
+                      return GestureDetector(
+                        onTap: () => Navigator.pop(pCtx, d.image),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected ? BoColors.green : Colors.transparent,
+                              width: 3,
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                TsImage(url: d.image),
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                                    color: Colors.black54,
+                                    child: Text(
+                                      d.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (picked != null) setS(() => customImageUrl = picked);
+    }
+
+    final menuStream = TasteService.instance.watchMenu(kitchen.id);
+
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -1202,158 +1368,355 @@ class _OffersTab extends StatelessWidget {
           final orig = parseMoney(origCtl.text);
           final pr = parseMoney(priceCtl.text);
           final savings = orig > pr ? orig - pr : 0.0;
-          return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(16, 20, 16, 12 + MediaQuery.of(ctx).viewInsets.bottom),
-            child: SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('ts_eod_box'.tr(),
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
-                  Text('ts_eod_box_sub'.tr(), style: const TextStyle(fontSize: 13, color: BoColors.muted)),
-                  const SizedBox(height: 14),
-                  Row(children: [
-                    Expanded(
-                      child: TsOutlineButton(
-                        label: '${'ts_from'.tr()} $f',
-                        icon: Icons.schedule_rounded,
-                        onTap: () async {
-                          final r = await showTimePicker(context: ctx, initialTime: parse(f));
-                          if (r != null) setS(() => f = fmt(r));
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TsOutlineButton(
-                        label: '${'ts_to'.tr()} $t',
-                        icon: Icons.schedule_rounded,
-                        onTap: () async {
-                          final r = await showTimePicker(context: ctx, initialTime: parse(t));
-                          if (r != null) setS(() => t = fmt(r));
-                        },
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 14),
-                  Row(children: [
-                    Expanded(
-                      child: Text('ts_eod_boxes'.tr(),
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BoColors.text)),
-                    ),
-                    TsStepper(value: n, min: 1, onChanged: (v) => setS(() => n = v)),
-                  ]),
-                  const SizedBox(height: 14),
-                  Text('ts_eod_original_price'.tr(),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: origCtl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) {
-                      final o = parseMoney(origCtl.text);
-                      if (pct > 0 && pct < 100 && o > 0) {
-                        setS(() => priceCtl.text = (o * (1 - pct / 100)).toStringAsFixed(2));
-                      } else {
-                        syncPctFromPrices(setS);
-                      }
-                    },
-                    decoration: tsInputDecoration('12.00').copyWith(prefixText: '€ '),
-                  ),
-                  const SizedBox(height: 14),
-                  Text('ts_eod_discount'.tr(),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final d in const [30, 50, 60, 70, 100])
-                      BoChip(
-                        label: d == 100 ? 'ts_eod_free'.tr() : '-$d%',
-                        selected: pct == d,
-                        onTap: () => applyDiscount(d, setS),
-                      ),
-                  ]),
-                  const SizedBox(height: 14),
-                  Text('ts_eod_box_price'.tr(),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: priceCtl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => syncPctFromPrices(setS),
-                    decoration: tsInputDecoration('ts_eod_price_hint'.tr()).copyWith(prefixText: '€ '),
-                  ),
-                  const SizedBox(height: 14),
-                  // Live preview card
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: BoColors.discTint,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: BoColors.discBorder),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('ts_eod_preview'.tr(),
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: BoColors.muted)),
-                        const SizedBox(height: 6),
-                        Row(children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: pr <= 0 ? TsColors.amber : BoColors.green,
-                              borderRadius: BorderRadius.circular(99),
-                            ),
-                            child: Text(
-                              pr <= 0 ? 'ts_eod_free'.tr() : '-$pct%',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
-                                color: pr <= 0 ? BoColors.green : BoColors.bg,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          if (orig > 0 && orig > pr) ...[
-                            Text(
-                              eur(ctx, orig),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: BoColors.muted,
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          Text(
-                            pr > 0 ? eur(ctx, pr) : 'ts_eod_free'.tr(),
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: BoColors.text),
-                          ),
-                          if (savings > 0) ...[
-                            const Spacer(),
-                            Text(
-                              'ts_eod_save_amount'.tr(args: [eur(ctx, savings)]),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: TsColors.openGreen,
-                              ),
-                            ),
-                          ],
-                        ]),
-                        const SizedBox(height: 4),
-                        Text(
-                          'ts_eod_pickup_window'.tr(args: [f, t, '$n']),
-                          style: const TextStyle(fontSize: 12, color: BoColors.muted),
+          final selectedNames = selectedMap.values
+              .map((m) => (m['name'] ?? '').toString().trim())
+              .where((s) => s.isNotEmpty)
+              .toList();
+          final selectedSum = selectedMap.values
+              .fold<double>(0, (acc, m) => acc + ((m['price'] as num?)?.toDouble() ?? 0));
+          final firstDishImg = selectedMap.values
+              .map((m) => (m['image'] ?? '').toString().trim())
+              .firstWhere((s) => s.startsWith('http'), orElse: () => '');
+          final previewImg = customImageUrl.startsWith('http') ? customImageUrl : firstDishImg;
+
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.88,
+            maxChildSize: 0.95,
+            minChildSize: 0.5,
+            builder: (ctx, scrollCtl) => SafeArea(
+              child: StreamBuilder<List<TasteDish>>(
+                stream: menuStream,
+                builder: (ctx, menuSnap) {
+                  final menu = menuSnap.data ?? const <TasteDish>[];
+                  return ListView(
+                    controller: scrollCtl,
+                    padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+                    children: [
+                      Text('ts_eod_box'.tr(),
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
+                      Text('ts_eod_box_sub'.tr(), style: const TextStyle(fontSize: 13, color: BoColors.muted)),
+                      const SizedBox(height: 16),
+
+                      // Box photo: from dishes or from phone
+                      Text('ts_eod_photo'.tr(),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
+                      const SizedBox(height: 8),
+                      Container(
+                        height: 132,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: BoColors.card,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: BoColors.border),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  BoPrimaryButton(label: 'ts_eod_save_publish'.tr(), onPressed: () => Navigator.pop(ctx, true)),
-                ],
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(15),
+                          child: uploadingPhoto
+                              ? const Center(child: CircularProgressIndicator(color: BoColors.green))
+                              : previewImg.isNotEmpty
+                                  ? Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        TsImage(url: previewImg, fit: BoxFit.cover),
+                                        if (customImageUrl.isNotEmpty)
+                                          PositionedDirectional(
+                                            top: 8,
+                                            end: 8,
+                                            child: Material(
+                                              color: Colors.black54,
+                                              shape: const CircleBorder(),
+                                              child: InkWell(
+                                                customBorder: const CircleBorder(),
+                                                onTap: () => setS(() => customImageUrl = ''),
+                                                child: const Padding(
+                                                  padding: EdgeInsets.all(6),
+                                                  child: Icon(Icons.close_rounded, color: Colors.white, size: 18),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    )
+                                  : const Center(
+                                      child: Icon(Icons.add_photo_alternate_outlined,
+                                          size: 36, color: BoColors.muted),
+                                    ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(
+                          child: TsOutlineButton(
+                            label: 'ts_eod_pick_from_dishes'.tr(),
+                            icon: Icons.restaurant_menu_rounded,
+                            onTap: uploadingPhoto ? null : () => pickFromDishes(ctx, menu, setS),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TsOutlineButton(
+                            label: 'ts_eod_pick_from_phone'.tr(),
+                            icon: Icons.photo_library_outlined,
+                            onTap: uploadingPhoto ? null : () => pickFromPhone(ctx, setS),
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+
+                      // What's in the box (pick from menu dishes)
+                      Row(children: [
+                        Expanded(
+                          child: Text('ts_eod_contents'.tr(),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
+                        ),
+                        if (selectedSum > 0)
+                          TextButton(
+                            onPressed: () {
+                              origCtl.text = selectedSum.toStringAsFixed(2);
+                              if (pct > 0 && pct < 100) {
+                                setS(() => priceCtl.text = (selectedSum * (1 - pct / 100)).toStringAsFixed(2));
+                              } else {
+                                syncPctFromPrices(setS);
+                              }
+                            },
+                            child: Text(
+                              'ts_eod_use_dishes_total'.tr(args: [eur(ctx, selectedSum)]),
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w800, color: BoColors.green),
+                            ),
+                          ),
+                      ]),
+                      Text('ts_eod_contents_hint'.tr(),
+                          style: const TextStyle(fontSize: 12, color: BoColors.muted)),
+                      const SizedBox(height: 8),
+                      if (menu.isEmpty)
+                        Text('ts_eod_no_dishes'.tr(),
+                            style: const TextStyle(fontSize: 12.5, color: BoColors.muted))
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final d in menu)
+                              FilterChip(
+                                selected: selectedMap.containsKey(d.id),
+                                showCheckmark: true,
+                                checkmarkColor: BoColors.bg,
+                                selectedColor: BoColors.green,
+                                backgroundColor: BoColors.card,
+                                side: BorderSide(
+                                    color: selectedMap.containsKey(d.id) ? BoColors.green : BoColors.border),
+                                avatar: d.image.startsWith('http')
+                                    ? ClipOval(
+                                        child: TsImage(url: d.image, width: 22, height: 22),
+                                      )
+                                    : null,
+                                label: Text(
+                                  d.name,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: selectedMap.containsKey(d.id) ? BoColors.bg : BoColors.text,
+                                  ),
+                                ),
+                                onSelected: (v) => setS(() {
+                                  if (v) {
+                                    selectedMap[d.id] = {
+                                      'id': d.id,
+                                      'name': d.name,
+                                      'image': d.image,
+                                      'price': d.price,
+                                    };
+                                  } else {
+                                    selectedMap.remove(d.id);
+                                  }
+                                }),
+                              ),
+                          ],
+                        ),
+                      const SizedBox(height: 16),
+
+                      Row(children: [
+                        Expanded(
+                          child: TsOutlineButton(
+                            label: '${'ts_from'.tr()} $f',
+                            icon: Icons.schedule_rounded,
+                            onTap: () async {
+                              final r = await showTimePicker(context: ctx, initialTime: parse(f));
+                              if (r != null) setS(() => f = fmt(r));
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TsOutlineButton(
+                            label: '${'ts_to'.tr()} $t',
+                            icon: Icons.schedule_rounded,
+                            onTap: () async {
+                              final r = await showTimePicker(context: ctx, initialTime: parse(t));
+                              if (r != null) setS(() => t = fmt(r));
+                            },
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 14),
+                      Row(children: [
+                        Expanded(
+                          child: Text('ts_eod_boxes'.tr(),
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: BoColors.text)),
+                        ),
+                        TsStepper(value: n, min: 1, onChanged: (v) => setS(() => n = v)),
+                      ]),
+                      const SizedBox(height: 14),
+                      Text('ts_eod_original_price'.tr(),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: origCtl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        onChanged: (_) {
+                          final o = parseMoney(origCtl.text);
+                          if (pct > 0 && pct < 100 && o > 0) {
+                            setS(() => priceCtl.text = (o * (1 - pct / 100)).toStringAsFixed(2));
+                          } else {
+                            syncPctFromPrices(setS);
+                          }
+                        },
+                        decoration: tsInputDecoration('12.00').copyWith(prefixText: '€ '),
+                      ),
+                      const SizedBox(height: 14),
+                      Text('ts_eod_discount'.tr(),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
+                      const SizedBox(height: 8),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final d in const [30, 50, 60, 70, 100])
+                          BoChip(
+                            label: d == 100 ? 'ts_eod_free'.tr() : '-$d%',
+                            selected: pct == d,
+                            onTap: () => applyDiscount(d, setS),
+                          ),
+                      ]),
+                      const SizedBox(height: 14),
+                      Text('ts_eod_box_price'.tr(),
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: BoColors.text)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: priceCtl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        onChanged: (_) => syncPctFromPrices(setS),
+                        decoration: tsInputDecoration('ts_eod_price_hint'.tr()).copyWith(prefixText: '€ '),
+                      ),
+                      const SizedBox(height: 14),
+                      // Live preview card
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: BoColors.discTint,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: BoColors.discBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('ts_eod_preview'.tr(),
+                                style: const TextStyle(
+                                    fontSize: 11.5, fontWeight: FontWeight.w700, color: BoColors.muted)),
+                            const SizedBox(height: 8),
+                            Row(children: [
+                              if (previewImg.isNotEmpty) ...[
+                                TsImage(
+                                  url: previewImg,
+                                  width: 48,
+                                  height: 48,
+                                  radius: BorderRadius.circular(10),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: pr <= 0 ? TsColors.amber : BoColors.green,
+                                          borderRadius: BorderRadius.circular(99),
+                                        ),
+                                        child: Text(
+                                          pr <= 0 ? 'ts_eod_free'.tr() : '-$pct%',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w900,
+                                            color: pr <= 0 ? BoColors.green : BoColors.bg,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      if (orig > 0 && orig > pr) ...[
+                                        Text(
+                                          eur(ctx, orig),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            color: BoColors.muted,
+                                            decoration: TextDecoration.lineThrough,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
+                                      Text(
+                                        pr > 0 ? eur(ctx, pr) : 'ts_eod_free'.tr(),
+                                        style: const TextStyle(
+                                            fontSize: 16, fontWeight: FontWeight.w900, color: BoColors.text),
+                                      ),
+                                      if (savings > 0) ...[
+                                        const Spacer(),
+                                        Flexible(
+                                          child: Text(
+                                            'ts_eod_save_amount'.tr(args: [eur(ctx, savings)]),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w800,
+                                              color: TsColors.openGreen,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ]),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'ts_eod_pickup_window'.tr(args: [f, t, '$n']),
+                                      style: const TextStyle(fontSize: 12, color: BoColors.muted),
+                                    ),
+                                    if (selectedNames.isNotEmpty) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'ts_eod_contains'.tr(args: [selectedNames.join(', ')]),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontSize: 12, fontWeight: FontWeight.w600, color: BoColors.text),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ]),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      BoPrimaryButton(
+                        label: 'ts_eod_save_publish'.tr(),
+                        onPressed: uploadingPhoto ? null : () => Navigator.pop(ctx, true),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           );
@@ -1367,6 +1730,14 @@ class _OffersTab extends StatelessWidget {
       final finalPct = orig > 0
           ? (((1 - (p / orig)) * 100).round()).clamp(0, 100)
           : (p <= 0 ? 100 : pct);
+      final includedDishes = selectedMap.values.toList();
+      final includedNames = includedDishes
+          .map((m) => (m['name'] ?? '').toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+      final baseDesc = 'ts_eod_listing_desc'.tr(args: [f, t, '$finalPct']);
+      final fullDesc =
+          includedNames.isNotEmpty ? '$baseDesc ${'ts_eod_contains'.tr(args: [includedNames.join(', ')])}' : baseDesc;
       await TasteService.instance.saveAndPublishEndOfDayBox(
         kitchen: kitchen,
         box: {
@@ -1379,9 +1750,12 @@ class _OffersTab extends StatelessWidget {
           'originalPrice': orig,
           'price': p,
           'discountPercent': finalPct,
+          'imageUrl': customImageUrl,
+          'includedDishes': includedDishes,
+          'includedDishNames': includedNames,
         },
         title: 'ts_eod_box'.tr(),
-        description: 'ts_eod_listing_desc'.tr(args: [f, t, '$finalPct']),
+        description: fullDesc,
       );
       if (context.mounted) boSnack(context, 'ts_eod_published_msg'.tr(), error: false);
     }

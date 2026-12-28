@@ -2644,5 +2644,15 @@
   "st_followers": "المتابعون",
   "qr_downloaded": "تم حفظ الملف",
   "ts_st_pending_sub_biz": "بانتظار تأكيد البائع لطلبك.",
-  "ts_waiting_confirm": "بانتظار التأكيد"
+  "ts_waiting_confirm": "بانتظار التأكيد",
+  "ts_eod_contents": "محتوى الصندوق",
+  "ts_eod_contents_hint": "اختر الأطباق الموجودة في هذا الصندوق (اختياري)",
+  "ts_eod_contains": "يتضمن: {}",
+  "ts_eod_photo": "صورة الصندوق",
+  "ts_eod_pick_from_dishes": "من الأطباق",
+  "ts_eod_pick_from_phone": "من الهاتف",
+  "ts_eod_no_dishes": "لا توجد أطباق في القائمة بعد.",
+  "ts_eod_no_dish_photos": "لا توجد صور أطباق متاحة بعد.",
+  "ts_eod_use_dishes_total": "استخدام المجموع ({})",
+  "ts_eod_pick_photo_title": "اختر صورة طبق"
 }
