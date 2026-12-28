@@ -2619,5 +2619,22 @@
   "ts_eod_published_msg": "Panier de fin de journée publié !",
   "ts_eod_hidden_msg": "Panier de fin de journée masqué.",
   "ts_eod_pickup_window": "Retrait {}–{} · {} restants",
-  "ts_eod_listing_desc": "Panier surprise à retirer {}–{}. -{} %."
+  "ts_eod_listing_desc": "Panier surprise à retirer {}–{}. -{} %.",
+  "st_title": "Statistiques",
+  "st_period_today": "Aujourd'hui",
+  "st_period_week": "7 jours",
+  "st_period_month": "30 jours",
+  "st_period_all": "Tout",
+  "st_revenue": "Chiffre d'affaires",
+  "st_orders": "Commandes",
+  "st_avg_order": "Panier moyen",
+  "st_completion": "Terminées",
+  "st_cancelled": "Annulées",
+  "st_last_7_days": "7 derniers jours",
+  "st_breakdown": "Répartition",
+  "st_top_items": "Meilleures ventes",
+  "st_no_data": "Aucune commande terminée sur cette période.",
+  "st_growth": "Croissance et portée",
+  "st_reviews": "Avis",
+  "st_followers": "Abonnés"
 }

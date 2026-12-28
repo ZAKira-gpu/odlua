@@ -2619,5 +2619,22 @@
   "ts_eod_published_msg": "End-of-Day Box published!",
   "ts_eod_hidden_msg": "End-of-Day Box hidden.",
   "ts_eod_pickup_window": "Pickup {}–{} · {} left",
-  "ts_eod_listing_desc": "Surprise box picked up {}–{}. Save {}%."
+  "ts_eod_listing_desc": "Surprise box picked up {}–{}. Save {}%.",
+  "st_title": "Statistics",
+  "st_period_today": "Today",
+  "st_period_week": "7 Days",
+  "st_period_month": "30 Days",
+  "st_period_all": "All Time",
+  "st_revenue": "Revenue",
+  "st_orders": "Orders",
+  "st_avg_order": "Avg. Order",
+  "st_completion": "Completed",
+  "st_cancelled": "Cancelled",
+  "st_last_7_days": "Last 7 Days",
+  "st_breakdown": "Order Breakdown",
+  "st_top_items": "Top Items",
+  "st_no_data": "No completed orders in this period yet.",
+  "st_growth": "Growth & Reach",
+  "st_reviews": "Reviews",
+  "st_followers": "Followers"
 }

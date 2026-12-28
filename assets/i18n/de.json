@@ -2619,5 +2619,22 @@
   "ts_eod_published_msg": "End-of-Day-Box veröffentlicht!",
   "ts_eod_hidden_msg": "End-of-Day-Box ausgeblendet.",
   "ts_eod_pickup_window": "Abholung {}–{} · noch {}",
-  "ts_eod_listing_desc": "Überraschungsbox zum Abholen {}–{}. {} % sparen."
+  "ts_eod_listing_desc": "Überraschungsbox zum Abholen {}–{}. {} % sparen.",
+  "st_title": "Statistiken",
+  "st_period_today": "Heute",
+  "st_period_week": "7 Tage",
+  "st_period_month": "30 Tage",
+  "st_period_all": "Gesamt",
+  "st_revenue": "Umsatz",
+  "st_orders": "Bestellungen",
+  "st_avg_order": "Ø Bestellung",
+  "st_completion": "Abgeschlossen",
+  "st_cancelled": "Storniert",
+  "st_last_7_days": "Letzte 7 Tage",
+  "st_breakdown": "Aufschlüsselung",
+  "st_top_items": "Beliebteste Artikel",
+  "st_no_data": "Noch keine abgeschlossenen Bestellungen in diesem Zeitraum.",
+  "st_growth": "Wachstum & Reichweite",
+  "st_reviews": "Bewertungen",
+  "st_followers": "Follower"
 }

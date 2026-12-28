@@ -23,6 +23,7 @@ import 'package:odlua/layout/taste/seller/my_qr_screen.dart';
 import 'package:odlua/layout/taste/seller/new_order_alert_screen.dart';
 import 'package:odlua/layout/taste/seller/seller_order_details_screen.dart';
 import 'package:odlua/layout/taste/seller/seller_shares_screen.dart';
+import 'package:odlua/layout/taste/seller/seller_stats_screen.dart';
 import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
 import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/taste/taste_service.dart';
@@ -149,52 +150,77 @@ class _TasteDashboardScreenState extends State<TasteDashboardScreen> {
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Dashboard'.tr(),
-                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BoColors.text)),
-                Text(k.name, style: const TextStyle(fontSize: 14, color: BoColors.muted)),
-              ],
-            ),
-          ),
-          BoCircleButton(
-            icon: Icons.people_outline_rounded,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) =>
-                      const FollowListScreen(mode: FollowListMode.followers)),
-            ),
-          ),
-          const SizedBox(width: 8),
-          BoCircleButton(
-            icon: Icons.edit_outlined,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const BusinessProfileEditScreen()),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Material(
-            color: BoColors.card,
-            shape: const StadiumBorder(side: BorderSide(color: BoColors.border)),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: () => showStoreStatusSheet(context, k),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.circle, size: 10, color: dot),
-                  const SizedBox(width: 6),
-                  Text(label, style: const TextStyle(fontWeight: FontWeight.w800, color: BoColors.text)),
-                  const Icon(Icons.keyboard_arrow_down_rounded, color: BoColors.text),
-                ]),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Dashboard'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: BoColors.text)),
+                    Text(k.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5, color: BoColors.muted)),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Material(
+                color: BoColors.card,
+                shape: const StadiumBorder(side: BorderSide(color: BoColors.border)),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => showStoreStatusSheet(context, k),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.circle, size: 10, color: dot),
+                      const SizedBox(width: 6),
+                      Text(label, style: const TextStyle(fontWeight: FontWeight.w800, color: BoColors.text)),
+                      const Icon(Icons.keyboard_arrow_down_rounded, color: BoColors.text),
+                    ]),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              TsOutlineButton(
+                label: 'st_title'.tr(),
+                icon: Icons.bar_chart_rounded,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => SellerStatsScreen(kitchen: k)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TsOutlineButton(
+                label: 'st_followers'.tr(),
+                icon: Icons.people_outline_rounded,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const FollowListScreen(mode: FollowListMode.followers)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TsOutlineButton(
+                label: 'edit'.tr(),
+                icon: Icons.edit_outlined,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const BusinessProfileEditScreen()),
+                ),
+              ),
+            ]),
           ),
         ],
       ),
