@@ -16,7 +16,13 @@ import 'package:odlua/layout/taste/taste_widgets.dart';
 class NewOrderAlertScreen extends StatefulWidget {
   final TasteOrder order;
   final int defaultMinutes;
-  const NewOrderAlertScreen({super.key, required this.order, this.defaultMinutes = 20});
+  final bool isDiscover;
+  const NewOrderAlertScreen({
+    super.key,
+    required this.order,
+    this.defaultMinutes = 20,
+    this.isDiscover = false,
+  });
 
   @override
   State<NewOrderAlertScreen> createState() => _NewOrderAlertScreenState();
@@ -28,12 +34,14 @@ class _NewOrderAlertScreenState extends State<NewOrderAlertScreen> {
   Timer? _tick;
   bool _busy = false;
 
+  bool get _isDiscover => widget.isDiscover || widget.order.isDiscover;
+
   @override
   void initState() {
     super.initState();
     _mins = _choices.reduce((a, b) => (a - widget.defaultMinutes).abs() <= (b - widget.defaultMinutes).abs() ? a : b);
     HapticFeedback.heavyImpact();
-    if (!widget.order.isDiscover) {
+    if (!_isDiscover) {
       _tick = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
         setState(() {});
@@ -60,7 +68,7 @@ class _NewOrderAlertScreenState extends State<NewOrderAlertScreen> {
   Future<void> _accept() async {
     setState(() => _busy = true);
     try {
-      await TasteService.instance.acceptOrder(widget.order, _mins);
+      await TasteService.instance.acceptOrder(widget.order, _isDiscover ? null : _mins);
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted) {
@@ -89,7 +97,7 @@ class _NewOrderAlertScreenState extends State<NewOrderAlertScreen> {
   @override
   Widget build(BuildContext context) {
     final o = widget.order;
-    final hasTimer = !o.isDiscover;
+    final hasTimer = !_isDiscover;
     final left = _left;
     final expired = hasTimer && left == Duration.zero;
     final mm = left.inMinutes.toString();
@@ -225,36 +233,38 @@ class _NewOrderAlertScreenState extends State<NewOrderAlertScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Text('ts_ready_in_label'.tr(),
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      for (final m in _choices)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(end: 8),
-                            child: GestureDetector(
-                              onTap: () => setState(() => _mins = m),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 11),
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: _mins == m ? TsColors.amber : Colors.white10,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: _mins == m ? TsColors.amber : Colors.white24),
+                  if (!_isDiscover) ...[
+                    const SizedBox(height: 18),
+                    Text('ts_ready_in_label'.tr(),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final m in _choices)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 8),
+                              child: GestureDetector(
+                                onTap: () => setState(() => _mins = m),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 11),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: _mins == m ? TsColors.amber : Colors.white10,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: _mins == m ? TsColors.amber : Colors.white24),
+                                  ),
+                                  child: Text('ts_n_min'.tr(args: ['$m']),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color: _mins == m ? BoColors.green : Colors.white)),
                                 ),
-                                child: Text('ts_n_min'.tr(args: ['$m']),
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                        color: _mins == m ? BoColors.green : Colors.white)),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -295,7 +305,8 @@ class _NewOrderAlertScreenState extends State<NewOrderAlertScreen> {
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(strokeWidth: 2.4, color: BoColors.green))
-                            : Text('ts_accept_ready'.tr(args: [hhmm(readyAt)]),
+                            : Text(
+                                _isDiscover ? 'accept'.tr() : 'ts_accept_ready'.tr(args: [hhmm(readyAt)]),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(

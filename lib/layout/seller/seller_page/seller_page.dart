@@ -1159,13 +1159,16 @@ class _SellerPageState extends State<SellerPage> {
         : '';
     final boxImg = customImg.startsWith('http') ? customImg : firstDishImg;
 
+    final boxTint = k.isDiscover ? SpTint.discover : SpTint.taste;
+    final boxAccent = k.isDiscover ? const Color(0xFF4E7A3D) : const Color(0xFF9A4A26);
+
     return Container(
       margin: const EdgeInsets.fromLTRB(20, 14, 20, 2),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: SpColors.shareBg,
+        color: boxTint.bg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: SpColors.saffron.withValues(alpha: 0.65), width: 1.5),
+        border: Border.all(color: boxTint.dot.withValues(alpha: 0.75), width: 1.6),
       ),
       child: Row(
         children: [
@@ -1184,7 +1187,7 @@ class _SellerPageState extends State<SellerPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: price <= 0 ? SpColors.saffron : SpColors.green,
+                color: price <= 0 ? SpColors.saffron : boxAccent,
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
@@ -1207,14 +1210,14 @@ class _SellerPageState extends State<SellerPage> {
                     Expanded(
                       child: Text(
                         'ts_eod_box'.tr(),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: SpColors.green),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: boxAccent),
                       ),
                     ),
                     if (boxImg.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: price <= 0 ? SpColors.saffron : SpColors.green,
+                          color: price <= 0 ? SpColors.saffron : boxAccent,
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
@@ -1258,7 +1261,7 @@ class _SellerPageState extends State<SellerPage> {
                     ],
                     Text(
                       price > 0 ? eur(context, price) : 'ts_eod_free'.tr(),
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: SpColors.green),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: boxAccent),
                     ),
                     if (savings > 0) ...[
                       const SizedBox(width: 8),

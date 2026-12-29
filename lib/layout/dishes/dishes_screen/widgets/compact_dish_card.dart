@@ -28,14 +28,10 @@ class CompactDishCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isNew = dish.isNew && dish.isShareMeal; // NEW only on Share
     final isAlreadyShared = dish.isAlreadyShared;
-    final isShare = dish.category.toLowerCase() == 'share' ||
-        dish.availabilityType.toLowerCase() == 'donate' ||
-        dish.availabilityType.toLowerCase() == 'exchange' ||
-        dish.isSharing ||
-        dish.price == 0;
-    final isTaste = !isShare && (dish.category.toLowerCase() == 'taste' ||
-        dish.businessType == 'cultural_restaurant' ||
-        dish.businessType == 'bakery');
+    final isShare = dish.isShareMeal;
+    final isTaste = dish.isTasteItem;
+    final isDiscover = dish.isDiscoverItem;
+    final isEod = dish.isEndOfDayBox && !isAlreadyShared;
 
     Color catBg;
     Color catBorder;
@@ -53,6 +49,18 @@ class CompactDishCard extends StatelessWidget {
       catBorder = const Color(0xFFCCDBBE);
       catLabel = 'tab_discover'.tr();
     }
+    final cardBg = isEod
+        ? (isTaste
+            ? const Color(0xFFF7E6D8)
+            : (isDiscover ? const Color(0xFFE7EDDD) : const Color(0xFFFBEFD6)))
+        : surfaceColor;
+    final cardBorder = isEod
+        ? (isTaste
+            ? const Color(0xFFD9845B).withValues(alpha: 0.7)
+            : (isDiscover
+                ? const Color(0xFF6E9A5A).withValues(alpha: 0.7)
+                : const Color(0xFFF4B14C).withValues(alpha: 0.7)))
+        : mainColor.withValues(alpha: 0.08);
 
     final double liveDist = LocationService().getDistanceToTarget(
       lat: dish.latitude,
@@ -75,9 +83,9 @@ class CompactDishCard extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 92),
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: surfaceColor,
+          color: cardBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: mainColor.withValues(alpha: 0.08)),
+          border: Border.all(color: cardBorder, width: isEod ? 1.5 : 1),
           boxShadow: [
             BoxShadow(
               color: mainColor.withValues(alpha: 0.04),

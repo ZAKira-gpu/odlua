@@ -862,21 +862,15 @@ class _DishesScreenState extends State<DishesScreen> {
   bool _matchesCategory(Dish dish) {
     if (_selectedFilter == 'all') return true;
 
-    final cat = dish.category.toLowerCase();
-    final avail = dish.availabilityType.toLowerCase();
-    final bType = dish.businessType.toLowerCase();
-
     if (_selectedFilter == 'share') {
-      // Item 19: Taste and Discover dishes must never appear in Share, and Share never has price
-      final isTasteDish = bType == 'cultural_restaurant' || bType == 'bakery' || cat == 'taste';
-      final isDiscoverDish = bType == 'artisanal' || bType == 'farm' || bType == 'producer' || bType == 'shop' || bType == 'beekeeper' || cat == 'discover';
-      if (isTasteDish || isDiscoverDish) return false;
-      if (dish.price > 0) return false;
-      return cat == 'share' || avail == 'donate' || avail == 'exchange' || dish.isSharing || cat == 'other' || cat == 'dish' || cat.isEmpty;
+      // Strictly free/exchange share items (including surplus plates shared by sellers).
+      return dish.isShareMeal && dish.price <= 0;
     } else if (_selectedFilter == 'taste') {
-      return cat == 'taste' || bType == 'cultural_restaurant' || bType == 'bakery';
+      // Never show free/exchange share plates inside Taste.
+      return !dish.isShareMeal && dish.isTasteItem;
     } else if (_selectedFilter == 'discover') {
-      return cat == 'discover' || bType == 'artisanal' || bType == 'farm' || bType == 'producer' || bType == 'shop';
+      // Never show free/exchange share plates inside Discover.
+      return !dish.isShareMeal && dish.isDiscoverItem;
     }
     return true;
   }
@@ -886,19 +880,9 @@ class _DishesScreenState extends State<DishesScreen> {
 
     if (_selectedSubFilter == 'sub_share_free') {
       // Show ONLY free-share (non-exchange) dishes.
-      // A dish is "Share" when it is NOT an exchange:
-      //   – availabilityType is 'donate' or 'sharing' (or anything that is not 'exchange')
-      //   – AND it passes the same share-category check (price == 0, isSharing, etc.)
-      // Using the negative guard on 'exchange' is the most reliable approach because
-      // old documents may have isSharing=true without availabilityType='donate'.
       final avail = dish.availabilityType.toLowerCase();
-      if (avail == 'exchange') return false; // explicitly Exchange → hide in Share pill
-      // Must still be a genuine share meal (not a priced taste/discover item)
-      return avail == 'donate' ||
-          avail == 'sharing' ||
-          avail == 'share' ||
-          dish.isSharing ||
-          (dish.price == 0 && dish.category.toLowerCase() == 'share');
+      if (avail == 'exchange') return false;
+      return dish.isShareMeal && dish.price <= 0;
     }
     if (_selectedSubFilter == 'sub_exchange') {
       // Show ONLY exchange dishes (availabilityType == 'exchange').

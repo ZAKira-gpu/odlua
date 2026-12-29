@@ -189,7 +189,9 @@ class _SellerOrderDetailsScreenState extends State<SellerOrderDetailsScreen> {
             ],
           ),
         ),
-        if (o.status == TasteOrderStatus.accepted || o.status == TasteOrderStatus.preparing) ...[
+        if (!o.isDiscover &&
+            o.readyAt != null &&
+            (o.status == TasteOrderStatus.accepted || o.status == TasteOrderStatus.preparing)) ...[
           const SizedBox(height: 12),
           BoCard(
             child: Row(

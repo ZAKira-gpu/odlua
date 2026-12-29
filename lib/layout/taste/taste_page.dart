@@ -115,7 +115,9 @@ class _TastePageState extends State<TastePage> {
                             switch (o.status) {
                               TasteOrderStatus.pending => 'ts_st_pill_waiting'.tr(),
                               TasteOrderStatus.accepted => 'ts_st_pill_accepted'.tr(),
-                              TasteOrderStatus.preparing => 'ts_ready_at'.tr(args: [hhmm(o.readyAt)]),
+                              TasteOrderStatus.preparing => o.readyAt != null
+                                  ? 'ts_ready_at'.tr(args: [hhmm(o.readyAt)])
+                                  : 'ts_st_pill_preparing'.tr(),
                               _ => o.isDelivery ? 'ts_st_ready_delivery'.tr() : 'ts_st_ready'.tr(),
                             },
                             style: const TextStyle(fontSize: 13, color: Colors.white70),

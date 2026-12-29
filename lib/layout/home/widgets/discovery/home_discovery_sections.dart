@@ -368,14 +368,18 @@ class HomeDiscoverySections extends StatelessWidget {
       stream: FirebaseFirestore.instance
           .collection('dishes')
           .where('isAvailable', isEqualTo: true)
-          .limit(8)
+          .limit(30)
           .snapshots(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+        final dishes = (snapshot.data?.docs ?? const [])
+            .map((d) => Dish.fromFirestore(d))
+            .where((d) => d.isShareMeal && d.price <= 0 && !d.isExpired && d.availableStock > 0)
+            .take(8)
+            .toList();
+
+        if (dishes.isEmpty) {
           return const Center(child: Padding(padding: EdgeInsets.all(16), child: Text('No sharing meals available right now.')));
         }
-
-        final dishes = snapshot.data!.docs.map((d) => Dish.fromFirestore(d)).toList();
 
         return SizedBox(
           height: 180,

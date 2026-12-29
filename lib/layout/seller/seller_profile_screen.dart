@@ -283,7 +283,7 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
 
       if (mounted) {
         final list = byId.values
-            .where((d) => !d.isManuallyPaused)
+            .where((d) => !d.isManuallyPaused && !d.isShareMeal && !d.isEndOfDayBox)
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         setState(() {

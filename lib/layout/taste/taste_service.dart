@@ -342,13 +342,15 @@ class TasteService {
   Future<void> _update(String id, Map<String, dynamic> data) =>
       _db.collection('orders').doc(id).update({...data, 'updatedAt': FieldValue.serverTimestamp()});
 
-  Future<void> acceptOrder(TasteOrder o, int readyInMinutes) {
-    final readyAt = DateTime.now().add(Duration(minutes: readyInMinutes));
-    return _update(o.id, {
+  Future<void> acceptOrder(TasteOrder o, int? readyInMinutes) {
+    final data = <String, dynamic>{
       'status': TasteOrderStatus.accepted,
       'acceptedAt': FieldValue.serverTimestamp(),
-      'readyAt': Timestamp.fromDate(readyAt),
-    });
+    };
+    if (readyInMinutes != null) {
+      data['readyAt'] = Timestamp.fromDate(DateTime.now().add(Duration(minutes: readyInMinutes)));
+    }
+    return _update(o.id, data);
   }
 
   /// Seller started cooking the accepted order.

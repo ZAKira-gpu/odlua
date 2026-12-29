@@ -322,7 +322,9 @@ class _OrderCard extends StatelessWidget {
         line2 = 'ts_accept_within'.tr(args: ['${left.clamp(0, kAcceptWindowMinutes)}']);
       }
     } else if (o.status == TasteOrderStatus.accepted || o.status == TasteOrderStatus.preparing) {
-      line2 = 'ts_ready_at'.tr(args: [hhmm(o.readyAt)]);
+      line2 = o.readyAt != null
+          ? 'ts_ready_at'.tr(args: [hhmm(o.readyAt)])
+          : (o.status == TasteOrderStatus.accepted ? 'ts_st_pill_accepted'.tr() : 'ts_st_pill_preparing'.tr());
     } else if (o.status == TasteOrderStatus.ready) {
       line2 = 'ts_waiting_customer_confirm'.tr();
     } else {
@@ -344,7 +346,11 @@ class _OrderCard extends StatelessWidget {
           context,
           MaterialPageRoute(
               fullscreenDialog: true,
-              builder: (_) => NewOrderAlertScreen(order: o, defaultMinutes: kitchen.prepMinutes)),
+              builder: (_) => NewOrderAlertScreen(
+                    order: o,
+                    defaultMinutes: kitchen.prepMinutes,
+                    isDiscover: o.isDiscover || kitchen.isDiscover,
+                  )),
         ),
       );
     } else if (o.status == TasteOrderStatus.accepted) {
@@ -758,10 +764,20 @@ class _OffersTab extends StatelessWidget {
       }
     }
 
+    final boxBg = kitchen.isDiscover ? BoColors.discTint : BoColors.tasteTint;
+    final boxBorder = kitchen.isDiscover ? BoColors.sage : BoColors.terracotta;
+    final boxAccent = kitchen.isDiscover ? const Color(0xFF4E7A3D) : const Color(0xFF9A4A26);
+    final boxInnerBg = isLive
+        ? (kitchen.isDiscover ? const Color(0xFFCCDBBE) : const Color(0xFFEFCBB2)).withValues(alpha: 0.45)
+        : BoColors.card;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         BoCard(
+          color: boxBg,
+          borderColor: boxBorder.withValues(alpha: 0.75),
+          borderWidth: 1.5,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -773,7 +789,7 @@ class _OffersTab extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('ts_eod_box'.tr(),
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text)),
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: boxAccent)),
                       const SizedBox(height: 2),
                       Row(children: [
                         Container(
@@ -821,9 +837,9 @@ class _OffersTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: isLive ? BoColors.discTint : BoColors.bg,
+                  color: boxInnerBg,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: isLive ? BoColors.discBorder : BoColors.border),
+                  border: Border.all(color: boxBorder.withValues(alpha: isLive ? 0.65 : 0.3)),
                 ),
                 child: Row(
                   children: [
@@ -845,7 +861,7 @@ class _OffersTab extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: price <= 0 ? TsColors.amber : BoColors.green,
+                                  color: price <= 0 ? TsColors.amber : boxAccent,
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
@@ -1612,9 +1628,13 @@ class _OffersTab extends StatelessWidget {
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: BoColors.discTint,
+                          color: kitchen.isDiscover ? BoColors.discTint : BoColors.tasteTint,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: BoColors.discBorder),
+                          border: Border.all(
+                            color: (kitchen.isDiscover ? BoColors.sage : BoColors.terracotta)
+                                .withValues(alpha: 0.7),
+                            width: 1.5,
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1641,7 +1661,11 @@ class _OffersTab extends StatelessWidget {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: pr <= 0 ? TsColors.amber : BoColors.green,
+                                          color: pr <= 0
+                                              ? TsColors.amber
+                                              : (kitchen.isDiscover
+                                                  ? const Color(0xFF4E7A3D)
+                                                  : const Color(0xFF9A4A26)),
                                           borderRadius: BorderRadius.circular(99),
                                         ),
                                         child: Text(

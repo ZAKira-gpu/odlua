@@ -52,6 +52,8 @@ class Dish {
   final String cuisine; // e.g. 'Algerian', 'Moroccan', 'Turkish', etc.
   final String soldAs; // 'portion', 'piece', 'box', 'kg', 'item', 'other'
   final String businessType; // 'home_chef', 'bakery', 'cultural_restaurant', 'sharing'
+  final String businessPillar; // 'share', 'taste', 'discover', or ''
+  final bool isEndOfDayBox;
   final bool isSharing; // true for donation/sharing meals, false for priced food
   final String spiceLevel; // 'none', 'mild', 'spicy'
   final String country;
@@ -63,12 +65,46 @@ class Dish {
   /// 'street' (building/street level) or 'area' (postal code / city centre).
   final String geoPrecision;
 
+  static const Set<String> _discoverTypes = {
+    'artisanal',
+    'farm',
+    'producer',
+    'shop',
+    'specialty_shop',
+    'beekeeper',
+  };
+  static const Set<String> _tasteTypes = {
+    'cultural_restaurant',
+    'bakery',
+    'home_chef',
+  };
+
   bool get isShareMeal =>
       isSharing ||
+      businessPillar.toLowerCase() == 'share' ||
       category.toLowerCase() == 'share' ||
       availabilityType.toLowerCase() == 'donate' ||
       availabilityType.toLowerCase() == 'exchange' ||
-      price == 0;
+      price <= 0;
+
+  bool get isDiscoverItem {
+    if (isShareMeal) return false;
+    final p = businessPillar.toLowerCase();
+    final c = category.toLowerCase();
+    final b = businessType.toLowerCase();
+    if (p == 'discover' || c == 'discover') return true;
+    if (p == 'taste' || c == 'taste') return false;
+    return _discoverTypes.contains(b);
+  }
+
+  bool get isTasteItem {
+    if (isShareMeal || isDiscoverItem) return false;
+    final p = businessPillar.toLowerCase();
+    final c = category.toLowerCase();
+    final b = businessType.toLowerCase();
+    if (p == 'taste' || c == 'taste') return true;
+    return _tasteTypes.contains(b);
+  }
 
   /// True when the dish has passed its 3-day (72h) active timeline or explicit expirationDate.
   bool get isTimeExpired {
@@ -481,6 +517,8 @@ class Dish {
     this.cuisine = '',
     this.soldAs = 'portion',
     this.businessType = 'home_chef',
+    this.businessPillar = '',
+    this.isEndOfDayBox = false,
     this.isSharing = false,
     this.spiceLevel = 'none',
     this.country = '',
@@ -687,6 +725,8 @@ class Dish {
         soldAs: data['soldAs']?.toString() ?? 'portion',
         businessType: data['businessType']?.toString() ??
             (data['price'] == 0 || data['isSharing'] == true ? 'sharing' : 'home_chef'),
+        businessPillar: data['businessPillar']?.toString() ?? '',
+        isEndOfDayBox: data['isEndOfDayBox'] == true || data['type']?.toString() == 'end_of_day_box',
         isSharing: data['isSharing'] == true || (data['price'] != null && safeDouble(data['price']) == 0),
         spiceLevel: data['spiceLevel']?.toString() ?? 'none',
         country: (data['country'] ??
@@ -758,6 +798,8 @@ class Dish {
       'cuisine': cuisine,
       'soldAs': soldAs,
       'businessType': businessType,
+      if (businessPillar.isNotEmpty) 'businessPillar': businessPillar,
+      if (isEndOfDayBox) 'isEndOfDayBox': true,
       'isSharing': isSharing,
       'spiceLevel': spiceLevel,
       if (country.isNotEmpty) 'country': country,
@@ -860,6 +902,8 @@ class Dish {
       cuisine: cuisine,
       soldAs: soldAs,
       businessType: businessType,
+      businessPillar: businessPillar,
+      isEndOfDayBox: isEndOfDayBox,
       isSharing: isSharing,
       spiceLevel: spiceLevel,
       country: country ?? this.country,

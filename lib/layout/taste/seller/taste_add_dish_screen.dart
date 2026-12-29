@@ -215,6 +215,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
         'cuisine': k.cuisines.isNotEmpty ? k.cuisines.first : '',
         'soldAs': _soldAs,
         'businessType': k.businessType,
+        'businessPillar': isDiscover ? 'discover' : 'taste',
         if (!isDiscover) ...{
           'allergies': {for (final a in kAllergenKeys) a: _allergens.contains(a)},
           'dietaryOptions': _diet,
@@ -385,6 +386,31 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                 ),
                 const SizedBox(height: 10),
                 _box(
+                  'ts_options_sizes'.tr(),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (var i = 0; i < _sizes.length; i++)
+                          InputChip(
+                            label: Text('${_sizes[i].label} +${eur(context, _sizes[i].extra)}'),
+                            backgroundColor: BoColors.bg,
+                            onDeleted: () => setState(() => _sizes.removeAt(i)),
+                          ),
+                        ActionChip(
+                          avatar: const Icon(Icons.add_rounded, size: 16),
+                          label: Text('ts_add_size'.tr()),
+                          backgroundColor: BoColors.bg,
+                          onPressed: _addSize,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _box(
                   'ts_menu_section'.tr(),
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -475,22 +501,6 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                         ),
                     ]),
                   ],
-                  const SizedBox(height: 14),
-                  _label('ts_options_sizes'.tr()),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (var i = 0; i < _sizes.length; i++)
-                      InputChip(
-                        label: Text('${_sizes[i].label} +${eur(context, _sizes[i].extra)}'),
-                        backgroundColor: BoColors.card,
-                        onDeleted: () => setState(() => _sizes.removeAt(i)),
-                      ),
-                    ActionChip(
-                      avatar: const Icon(Icons.add_rounded, size: 16),
-                      label: Text('ts_add_size'.tr()),
-                      backgroundColor: BoColors.card,
-                      onPressed: _addSize,
-                    ),
-                  ]),
                   const SizedBox(height: 14),
                   _label('ts_quantity_info'.tr()),
                   TextField(controller: _portion, maxLength: 60, decoration: tsInputDecoration('ts_quantity_hint'.tr())),

@@ -74,12 +74,12 @@ class _TasteOrderStatusScreenState extends State<TasteOrderStatusScreen> {
         ),
       TasteOrderStatus.accepted => (
           'ts_st_accepted'.tr(args: [o.kitchenName]),
-          'ts_ready_at'.tr(args: [hhmm(o.readyAt)]),
+          o.readyAt != null ? 'ts_ready_at'.tr(args: [hhmm(o.readyAt)]) : '',
           '👍'
         ),
       TasteOrderStatus.preparing => (
           'ts_st_preparing'.tr(args: [o.kitchenName]),
-          'ts_ready_at'.tr(args: [hhmm(o.readyAt)]),
+          o.readyAt != null ? 'ts_ready_at'.tr(args: [hhmm(o.readyAt)]) : '',
           '🍲'
         ),
       TasteOrderStatus.ready => (
