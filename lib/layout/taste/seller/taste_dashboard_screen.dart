@@ -5,11 +5,11 @@
 // ─────────────────────────────────────────
 
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +32,6 @@ import 'package:odlua/layout/taste/taste_service.dart';
 import 'package:odlua/layout/taste/taste_widgets.dart';
 import 'package:odlua/utils/helpers/qr_link_service.dart';
 import 'package:odlua/utils/notifications/notificaions_services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:qr_flutter/qr_flutter.dart';
@@ -1813,11 +1812,21 @@ class _OffersTab extends StatelessWidget {
           ),
         ),
       ));
-      final dir = await getTemporaryDirectory();
-      final path = '${dir.path}/odlua_qr_poster.pdf';
-      await File(path).writeAsBytes(await doc.save());
-      await Share.shareXFiles([XFile(path, mimeType: 'application/pdf')], subject: kitchen.name);
-    } catch (_) {
+      final bytes = await doc.save();
+      final slug = (kitchen.raw['qrSlug'] ?? '').toString().trim();
+      final fileName = 'odlua-${slug.isNotEmpty ? slug : 'qr'}-poster.pdf';
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: fileName,
+        fileName: fileName,
+        type: FileType.custom,
+        allowedExtensions: const ['pdf'],
+        bytes: bytes,
+      );
+      if (savedPath != null && context.mounted) {
+        boSnack(context, 'qr_downloaded'.tr(), error: false);
+      }
+    } catch (e) {
+      debugPrint('QR poster save failed: $e');
       if (context.mounted) boSnack(context, 'ts_action_failed'.tr());
     }
   }

@@ -337,7 +337,8 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
 
   Future<void> _save() async {
     final name = _name.text.trim();
-    if (name.isEmpty || (!_pickup && !_delivery) || _openDays.isEmpty || _cuisines.isEmpty) {
+    final needCuisine = _pillar != 'discover';
+    if (name.isEmpty || (!_pickup && !_delivery) || _openDays.isEmpty || (needCuisine && _cuisines.isEmpty)) {
       boSnack(context, 'bo_err_fill_required'.tr());
       return;
     }
@@ -352,8 +353,10 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
         'bio': _bio.text.trim(),
         'publicPhone': _publicPhone.text.trim(),
         if (_address != null) 'pickupAddress': _address!.toFirestore(),
-        'cuisines': _cuisines,
-        'cuisine': _cuisines.first,
+        if (needCuisine && _cuisines.isNotEmpty) ...{
+          'cuisines': _cuisines,
+          'cuisine': _cuisines.first,
+        },
         'offersPickup': _pickup,
         'offersDelivery': _delivery,
         'deliveryRadiusKm': _parse(_radius, 3),
@@ -421,8 +424,10 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
                         _phoneCard(),
                         const SizedBox(height: 12),
                         _addressCard(),
-                        const SizedBox(height: 12),
-                        _cuisineCard(),
+                        if (_pillar != 'discover') ...[
+                          const SizedBox(height: 12),
+                          _cuisineCard(),
+                        ],
                         const SizedBox(height: 12),
                         _workCard(),
                         const SizedBox(height: 12),

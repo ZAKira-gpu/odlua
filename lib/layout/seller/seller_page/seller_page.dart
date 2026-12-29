@@ -333,7 +333,7 @@ class _SellerPageState extends State<SellerPage> {
       'share' => 'hub_share'.tr(),
       _ => 'tab_taste'.tr(),
     };
-    final eyebrow = [pillarLabel, if (k.cuisines.isNotEmpty) k.cuisines.first.tr()].join(' · ');
+    final eyebrow = [pillarLabel, if (!k.isDiscover && k.cuisines.isNotEmpty) k.cuisines.first.tr()].join(' · ');
     final hasUnseen = _stories.any((s) => !_seen.contains(s.id));
     final portrait = x.portrait.isNotEmpty ? x.portrait : k.image;
 
