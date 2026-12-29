@@ -191,8 +191,9 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
     final price = double.tryParse(_price.text.trim().replaceAll(',', '.'));
     if (_name.text.trim().isEmpty) return boSnack(context, 'ts_err_name'.tr());
     if (price == null || price <= 0) return boSnack(context, 'ts_err_price'.tr());
+    final isDiscover = widget.kitchen.isDiscover;
     if (_photos.isEmpty && _existing.isEmpty) return boSnack(context, 'images_required'.tr());
-    if (!_allergensSet) return boSnack(context, 'allergens_required_warning'.tr());
+    if (!isDiscover && !_allergensSet) return boSnack(context, 'allergens_required_warning'.tr());
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
 
@@ -214,8 +215,10 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
         'cuisine': k.cuisines.isNotEmpty ? k.cuisines.first : '',
         'soldAs': _soldAs,
         'businessType': k.businessType,
-        'allergies': {for (final a in kAllergenKeys) a: _allergens.contains(a)},
-        'dietaryOptions': _diet,
+        if (!isDiscover) ...{
+          'allergies': {for (final a in kAllergenKeys) a: _allergens.contains(a)},
+          'dietaryOptions': _diet,
+        },
         'sizes': _sizes.map((s) => s.toMap()).toList(),
         'portionInfo': _portion.text.trim(),
         'popular': _popular,
@@ -335,7 +338,7 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                     controller: _name,
                     maxLength: 60,
                     style: _valueStyle,
-                    decoration: _bare('ts_dish_name_hint'.tr()),
+                    decoration: _bare(widget.kitchen.isDiscover ? '' : 'ts_dish_name_hint'.tr()),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -398,34 +401,36 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                _box(
-                  '${'ts_allergens'.tr()} (${'ts_required'.tr().toLowerCase()})',
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        BoChip(
-                          label: 'contains_no_allergens'.tr(),
-                          selected: _allergensSet && _allergens.isEmpty,
-                          onTap: () => setState(() {
-                            _allergens = {};
-                            _allergensSet = true;
-                          }),
-                        ),
-                        BoChip(
-                          label: _allergens.isEmpty
-                              ? 'select_allergens'.tr()
-                              : '${_allergens.map(allergenLabel).join(', ')} ✎',
-                          selected: _allergens.isNotEmpty,
-                          onTap: _pickAllergens,
-                        ),
-                      ],
+                if (!widget.kitchen.isDiscover) ...[
+                  const SizedBox(height: 10),
+                  _box(
+                    '${'ts_allergens'.tr()} (${'ts_required'.tr().toLowerCase()})',
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          BoChip(
+                            label: 'contains_no_allergens'.tr(),
+                            selected: _allergensSet && _allergens.isEmpty,
+                            onTap: () => setState(() {
+                              _allergens = {};
+                              _allergensSet = true;
+                            }),
+                          ),
+                          BoChip(
+                            label: _allergens.isEmpty
+                                ? 'select_allergens'.tr()
+                                : '${_allergens.map(allergenLabel).join(', ')} ✎',
+                            selected: _allergens.isNotEmpty,
+                            onTap: _pickAllergens,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 10),
                 BoCard(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -457,17 +462,19 @@ class _TasteAddDishScreenState extends State<TasteAddDishScreen> {
                   _label('ts_description'.tr()),
                   TextField(
                       controller: _desc, maxLines: 3, maxLength: 300, decoration: tsInputDecoration('ts_description_hint'.tr())),
-                  const SizedBox(height: 10),
-                  _label('ts_diet'.tr()),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final d in _diet.keys)
-                      BoChip(
-                        label: d.tr(),
-                        selected: _diet[d]!,
-                        showCheck: true,
-                        onTap: () => setState(() => _diet[d] = !_diet[d]!),
-                      ),
-                  ]),
+                  if (!widget.kitchen.isDiscover) ...[
+                    const SizedBox(height: 10),
+                    _label('ts_diet'.tr()),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final d in _diet.keys)
+                        BoChip(
+                          label: d.tr(),
+                          selected: _diet[d]!,
+                          showCheck: true,
+                          onTap: () => setState(() => _diet[d] = !_diet[d]!),
+                        ),
+                    ]),
+                  ],
                   const SizedBox(height: 14),
                   _label('ts_options_sizes'.tr()),
                   Wrap(spacing: 8, runSpacing: 8, children: [
