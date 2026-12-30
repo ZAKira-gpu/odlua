@@ -1373,41 +1373,49 @@ class _OffersTab extends StatelessWidget {
 
     final menuStream = TasteService.instance.watchMenu(kitchen.id);
 
+    var origText = origCtl.text;
+    var priceText = priceCtl.text;
+
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: BoColors.bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) {
-          final orig = parseMoney(origCtl.text);
-          final pr = parseMoney(priceCtl.text);
-          final savings = orig > pr ? orig - pr : 0.0;
-          final selectedNames = selectedMap.values
-              .map((m) => (m['name'] ?? '').toString().trim())
-              .where((s) => s.isNotEmpty)
-              .toList();
-          final selectedSum = selectedMap.values
-              .fold<double>(0, (acc, m) => acc + ((m['price'] as num?)?.toDouble() ?? 0));
-          final firstDishImg = selectedMap.values
-              .map((m) => (m['image'] ?? '').toString().trim())
-              .firstWhere((s) => s.startsWith('http'), orElse: () => '');
-          final previewImg = customImageUrl.startsWith('http') ? customImageUrl : firstDishImg;
+      builder: (sheetCtx) => _DisposableSheetHost(
+        onDispose: () {
+          origCtl.dispose();
+          priceCtl.dispose();
+        },
+        child: StatefulBuilder(
+          builder: (ctx, setS) {
+            final orig = parseMoney(origCtl.text);
+            final pr = parseMoney(priceCtl.text);
+            final savings = orig > pr ? orig - pr : 0.0;
+            final selectedNames = selectedMap.values
+                .map((m) => (m['name'] ?? '').toString().trim())
+                .where((s) => s.isNotEmpty)
+                .toList();
+            final selectedSum = selectedMap.values
+                .fold<double>(0, (acc, m) => acc + ((m['price'] as num?)?.toDouble() ?? 0));
+            final firstDishImg = selectedMap.values
+                .map((m) => (m['image'] ?? '').toString().trim())
+                .firstWhere((s) => s.startsWith('http'), orElse: () => '');
+            final previewImg = customImageUrl.startsWith('http') ? customImageUrl : firstDishImg;
 
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.88,
-            maxChildSize: 0.95,
-            minChildSize: 0.5,
-            builder: (ctx, scrollCtl) => SafeArea(
-              child: StreamBuilder<List<TasteDish>>(
-                stream: menuStream,
-                builder: (ctx, menuSnap) {
-                  final menu = menuSnap.data ?? const <TasteDish>[];
-                  return ListView(
-                    controller: scrollCtl,
-                    padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
-                    children: [
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.88,
+              maxChildSize: 0.95,
+              minChildSize: 0.5,
+              builder: (scrollCtx, scrollCtl) => SafeArea(
+                child: StreamBuilder<List<TasteDish>>(
+                  stream: menuStream,
+                  builder: (menuCtx, menuSnap) {
+                    final menu = menuSnap.data ?? const <TasteDish>[];
+                    return ListView(
+                      controller: scrollCtl,
+                      padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + MediaQuery.viewInsetsOf(menuCtx).bottom),
+                      children: [
                       Text('ts_eod_box'.tr(),
                           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: BoColors.text)),
                       Text('ts_eod_box_sub'.tr(), style: const TextStyle(fontSize: 13, color: BoColors.muted)),
@@ -1735,7 +1743,13 @@ class _OffersTab extends StatelessWidget {
                       const SizedBox(height: 16),
                       BoPrimaryButton(
                         label: 'ts_eod_save_publish'.tr(),
-                        onPressed: uploadingPhoto ? null : () => Navigator.pop(ctx, true),
+                        onPressed: uploadingPhoto
+                            ? null
+                            : () {
+                                origText = origCtl.text;
+                                priceText = priceCtl.text;
+                                Navigator.pop(sheetCtx, true);
+                              },
                       ),
                     ],
                   );
@@ -1744,11 +1758,12 @@ class _OffersTab extends StatelessWidget {
             ),
           );
         },
+        ),
       ),
     );
     if (ok == true) {
-      final orig = parseMoney(origCtl.text);
-      final rawPrice = parseMoney(priceCtl.text);
+      final orig = parseMoney(origText);
+      final rawPrice = parseMoney(priceText);
       final p = orig > 0 && rawPrice > orig ? orig : rawPrice;
       final finalPct = orig > 0
           ? (((1 - (p / orig)) * 100).round()).clamp(0, 100)
@@ -1782,8 +1797,7 @@ class _OffersTab extends StatelessWidget {
       );
       if (context.mounted) boSnack(context, 'ts_eod_published_msg'.tr(), error: false);
     }
-    origCtl.dispose();
-    priceCtl.dispose();
+    // origCtl and priceCtl are disposed by _DisposableSheetHost when the route finishes unmounting.
   }
 
   Future<void> _sharePoster(BuildContext context) async {
@@ -1854,4 +1868,26 @@ class _OffersTab extends StatelessWidget {
       if (context.mounted) boSnack(context, 'ts_action_failed'.tr());
     }
   }
+}
+
+/// Disposes modal-sheet controllers only when Flutter actually unmounts the route,
+/// avoiding `_dependents.isEmpty` assertions during the pop animation.
+class _DisposableSheetHost extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onDispose;
+  const _DisposableSheetHost({required this.child, required this.onDispose});
+
+  @override
+  State<_DisposableSheetHost> createState() => _DisposableSheetHostState();
+}
+
+class _DisposableSheetHostState extends State<_DisposableSheetHost> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
