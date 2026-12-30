@@ -103,6 +103,7 @@ $('deniedOut').onclick = () => signOut(auth);
 onAuthStateChanged(auth, async (user) => {
   ['login', 'denied', 'app'].forEach((id) => $(id).classList.add('hidden'));
   if (pendingUnsub) { pendingUnsub(); pendingUnsub = null; }
+  _adminClaimReady = false;
   if (!user) return $('login').classList.remove('hidden');
   let ok = false;
   try { ok = (await getDoc(doc(db, 'admins', user.uid))).exists(); } catch { ok = false; }
@@ -110,6 +111,7 @@ onAuthStateChanged(auth, async (user) => {
     $('deniedEmail').textContent = user.email || user.uid;
     return $('denied').classList.remove('hidden');
   }
+  await ensureAdminClaim(user);
   $('meEmail').textContent = user.email || '';
   $('app').classList.remove('hidden');
   pendingUnsub = onSnapshot(
@@ -1077,9 +1079,29 @@ const LANGS = [['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['ar',
 const CATS = [['', 'No link'], ['share', 'Share'], ['taste', 'Taste'], ['discover', 'Discover']];
 const catSelect = (attrs, v) => `<select ${attrs}>${CATS.map(([k, l]) => `<option value="${k}" ${k === (v || '') ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 
+let _adminClaimReady = false;
+async function ensureAdminClaim(user = auth.currentUser) {
+  if (!user) return false;
+  try {
+    const tokenRes = await user.getIdTokenResult();
+    if (tokenRes.claims.admin === true) {
+      _adminClaimReady = true;
+      return true;
+    }
+    await httpsCallable(functions, 'adminSyncMyClaim')();
+    await user.getIdToken(true);
+    _adminClaimReady = true;
+    return true;
+  } catch (err) {
+    console.warn('Could not sync admin claim:', err);
+    return false;
+  }
+}
+
 /** Uploads a File/Blob to Storage with progress shown on `btn`; returns the download URL. */
-function uploadFile(path, file, btn) {
-  return new Promise((resolve, reject) => {
+async function uploadFile(path, file, btn) {
+  if (!_adminClaimReady) await ensureAdminClaim();
+  const doUpload = () => new Promise((resolve, reject) => {
     const task = uploadBytesResumable(ref(storage, path), file, { contentType: file.type || undefined, cacheControl: 'public,max-age=31536000' });
     const label = btn?.textContent;
     task.on('state_changed',
@@ -1087,6 +1109,14 @@ function uploadFile(path, file, btn) {
       (e) => { if (btn) btn.textContent = label; reject(e); },
       async () => { if (btn) btn.textContent = label; resolve(await getDownloadURL(task.snapshot.ref)); });
   });
+  try {
+    return await doUpload();
+  } catch (err) {
+    if (err?.code === 'storage/unauthorized' && await ensureAdminClaim()) {
+      return await doUpload();
+    }
+    throw err;
+  }
 }
 const extOf = (f) => ((f.name || '').split('.').pop() || 'bin').toLowerCase();
 

@@ -163,3 +163,28 @@ exports.adminCreateUser = onCall({ invoker: "public" }, async (request) => {
     ...(autoPass ? { tempPassword: password } : {}),
   };
 });
+
+/**
+ * Grants the `admin: true` Firebase Auth custom claim to any caller listed in
+ * Firestore `admins/{uid}`. Storage rules read `request.auth.token.admin` so
+ * admin uploads (e.g. tutorial videos & banners) work without relying on
+ * Storage-to-Firestore cross-service IAM rules.
+ */
+exports.adminSyncMyClaim = onCall({ invoker: "public" }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) {
+    throw new functions.https.HttpsError("unauthenticated", "Sign in first.");
+  }
+  const adminDoc = await admin.firestore().collection("admins").doc(uid).get();
+  if (!adminDoc.exists) {
+    throw new functions.https.HttpsError("permission-denied", "Admins only.");
+  }
+  const userRecord = await admin.auth().getUser(uid);
+  const claims = userRecord.customClaims || {};
+  if (claims.admin === true) {
+    return { admin: true, updated: false };
+  }
+  await admin.auth().setCustomUserClaims(uid, { ...claims, admin: true });
+  logger.info(`Granted admin custom claim to ${uid}`);
+  return { admin: true, updated: true };
+});
