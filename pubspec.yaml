@@ -2,7 +2,7 @@ name: odlua
 description: Odlua Ã¢â‚¬â€œ Share homemade food with your community.
 
 publish_to: 'none'
-version: 2.1.5+23
+version: 2.1.6+24
 
 environment:
   sdk: '>=3.1.5 <4.0.0'
