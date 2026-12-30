@@ -166,15 +166,48 @@ class TasteService {
       final list = s.docs
           .where((d) {
             final m = d.data();
+            final cat = (m['category'] ?? '').toString().toLowerCase();
+            final avail = (m['availabilityType'] ?? 'sell').toString().toLowerCase();
+            final pillar = (m['businessPillar'] ?? '').toString().toLowerCase();
+            final price = (m['price'] is num)
+                ? (m['price'] as num).toDouble()
+                : (double.tryParse((m['price'] ?? '').toString()) ?? 0.0);
             return m['isSharing'] != true &&
                 m['isEndOfDayBox'] != true &&
-                (m['availabilityType'] ?? 'sell') != 'donate';
+                cat != 'share' &&
+                pillar != 'share' &&
+                avail != 'donate' &&
+                avail != 'exchange' &&
+                price > 0;
           })
           .map(TasteDish.fromDoc)
           .toList();
       list.sort((a, b) => (a.createdAt ?? DateTime(2000)).compareTo(b.createdAt ?? DateTime(2000)));
       return list;
     });
+  }
+
+  /// Live average rating + count from `reviews` for each seller ID, so listing
+  /// cards and SellerPage always show the exact same rating.
+  Future<Map<String, ({double avg, int count})>> loadLiveRatings(Iterable<String> chefIds) async {
+    final ids = chefIds.where((id) => id.isNotEmpty).toSet().toList();
+    final out = <String, ({double avg, int count})>{};
+    await Future.wait(ids.map((id) async {
+      try {
+        final snap = await _db.collection('reviews').where('chefId', isEqualTo: id).limit(120).get();
+        var sum = 0.0;
+        var count = 0;
+        for (final doc in snap.docs) {
+          final r = (doc.data()['rating'] as num?)?.toDouble() ?? 0;
+          if (r > 0) {
+            sum += r;
+            count++;
+          }
+        }
+        out[id] = (avg: count > 0 ? sum / count : 0.0, count: count);
+      } catch (_) {}
+    }));
+    return out;
   }
 
   Future<void> setDishAvailable(TasteDish dish, bool available) {

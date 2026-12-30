@@ -335,7 +335,7 @@ class _SellerPageState extends State<SellerPage> {
     };
     final eyebrow = [pillarLabel, if (!k.isDiscover && k.cuisines.isNotEmpty) k.cuisines.first.tr()].join(' · ');
     final hasUnseen = _stories.any((s) => !_seen.contains(s.id));
-    final portrait = x.portrait.isNotEmpty ? x.portrait : k.image;
+    final portrait = k.image.isNotEmpty ? k.image : x.portrait;
 
     return Container(
       color: t.bg,
@@ -995,7 +995,7 @@ class _SellerPageState extends State<SellerPage> {
 
   // ── 3. Stories ──────────────────────────────
   Widget _storiesRow(TasteKitchen k, SellerExtras x) {
-    final fallback = x.portrait.isNotEmpty ? x.portrait : k.image;
+    final fallback = k.image.isNotEmpty ? k.image : x.portrait;
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 14),
       child: Column(

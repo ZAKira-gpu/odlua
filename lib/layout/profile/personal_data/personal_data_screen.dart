@@ -148,7 +148,12 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
           (_userData?['yearsExperience'] ?? 1).toString();
       _chefNameController.text = _userData?['chefName'] ?? '';
       _isOnline = _userData?['isOnline'] ?? true;
-      _selectedSpecialties = List<String>.from(_userData?['specialties'] ?? []);
+      _selectedSpecialties = List<String>.from(_userData?['specialties'] ?? [])
+          .where((s) {
+            final l = s.trim().toLowerCase();
+            return l != 'homemade meals' && l != 'home chef' && l != 'home_chef';
+          })
+          .toList();
     }
   }
 
@@ -548,9 +553,9 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
               ),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Text(
-              'Professional Chef',
-              style: TextStyle(
+            child: Text(
+              _businessTypeBadgeLabel(),
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -638,18 +643,40 @@ class _PersonalDataScreenState extends State<PersonalDataScreen> {
     );
   }
 
+  String _businessTypeBadgeLabel() {
+    final t = (_userData?['businessType'] ?? '').toString();
+    switch (t) {
+      case 'cultural_restaurant':
+        return 'bo_type_restaurant'.tr();
+      case 'bakery':
+        return 'bo_type_bakery'.tr();
+      case 'farm':
+        return 'bo_type_farm'.tr();
+      case 'beekeeper':
+        return 'bo_type_beekeeper'.tr();
+      case 'producer':
+      case 'artisanal':
+        return 'bo_type_producer'.tr();
+      case 'shop':
+      case 'specialty_shop':
+        return 'bo_type_shop'.tr();
+      default:
+        return 'business'.tr();
+    }
+  }
+
   Widget _buildChefInfoSection() {
     return _buildSection(
-      icon: Iconsax.cake,
-      title: 'Chef Information',
+      icon: Icons.storefront_outlined,
+      title: 'business_information'.tr(),
       children: [
         _buildFormField(
           controller: _chefNameController,
-          label: 'Chef Display Name',
+          label: 'bo_business_name'.tr(),
           icon: Iconsax.user_tick,
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return 'Chef name is required';
+              return 'bo_business_name'.tr();
             }
             return null;
           },

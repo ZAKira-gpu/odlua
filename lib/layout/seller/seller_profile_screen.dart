@@ -870,7 +870,6 @@ class _ChefProfileScreenState extends State<ChefProfileScreen> with SingleTicker
     final typeKey = const {
       'cultural_restaurant': 'bo_type_restaurant',
       'bakery': 'bo_type_bakery',
-      'home_chef': 'bo_type_home_chef',
       'farm': 'bo_type_farm',
       'beekeeper': 'bo_type_beekeeper',
       'producer': 'bo_type_producer',

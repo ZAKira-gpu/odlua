@@ -120,13 +120,22 @@ class _HomeContentSectionsState extends State<HomeContentSections> {
       return dish;
     }).toList();
 
+    // Distance-first for "Near you" rows, newest as tie-breaker.
     final active = matching.where((d) => !d.isAlreadyShared).toList()
-      ..sort(_compareLatestFirst);
-    final oldShared = matching.where((d) => d.isAlreadyShared).toList()
+      ..sort((a, b) {
+        final ad = (a.hasDistance && a.distance >= 0) ? a.distance : 999999.0;
+        final bd = (b.hasDistance && b.distance >= 0) ? b.distance : 999999.0;
+        final cmp = ad.compareTo(bd);
+        return cmp != 0 ? cmp : _compareLatestFirst(a, b);
+      });
+    final nearbyActive = active.where((d) => !d.hasDistance || d.distance < 0 || d.distance <= 50.0).toList();
+    final oldShared = matching
+        .where((d) => d.isAlreadyShared && (!d.hasDistance || d.distance < 0 || d.distance <= 50.0))
+        .toList()
       ..sort(_compareLatestFirst);
 
     return [
-      ...active,
+      ...(nearbyActive.isNotEmpty ? nearbyActive : active),
       if (category == 'share') ...oldShared.take(6),
     ];
   }

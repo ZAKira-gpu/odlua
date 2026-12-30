@@ -50,6 +50,20 @@ class _TastePageState extends State<TastePage> {
   late final Stream<List<TasteKitchen>> _stream = TasteService.instance.watchKitchens();
   String _type = 'all'; // all | cultural_restaurant | bakery
   String? _cuisine;
+  final Map<String, ({double avg, int count})> _liveRatings = {};
+  final Set<String> _loadedRatingIds = {};
+
+  Future<void> _ensureRatings(List<TasteKitchen> kitchens) async {
+    final missing = kitchens.map((k) => k.id).where((id) => !_loadedRatingIds.contains(id)).toList();
+    if (missing.isEmpty) return;
+    _loadedRatingIds.addAll(missing);
+    final res = await TasteService.instance.loadLiveRatings(missing);
+    if (!mounted) return;
+    setState(() => _liveRatings.addAll(res));
+  }
+
+  ({double avg, int count}) _ratingOf(TasteKitchen k) =>
+      _liveRatings[k.id] ?? (avg: 0.0, count: 0);
 
   @override
   void initState() {
@@ -143,6 +157,7 @@ class _TastePageState extends State<TastePage> {
         stream: _stream,
         builder: (context, snap) {
           final all = snap.data ?? const <TasteKitchen>[];
+          WidgetsBinding.instance.addPostFrameCallback((_) => _ensureRatings(all));
           final list = _filter(all);
           final dist = {for (final k in list) k.id: k.distanceFrom(_userLat, _userLng)};
           int byDist(TasteKitchen a, TasteKitchen b) =>
@@ -153,7 +168,7 @@ class _TastePageState extends State<TastePage> {
             });
           final popular = [...list]
             ..sort((a, b) {
-              final r = b.rating.compareTo(a.rating);
+              final r = _ratingOf(b).avg.compareTo(_ratingOf(a).avg);
               return r != 0 ? r : byDist(a, b);
             });
           final popularTop = popular.where((k) => (dist[k.id] ?? 0) <= 15).take(8).toList();
@@ -190,6 +205,7 @@ class _TastePageState extends State<TastePage> {
                         itemBuilder: (_, i) => _PopularCard(
                           kitchen: popularTop[i],
                           distance: dist[popularTop[i].id],
+                          ratingInfo: _ratingOf(popularTop[i]),
                           onTap: () => _open(popularTop[i]),
                         ),
                       ),
@@ -210,6 +226,7 @@ class _TastePageState extends State<TastePage> {
                     itemBuilder: (_, i) => _KitchenRow(
                       kitchen: sorted[i],
                       distance: dist[sorted[i].id],
+                      ratingInfo: _ratingOf(sorted[i]),
                       onTap: () => _open(sorted[i]),
                     ),
                   ),
@@ -437,8 +454,14 @@ String kitchenMeta(TasteKitchen k, double? distance) {
 class _PopularCard extends StatelessWidget {
   final TasteKitchen kitchen;
   final double? distance;
+  final ({double avg, int count}) ratingInfo;
   final VoidCallback onTap;
-  const _PopularCard({required this.kitchen, required this.distance, required this.onTap});
+  const _PopularCard({
+    required this.kitchen,
+    required this.distance,
+    required this.ratingInfo,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -494,7 +517,7 @@ class _PopularCard extends StatelessWidget {
                               style: const TextStyle(
                                   fontSize: 17, fontWeight: FontWeight.w800, color: BoColors.text)),
                         ),
-                        if (k.rating > 0) _rating(k.rating),
+                        _ratingBadge(ratingInfo),
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -519,14 +542,35 @@ class _PopularCard extends StatelessWidget {
       );
 }
 
-Widget _rating(double r) => Text('★ ${r.toStringAsFixed(1)}',
-    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BoColors.text));
+Widget _ratingBadge(({double avg, int count}) info) {
+  if (info.count <= 0 || info.avg <= 0) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: BoColors.tasteTint,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        'ts_new_badge'.tr(),
+        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: BoColors.green),
+      ),
+    );
+  }
+  return Text('★ ${info.avg.toStringAsFixed(1)}',
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: BoColors.text));
+}
 
 class _KitchenRow extends StatelessWidget {
   final TasteKitchen kitchen;
   final double? distance;
+  final ({double avg, int count}) ratingInfo;
   final VoidCallback onTap;
-  const _KitchenRow({required this.kitchen, required this.distance, required this.onTap});
+  const _KitchenRow({
+    required this.kitchen,
+    required this.distance,
+    required this.ratingInfo,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -566,7 +610,7 @@ class _KitchenRow extends StatelessWidget {
               ],
             ),
           ),
-          if (k.rating > 0) _rating(k.rating),
+          _ratingBadge(ratingInfo),
         ],
       ),
     );

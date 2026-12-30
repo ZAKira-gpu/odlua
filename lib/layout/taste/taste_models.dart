@@ -21,14 +21,68 @@ const kRestaurantSections = ['starters', 'mains', 'desserts', 'soft_drinks'];
 const kBakerySections = ['bread', 'pastries', 'cakes_sweets', 'savoury'];
 const kShopSections = ['products'];
 
-/// Label of a built-in section key. Custom sections (no translation) show
-/// the key itself.
+/// Normalizes legacy/duplicate menu section keys to a single canonical key.
+String normalizeMenuSectionKey(String raw) {
+  final k = raw.trim();
+  if (k.isEmpty) return 'mains';
+  switch (k.toLowerCase()) {
+    case 'main_course':
+    case 'main':
+    case 'mains':
+    case 'meal':
+    case 'meals':
+    case 'dish':
+    case 'dishes':
+      return 'mains';
+    case 'dessert':
+    case 'desserts':
+      return 'desserts';
+    case 'starter':
+    case 'starters':
+    case 'appetizer':
+    case 'appetizers':
+      return 'starters';
+    case 'soft_drink':
+    case 'soft_drinks':
+    case 'drink':
+    case 'drinks':
+    case 'beverage':
+    case 'beverages':
+      return 'soft_drinks';
+    case 'snack':
+    case 'snacks':
+      return 'snacks';
+    case 'pastry':
+    case 'pastries':
+      return 'pastries';
+    case 'bread':
+    case 'breads':
+      return 'bread';
+    case 'cake':
+    case 'cakes':
+    case 'sweet':
+    case 'sweets':
+    case 'cakes_sweets':
+      return 'cakes_sweets';
+    case 'savory':
+    case 'savoury':
+      return 'savoury';
+    default:
+      return k;
+  }
+}
+
+/// Label of a built-in section key. Custom sections (no translation) show a
+/// clean human-readable name instead of raw snake_case.
 String sectionLabel(String key) {
-  for (final k in ['menu_sec_$key', 'discover_$key']) {
+  final canon = normalizeMenuSectionKey(key);
+  for (final k in ['menu_sec_$canon', 'discover_$canon', 'menu_sec_$key', 'discover_$key']) {
     final t = k.tr();
     if (t != k) return t;
   }
-  return key;
+  final words = key.replaceAll('_', ' ').trim();
+  if (words.isEmpty) return key;
+  return words[0].toUpperCase() + words.substring(1);
 }
 
 /// Kitchen wording for restaurants / bakeries, "business" wording for the
@@ -201,10 +255,17 @@ class TasteKitchen {
   List<String> get defaultSections =>
       isDiscover ? kShopSections : (isBakery ? kBakerySections : kRestaurantSections);
 
-  /// Ordered section keys (custom list from the seller, else defaults).
+  /// Ordered section keys (custom list from the seller, else defaults),
+  /// normalized and deduplicated so legacy keys never create duplicate tabs.
   List<String> get sections {
     final custom = _sl(raw['menuSections']);
-    return custom.isNotEmpty ? custom : defaultSections;
+    final src = custom.isNotEmpty ? custom : defaultSections;
+    final out = <String>[];
+    for (final s in src) {
+      final canon = normalizeMenuSectionKey(s);
+      if (!out.contains(canon)) out.add(canon);
+    }
+    return out;
   }
 
   Map<String, String> get sectionNames {
@@ -212,17 +273,21 @@ class TasteKitchen {
     if (m is! Map) return const {};
     return {
       for (final e in m.entries)
-        if (e.value.toString().trim().isNotEmpty) e.key.toString(): e.value.toString().trim(),
+        if (e.value.toString().trim().isNotEmpty)
+          normalizeMenuSectionKey(e.key.toString()): e.value.toString().trim(),
     };
   }
 
   /// Display name of a section: the seller's name if set, else the built-in label.
-  String sectionName(String key) => sectionNames[key] ?? sectionLabel(key);
+  String sectionName(String key) {
+    final canon = normalizeMenuSectionKey(key);
+    return sectionNames[canon] ?? sectionNames[key] ?? sectionLabel(canon);
+  }
 
   /// Sections to show for a list of dishes: configured order first (only the
   /// ones with dishes unless [includeEmpty]), then any other categories found.
   List<String> sectionsFor(Iterable<String> present, {bool includeEmpty = false}) {
-    final p = present.toSet();
+    final p = present.map(normalizeMenuSectionKey).toSet();
     final base = sections;
     return [
       ...base.where((s) => includeEmpty || p.contains(s)),
@@ -394,7 +459,7 @@ class TasteDish {
       description: (m['description'] ?? '').toString(),
       price: _d(m['price']),
       images: _sl(m['imageURLs']),
-      section: (m['category'] ?? 'mains').toString(),
+      section: normalizeMenuSectionKey((m['category'] ?? 'mains').toString()),
       soldAs: (m['soldAs'] ?? 'portion').toString(),
       allergens: allergens,
       isAvailable: m['isAvailable'] != false,

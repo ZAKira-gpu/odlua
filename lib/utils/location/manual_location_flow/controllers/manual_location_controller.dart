@@ -301,6 +301,19 @@ class ManualLocationController extends ChangeNotifier {
   }
 
   void selectStreet(StreetSuggestion street) {
+    if (!LocationValidationService.isWithinCity(
+      street.latitude,
+      street.longitude,
+      _cityLatitude,
+      _cityLongitude,
+    )) {
+      _isStreetValid = false;
+      _errorMessage =
+          'This address or postal code does not match $_selectedCity. Please pick an address in $_selectedCity.';
+      notifyListeners();
+      return;
+    }
+    _errorMessage = null;
     _selectedStreet = street.name;
     _selectedPostalCode = street.postalCode;
     _streetLatitude = street.latitude;

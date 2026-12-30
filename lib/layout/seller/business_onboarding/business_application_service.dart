@@ -62,14 +62,6 @@ const List<BusinessTypeOption> kBusinessTypes = [
     subtitleKey: 'bo_type_bakery_sub',
   ),
   BusinessTypeOption(
-    id: 'home_chef',
-    pillar: BusinessPillar.taste,
-    emoji: '🧑‍🍳',
-    titleKey: 'bo_type_home_chef',
-    subtitleKey: 'bo_type_home_chef_sub',
-    restricted: true,
-  ),
-  BusinessTypeOption(
     id: 'farm',
     pillar: BusinessPillar.discover,
     emoji: '🌾',

@@ -626,18 +626,18 @@ class _DishDetailsScreenState extends State<DishDetailsScreen> {
                 decoration: BoxDecoration(
                   color: isShare
                       ? const Color(0xFFFBEFD6)
-                      : (dish.category.toLowerCase() == 'taste' ? const Color(0xFFF7E6D8) : const Color(0xFFE7EDDD)),
+                      : (dish.isTasteItem ? const Color(0xFFF7E6D8) : const Color(0xFFE7EDDD)),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isShare
                         ? const Color(0xFFF6D99E)
-                        : (dish.category.toLowerCase() == 'taste' ? const Color(0xFFEFCBB2) : const Color(0xFFCCDBBE)),
+                        : (dish.isTasteItem ? const Color(0xFFEFCBB2) : const Color(0xFFCCDBBE)),
                   ),
                 ),
                 child: Text(
                   isShare
                       ? (dish.availabilityType == 'exchange' ? 'exchange'.tr() : 'hub_share'.tr())
-                      : (dish.category.toLowerCase() == 'taste' ? 'tab_taste'.tr() : 'tab_discover'.tr()),
+                      : (dish.isTasteItem ? 'tab_taste'.tr() : 'tab_discover'.tr()),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,

@@ -323,9 +323,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 3),
-                                    const Text(
-                                      'Home chef, restaurant, bakery, farm or shop',
-                                      style: TextStyle(
+                                    Text(
+                                      'start_selling_banner_sub'.tr(),
+                                      style: const TextStyle(
                                         fontSize: 12,
                                         color: Colors.white70,
                                         height: 1.25,

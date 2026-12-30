@@ -256,15 +256,16 @@ class _CompactFilterSheetState extends State<CompactFilterSheet> {
             ],
             const SizedBox(height: 24),
 
-            // Apply Button (Item 10: Lifted cleanly above bottom bar)
+            // Apply Button (Item 10: Lifted cleanly above bottom bar, never clips text)
             SizedBox(
               width: double.infinity,
-              height: 48,
               child: ElevatedButton(
                 onPressed: _apply,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: mainColor,
                   foregroundColor: creamColor,
+                  minimumSize: const Size(double.infinity, 52),
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -272,7 +273,8 @@ class _CompactFilterSheetState extends State<CompactFilterSheet> {
                 ),
                 child: Text(
                   'apply_filter'.tr(),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, height: 1.2),
                 ),
               ),
             ),

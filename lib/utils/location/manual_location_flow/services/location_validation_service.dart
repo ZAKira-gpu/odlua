@@ -6,6 +6,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:http/http.dart' as http;
 import '../models/manual_location_data.dart';
 import 'package:odlua/utils/helpers/debug_helper.dart';
@@ -335,6 +336,29 @@ class LocationValidationService {
     );
   }
 
+  static double _distanceKm(double lat1, double lng1, double lat2, double lng2) {
+    const r = 6371.0;
+    final dLat = (lat2 - lat1) * math.pi / 180.0;
+    final dLng = (lng2 - lng1) * math.pi / 180.0;
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * math.pi / 180.0) *
+            math.cos(lat2 * math.pi / 180.0) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
+
+  static bool isWithinCity(
+    double lat,
+    double lng,
+    double cityLat,
+    double cityLng, {
+    double maxKm = 40.0,
+  }) {
+    if (cityLat == 0.0 && cityLng == 0.0) return true;
+    return _distanceKm(lat, lng, cityLat, cityLng) <= maxKm;
+  }
+
   /// Validate a street name and get coordinates
   Future<StreetValidationResult> validateStreet(
     String streetName, {
@@ -356,21 +380,37 @@ class LocationValidationService {
         cityLng: cityLng,
       );
 
+      final StreetValidationResult candidate;
       if (results.isEmpty) {
         // Try direct geocoding as fallback
-        return await _directGeocode(streetName, city, countryCode);
+        candidate = await _directGeocode(streetName, city, countryCode);
+      } else {
+        // Prefer matches within 40 km of the selected city.
+        final near = results
+            .where((r) => isWithinCity(r.latitude, r.longitude, cityLat, cityLng))
+            .toList();
+        if (near.isEmpty && (cityLat != 0.0 || cityLng != 0.0)) {
+          return StreetValidationResult.invalid(
+            'This address or postal code does not match $city. Please enter an address in $city.',
+          );
+        }
+        final match = near.isNotEmpty ? near.first : results.first;
+        candidate = StreetValidationResult.valid(
+          streetName: match.name,
+          postalCode: match.postalCode,
+          latitude: match.latitude,
+          longitude: match.longitude,
+          formattedAddress: match.fullAddress,
+        );
       }
 
-      // Find closest match
-      final match = results.first;
-
-      return StreetValidationResult.valid(
-        streetName: match.name,
-        postalCode: match.postalCode,
-        latitude: match.latitude,
-        longitude: match.longitude,
-        formattedAddress: match.fullAddress,
-      );
+      if (candidate.isValid &&
+          !isWithinCity(candidate.latitude, candidate.longitude, cityLat, cityLng)) {
+        return StreetValidationResult.invalid(
+          'This address or postal code does not match $city. Please enter an address in $city.',
+        );
+      }
+      return candidate;
     } catch (e) {
       return StreetValidationResult.invalid('Error validating street: $e');
     }

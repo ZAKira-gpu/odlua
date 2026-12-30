@@ -21,7 +21,6 @@ import 'package:odlua/layout/dishes/dishes_screen/widgets/compact_filter_sheet.d
 import 'package:odlua/layout/home/widgets/header/location_selection_modal.dart';
 import 'package:odlua/layout/home/widgets/stories/seller_stories_bar.dart';
 import 'package:odlua/utils/components/odlua_empty_state.dart';
-import 'package:odlua/utils/helpers/legal_links_helper.dart';
 import 'package:odlua/utils/models/dish_model.dart';
 import 'package:odlua/utils/location/location_services.dart';
 import 'package:odlua/utils/theme/custom_themes/main_colors.dart';
@@ -823,7 +822,7 @@ class _DishesScreenState extends State<DishesScreen> {
           }
           return true;
         }).toList()
-          ..sort(_compareLatestFirst);
+          ..sort(_compareNearestFirst);
 
         // Old or claimed share meals (0 portions or past 3-day timeline) shown below active ones, labeled "Shared already".
         final bool includeOldShare =
@@ -833,7 +832,7 @@ class _DishesScreenState extends State<DishesScreen> {
                 if (!matchesCommonFilters(dish)) return false;
                 return dish.isAlreadyShared;
               }).toList()
-                ..sort(_compareLatestFirst))
+                ..sort(_compareNearestFirst))
             : const <Dish>[];
 
         if (activeDishes.isEmpty) {
@@ -857,6 +856,14 @@ class _DishesScreenState extends State<DishesScreen> {
       return a.distance.compareTo(b.distance);
     }
     return 0;
+  }
+
+  int _compareNearestFirst(Dish a, Dish b) {
+    final ad = (a.hasDistance && a.distance >= 0) ? a.distance : 999999.0;
+    final bd = (b.hasDistance && b.distance >= 0) ? b.distance : 999999.0;
+    final distCmp = ad.compareTo(bd);
+    if (distCmp != 0) return distCmp;
+    return b.createdAt.compareTo(a.createdAt);
   }
 
   bool _matchesCategory(Dish dish) {
@@ -964,9 +971,23 @@ class _DishesScreenState extends State<DishesScreen> {
   }
 
   Widget _buildDishesList(List<Dish> dishes) {
-    // PDF Page 2: Show "Near you · X meals shared today" header when in locked Share category
+    // Split dishes into "Near you" (<= 50 km or unknown) and "Further away" (> 50 km).
+    const nearLimitKm = 50.0;
     final showNearYouHeader = widget.lockedCategory == 'share';
-    final activeCount = dishes.where((d) => !d.isAlreadyShared).length;
+    final nearDishes = dishes.where((d) => !d.hasDistance || d.distance < 0 || d.distance <= nearLimitKm).toList();
+    final farDishes = dishes.where((d) => d.hasDistance && d.distance > nearLimitKm).toList();
+    final activeNearCount = nearDishes.where((d) => !d.isAlreadyShared).length;
+
+    final entries = <Object>[];
+    if (showNearYouHeader && nearDishes.isNotEmpty) {
+      entries.add(('near', activeNearCount));
+    }
+    entries.addAll(nearDishes);
+    if (farDishes.isNotEmpty) {
+      entries.add(('far', farDishes.length));
+      entries.addAll(farDishes);
+    }
+
     return ListView.separated(
       padding: EdgeInsets.only(
         left: 16,
@@ -975,17 +996,20 @@ class _DishesScreenState extends State<DishesScreen> {
         bottom: MediaQuery.viewPaddingOf(context).bottom + 16,
       ),
       physics: const BouncingScrollPhysics(),
-      itemCount: dishes.length + (showNearYouHeader ? 1 : 0),
+      itemCount: entries.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
-        if (showNearYouHeader && index == 0) {
+        final item = entries[index];
+        if (item is (String, int)) {
+          final isNear = item.$1 == 'near';
+          final count = item.$2;
           return Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            padding: EdgeInsets.only(top: isNear ? 10 : 16, bottom: 4),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'near_you'.tr(),
+                  isNear ? 'near_you'.tr() : 'further_away'.tr(),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
@@ -994,38 +1018,37 @@ class _DishesScreenState extends State<DishesScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Flexible(
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFBEFD6),
-                      borderRadius: BorderRadius.circular(99),
-                      border:
-                          Border.all(color: const Color(0xFFF4B14C), width: 1),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '$activeCount ${'meals_shared_motivational'.tr()}',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
+                if (isNear)
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBEFD6),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: const Color(0xFFF4B14C), width: 1),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$count ${'meals_shared_motivational'.tr()}',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: textPrimary,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           );
         }
-        final dishIndex = showNearYouHeader ? index - 1 : index;
+        final dish = item as Dish;
         return CompactDishCard(
-          dish: dishes[dishIndex],
-          onTap: () => _navigateToDishDetails(dishes[dishIndex]),
+          dish: dish,
+          onTap: () => _navigateToDishDetails(dish),
         );
       },
     );
@@ -1098,32 +1121,64 @@ class _DishesScreenState extends State<DishesScreen> {
 
     if (_selectedFilter == 'taste' || _selectedFilter == 'discover') {
       final isTaste = _selectedFilter == 'taste';
+      final hasSub = _selectedSubFilter != 'sub_all';
+      final subLabel = switch (_selectedSubFilter) {
+        'sub_restaurants' => 'ts_restaurants'.tr(),
+        'sub_bakeries' => 'ts_bakeries'.tr(),
+        'sub_farms' => 'bo_type_farm'.tr(),
+        'sub_beekeepers' => 'bo_type_beekeeper'.tr(),
+        'sub_producers' => 'bo_type_producer'.tr(),
+        'sub_shops' => 'bo_type_shop'.tr(),
+        _ => isTaste ? 'tab_taste'.tr() : 'tab_discover'.tr(),
+      };
       return Center(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: OdluaEmptyState.comingSoonInYourArea(
-            badgeLabel: 'coming_soon_badge'.tr(),
-            title: isTaste ? 'tab_taste'.tr() : 'tab_discover'.tr(),
-            description: isTaste
-                ? 'taste_coming_soon_desc'.tr()
-                : 'discover_coming_soon_desc'.tr(),
-            actionLabel: 'explore_share'.tr(),
-            actionIcon: Icons.volunteer_activism_rounded,
-            onAction: () {
-              setState(() {
-                _selectedFilter = 'share';
-                _selectedSubFilter = 'sub_all';
-              });
-            },
-            secondaryActionPrompt: isTaste
-                ? 'taste_provider_link'.tr()
-                : 'discover_provider_link'.tr(),
-            secondaryActionLabel: 'join_seller_waitlist'.tr(),
-            secondaryActionIcon: Icons.storefront_outlined,
-            onSecondaryAction: () => LegalLinksHelper.openInAppUrl(
-              LegalLinksHelper.waitlistUrl,
-              context: context,
-            ),
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isTaste ? Icons.restaurant_outlined : Icons.storefront_outlined,
+                size: 48,
+                color: textSecondary.withValues(alpha: 0.6),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'no_category_nearby_yet'.tr(args: [subLabel.toLowerCase()]),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: textPrimary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                (isTaste ? 'ts_no_kitchens_sub' : 'no_discover_nearby_sub').tr(),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13.5, color: textSecondary),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    if (hasSub) {
+                      _selectedSubFilter = 'sub_all';
+                    } else {
+                      _selectedFilter = 'share';
+                      _selectedSubFilter = 'sub_all';
+                    }
+                  });
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: mainColor,
+                  foregroundColor: creamColor,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                ),
+                child: Text(
+                  hasSub ? 'ts_clear_filters'.tr() : 'explore_share'.tr(),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
           ),
         ),
       );

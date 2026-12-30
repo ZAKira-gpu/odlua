@@ -75,6 +75,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
   int _voiceSeconds = 0;
   String _signatureDishId = '';
   List<String> _languages = [];
+  List<String> _extraLanguages = [];
   List<(String, String)> _dishes = [];
 
   bool _loading = true;
@@ -159,7 +160,43 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       _signatureStory.text = s('signatureStory');
       _company.text = s('legalCompany');
       _legalAddress.text = s('legalAddress');
-      _languages = _strList(d['spokenLanguages']);
+      final rawLangs = _strList(d['spokenLanguages']).isNotEmpty
+          ? _strList(d['spokenLanguages'])
+          : _strList(d['languages']);
+      _languages = [];
+      _extraLanguages = [];
+      for (final raw in rawLangs) {
+        final v = raw.trim();
+        final vl = v.toLowerCase();
+        String? matched;
+        if (kSellerLanguages.containsKey(vl)) {
+          matched = vl;
+        } else {
+          for (final entry in kSellerLanguages.entries) {
+            if (entry.value.toLowerCase() == vl) {
+              matched = entry.key;
+              break;
+            }
+          }
+        }
+        if (matched == null) {
+          const aliases = {
+            'arabic': 'ar', 'arabisch': 'ar', 'arabe': 'ar',
+            'german': 'de', 'allemand': 'de', 'ألمانية': 'de',
+            'english': 'en', 'englisch': 'en', 'anglais': 'en', 'إنجليزية': 'en',
+            'french': 'fr', 'französisch': 'fr', 'francais': 'fr', 'فرنسية': 'fr',
+            'turkish': 'tr', 'türkisch': 'tr', 'turc': 'tr',
+            'spanish': 'es', 'spanisch': 'es', 'espagnol': 'es',
+            'italian': 'it', 'italienisch': 'it', 'italien': 'it',
+          };
+          matched = aliases[vl];
+        }
+        if (matched != null) {
+          if (!_languages.contains(matched)) _languages.add(matched);
+        } else if (v.isNotEmpty && !_extraLanguages.contains(v)) {
+          _extraLanguages.add(v);
+        }
+      }
       final kp = d['kitchenPhotos'];
       if (kp is List) {
         for (var i = 0; i < kp.length && i < 3; i++) {
@@ -214,6 +251,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
         field: url,
         if (field == 'image') 'profileImage': url,
         if (field == 'image') 'photoURL': url,
+        if (field == 'image') 'portrait': url,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
       if (mounted) setState(() => field == 'cover' ? _cover = url : _image = url);
@@ -328,7 +366,7 @@ class _BusinessProfileEditScreenState extends State<BusinessProfileEditScreen> {
       'voiceSeconds': _voiceSeconds,
       'signatureDishId': _signatureDishId,
       'signatureStory': _signatureStory.text.trim(),
-      'spokenLanguages': _languages,
+      'spokenLanguages': [..._languages, ..._extraLanguages],
       'socialLinks': socials,
       'legalCompany': _company.text.trim(),
       'legalAddress': _legalAddress.text.trim(),

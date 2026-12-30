@@ -16,6 +16,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:odlua/layout/authentication/login/login.dart';
 import 'package:odlua/layout/authentication/email_verification_screen.dart';
 import 'package:odlua/layout/authentication/widgets/terms_consent_screen.dart';
+import 'package:odlua/layout/taste/seller/taste_add_dish_screen.dart';
+import 'package:odlua/layout/taste/taste_models.dart';
 import 'package:odlua/layout/dishes/add_dishes/add_dishes_screen.dart';
 import 'package:odlua/layout/force_update_screen.dart';
 import 'package:odlua/layout/onboarding/onboarding.dart';
@@ -526,8 +528,80 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
       Navigator.pushNamed(context, '/login');
       return;
     }
-    // Center '+' button: opens the Share a Meal screen directly
+    // Center '+' button: sellers choose between adding a paid item or sharing free.
     if (index == 2) {
+      if (cubit.isSeller) {
+        _openSellerAddSheet();
+      } else {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const AddDishesScreen(),
+            fullscreenDialog: true,
+          ),
+        );
+      }
+      return;
+    }
+    navBarsVisible.value = true;
+    cubit.changeBottomNavBar(index);
+  }
+
+  Future<void> _openSellerAddSheet() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFFF7F2E2),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'seller_add_title'.tr(),
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF173B2F),
+                ),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                tileColor: const Color(0xFFFFFDF8),
+                leading: const Icon(Icons.storefront_rounded, color: Color(0xFF173B2F)),
+                title: Text(
+                  'seller_add_for_sale'.tr(),
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF173B2F)),
+                ),
+                subtitle: Text('seller_add_for_sale_sub'.tr()),
+                onTap: () => Navigator.pop(ctx, 'sell'),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                tileColor: const Color(0xFFFBEFD6),
+                leading: const Icon(Icons.volunteer_activism_rounded, color: Color(0xFF173B2F)),
+                title: Text(
+                  'seller_add_share_free'.tr(),
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF173B2F)),
+                ),
+                subtitle: Text('seller_add_share_free_sub'.tr()),
+                onTap: () => Navigator.pop(ctx, 'share'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'share') {
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -537,8 +611,18 @@ class _OdluaLayoutState extends State<OdluaLayout> with WidgetsBindingObserver {
       );
       return;
     }
-    navBarsVisible.value = true;
-    cubit.changeBottomNavBar(index);
+    try {
+      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      if (!mounted || !doc.exists) return;
+      final kitchen = TasteKitchen.fromMap(uid, doc.data() ?? {});
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => TasteAddDishScreen(kitchen: kitchen),
+          fullscreenDialog: true,
+        ),
+      );
+    } catch (_) {}
   }
 
   @override
