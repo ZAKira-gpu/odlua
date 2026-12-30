@@ -2,7 +2,7 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["6ZD3TGLK3H.com.app.odlua"],
+        "appIDs": ["DZV2CCND8G.com.app.odlua", "6ZD3TGLK3H.com.app.odlua"],
         "components": [
           { "/": "/.well-known/*", "exclude": true },
           { "/": "/*" }
